@@ -1243,6 +1243,8 @@ Before implementing each slice or smaller step, agree its behavior, appearance, 
 
 Each slice includes the shared functionality needed by its pilot and the corresponding view integration. Navigation, requests, and displayed state have explicit owners in the new implementation. When taking UI from `main`, omit its old hooks and watchers; do not restore them as an alternate path. Language, currency, browser history, and WS each use the shared application lifecycle introduced by their respective slices.
 
+Grid layouts and their selection controls are deferred to S20, after the navigation slices and their integration checks. Earlier pilots and view migrations use table layouts; their layout checks exclude grid until that final step. Grid presentation reuses the same navigation, requests, and page state.
+
 Acceptance references point to the NAV-A scenarios above. Check the variants supported by the current pilots; a partial check does not mark a combined scenario passed. Record deferred steps and complete them when their remaining dependencies are implemented. Keep a short readiness status and unverified cases here; report detailed verification results in the implementation handoff or PR. Inspect requests, history entries, saved preferences, displayed rows, and scroll where relevant. Use controlled delayed/failed/out-of-order responses for race and error checks. Formatting, type checking, linting, and builds do not substitute for those behavioral checks.
 
 ### Reference code in main
@@ -1332,7 +1334,7 @@ Also delay each in-place selection request: retain interactive rows and expansio
 
 Acceptance: NAV-A39, NAV-A59–NAV-A62, NAV-A68, NAV-A72, NAV-A75, NAV-A78, NAV-A101–NAV-A102, NAV-A125, NAV-A128–NAV-A130, NAV-A206, NAV-A230, NAV-A244, NAV-A250, NAV-A290–NAV-A293, NAV-A340. Complete the Back steps of NAV-A56 and NAV-A126 and the return-with-Back part of NAV-A291 in S06.
 
-Presentation controls and their NAV-A129–NAV-A130 checks are deferred until the Settings modal is available.
+Presentation controls and their NAV-A129–NAV-A130 checks are deferred until the Settings modal is available. Grid layout controls and the corresponding layout checks remain deferred to S20.
 
 Status: Blocks page size and sorting, and GovActionList type filters, sorting, and page size are implemented. The size selector reuses `main`'s native control with 12, 24, 48, and 96. Sortable headers reuse its buttons, icons, column-to-API mapping, and direction behavior, with keyboard focus, `aria-sort`, and reduced-motion loading indicators. Every sorting activation sends a request under NAV-024, including switching between columns mapped to `no`.
 
@@ -1382,7 +1384,7 @@ Verification: twenty-one controlled Chromium scenarios with intercepted API/WS c
 
 ### NAV-S07: Continuous list refresh and pending rows
 
-Depends on: S06. Pilot: `BlockList` in table and grid layouts; `GovActionList`.
+Depends on: S06. Pilot: `BlockList` and `GovActionList` in table layouts.
 
 Fetch main data and one current-page portion on each new block allowed by the shared coordinator. Preserve ordinary updating after history restoration and completed Show more expansion; pending manual requests block all page auto-updates. Keep at most one automatic cycle running and ignore notifications received while it is pending; do not queue a catch-up update after completion, failure, or timeout. Apply or retain the latest pending portion according to visibility of the first record’s top edge below sticky headers; fill an empty list immediately. Coordinate background requests with selection and Show more. Record successful API loads for Synced and save only displayed rows in snapshots.
 
@@ -1393,6 +1395,14 @@ Every manual page-data request immediately discards accepted pending background 
 Check: Keep the first record visible, hide its top, scroll back, and repeat on expanded page 3. Test empty responses, failures, rapid blocks, pending replacement, and late Show more responses. Delay an automatic request across several blocks and verify that only the original request runs with its original deadline. Complete it with success, failure, or timeout and wait for a later block before starting another cycle. Supersede an automatic request with a manual action, then deliver the automatic result late; discard accepted pending data at manual request start and reject the late response without changing manual ownership. Distinguish accepted pending loads from fully discarded responses when checking Synced. Restore the saved history scroll before checking visibility. Applying pending rows performs no manual scrolling, new request, or Synced reset. Exercise manual requests arriving during background loads, including Show more and a newer manual selection that supersedes it. Only requests that are actually allowed to start participate in latest-request ownership.
 
 Acceptance: NAV-A34, NAV-A86–NAV-A95, NAV-A105–NAV-A106, NAV-A121, NAV-A138, NAV-A141–NAV-A144, NAV-A146, NAV-A153–NAV-A156, NAV-A159–NAV-A160, NAV-A163–NAV-A166, NAV-A192–NAV-A196, NAV-A230–NAV-A232, NAV-A275, NAV-A295–NAV-A304, NAV-A311–NAV-A312, NAV-A319. Modal variants are completed in S09; complete the item variants of NAV-A300–NAV-A304 in S12 and the pending empty-portion indexing variants of NAV-A298 and NAV-A319 in S17.
+
+Status: Implemented for the Blocks and GovActionList table layouts. `utils/page-updates.ts` connects new-block notifications to the displayed visit and checks the first actual record after navigation restores its layout and scroll. Scroll and resize events can apply pending rows; header geometry and hit testing exclude content covered by sticky headers or the fixed mobile menu. Replacing rows performs no programmatic scrolling. Lifecycle cleanup removes the subscription, observers, listeners, and scheduled visibility check.
+
+`utils/page.ts` serializes each automatic cycle under the existing main/row ownership. Manual requests cancel that cycle and discard pending rows immediately, including empty portions. Only the latest successful pending rows and cursor are retained outside the displayed state; failures preserve the previous portion. Accepted loads update Synced immediately, while later display does not. History snapshots continue retaining only displayed rows and their expansion/cursor. Ignored block notifications are never replayed.
+
+Temporary main-data errors recover through main-only requests. Missing rows load with a local indicator once the normal view renders, in the same automatic cycle; compatible cached rows keep their expansion. Language-only preparation, including dictionary-error recovery, preserves the cycle and waits for the normal view before loading missing rows. Row failures remain local, and confirmed 404 states do not auto-recover. The page-size control now tracks its own loading state so recovery does not show an unrelated size-change spinner.
+
+Verification: twenty-nine controlled Chromium scenario groups with intercepted API/WS cover immediate and pending replacements, expanded numbered pages, empty portions, failures, manual priority and late responses, same-URL refresh, Synced, history scroll/snapshots, main-only recovery and missing-row loading, original deadlines with controlled timeouts, language/dictionary and independent currency changes, inactivity, cleanup, and mobile dark/reduced-motion presentation. Twenty-one existing history/selection/error scenarios also pass. Frontend type checking, non-mutating lint, scoped Prettier checks, and the mainnet production build pass. Live backend integration and other browsers remain unverified. Modal, item, currency-dependent, and indexing variants remain assigned to their later slices; grid presentation remains S20.
 
 ### NAV-S08: Modal history and navigation
 
@@ -1567,4 +1577,12 @@ Verify that all restored routes use the new lifecycle and that no unused navigat
 
 Check: Run the full acceptance set across the completed route inventory, including the tab's active language across history, restored selection criteria, page snapshots with vote details and successful empty results, sessionStorage records, mixed currency dependencies, search/vote chains, and long sessions. Check for duplicate requests/subscriptions and obsolete setting reads. Run the affected projects’ formatting, type, lint, and production-build checks; distinguish these from behavioral verification.
 
-Acceptance: NAV-A01–NAV-A340.
+Acceptance: NAV-A01–NAV-A340 for the implemented layouts; grid variants are completed in S20.
+
+### NAV-S20: Grid presentation
+
+Depends on: S19. Pilot: Views with a grid layout in `main`.
+
+Restore grid layouts and their selection controls as the final presentation step. Reuse the established navigation, page state, request ownership, and pending-row rules. Changing layout preserves the current visit, URL, selection, displayed rows, Show more expansion, and continuation cursor without navigation or data requests; persist the presentation preference under NAV-041.
+
+Check: Complete the grid variants deferred from earlier slices, including NAV-A129–NAV-A130. Verify the first record's top-edge visibility for immediate and pending background replacements, responsive layouts, history scroll restoration, and table/grid switching on an expanded list. Keep all shared navigation behavior unchanged.

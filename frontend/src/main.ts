@@ -7,6 +7,7 @@ import router from '@/router'
 import { stopNavigation, whenNavigationReady } from '@/router/navigation'
 import { initializeActivity } from '@/utils/activity'
 import { stopPageRequests } from '@/utils/page'
+import { initializePageUpdates } from '@/utils/page-updates'
 import { initializeLimit } from '@/utils/settings'
 import { initializeSocket } from '@/utils/socket'
 
@@ -24,7 +25,9 @@ initializeLimit()
 
 const stopActivity = initializeActivity()
 const stopSocket = initializeSocket()
+const stopPageUpdates = initializePageUpdates()
 const stop = () => {
+  stopPageUpdates()
   stopNavigation()
   stopPageRequests()
   stopSocket()

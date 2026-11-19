@@ -58,6 +58,7 @@
       :cols="cols"
       caption="blocks"
       :rows="state.rows ?? []"
+      :loading="state.isLoadingRows && state.rows === undefined"
       :unique-key="(row) => row.hash"
       :sort-key="state.sorting?.key"
       :sort-dir="state.sorting?.dir"
@@ -114,7 +115,7 @@
       :has-more="state.cursor?.next"
       :is-loading-more="state.isLoadingMore"
       :is-loading-rows="state.isLoadingRows"
-      :is-loading-limit="state.isLoadingRows && !state.sortHandling"
+      :is-loading-limit="state.isLoadingLimit"
       @limit="changeLimit(state, $event)"
       @more="loadMoreRows(state)" />
   </template>

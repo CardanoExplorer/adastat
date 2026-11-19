@@ -22,6 +22,7 @@
       ref="tableRegion"
       role="region"
       :aria-label="t(caption)"
+      :aria-busy="loading"
       tabindex="0"
       class="-mt-2 -mr-2 scrollbar-thin overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:focus-visible:outline-cyan-400">
       <table class="w-full border-separate border-spacing-y-1 pt-2 font-alt text-sm font-light whitespace-nowrap">
@@ -98,6 +99,7 @@
           <tr
             v-for="(row, rowIndex) of rows"
             :key="uniqueKey(row)"
+            :data-first-record="rowIndex === 0 ? '' : undefined"
             class="hover:*:from-fuchsia-100/30 dark:hover:*:from-gray-700/20">
             <td
               v-for="(col, index) of cols"
@@ -114,6 +116,10 @@
         </tbody>
       </table>
     </div>
+    <div v-if="loading" role="status" class="flex justify-center p-6">
+      <SpinnerIcon class="size-6 motion-safe:animate-spin" aria-hidden="true" />
+      <span class="sr-only">{{ displayedLocale.loading }}</span>
+    </div>
   </div>
 </template>
 
@@ -126,8 +132,7 @@ import SortIcon from '@/assets/icons/sort.svg?component'
 import SortInactiveIcon from '@/assets/icons/sort_inactive.svg?component'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
-import { t } from '@/i18n'
-import type { I18nKey } from '@/i18n'
+import { type I18nKey, displayedLocale, t } from '@/i18n'
 import type { SortDir } from '@/utils/settings'
 
 type Column = {
@@ -141,6 +146,7 @@ const { cols } = defineProps<{
   caption: I18nKey
   cols: Column[]
   rows: Row[]
+  loading?: boolean
   uniqueKey: (row: Row) => string
   sortKey?: string
   sortDir?: SortDir

@@ -32,6 +32,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   pageCount?: number
   isLoadingMore?: boolean
   isLoadingRows?: boolean
+  isLoadingLimit?: boolean
   sortHandling?: string
   filterHandling?: string
   errorCode?: number
@@ -58,6 +59,7 @@ const createRequestOwners = () => {
   const owners = new Map<Part, Operation>()
 
   return {
+    isPending: () => owners.size > 0,
     start(parts: Part[]) {
       const operation: Operation = { controller: new AbortController(), parts: new Set(parts) }
       for (const part of parts) {
@@ -70,15 +72,20 @@ const createRequestOwners = () => {
         }
         owners.set(part, operation)
       }
+      const finish = () => {
+        for (const part of operation.parts) {
+          if (owners.get(part) === operation) {
+            owners.delete(part)
+          }
+        }
+      }
       return {
         signal: operation.controller.signal,
         owns: (part: Part) => owners.get(part) === operation && !operation.controller.signal.aborted,
-        finish() {
-          for (const part of operation.parts) {
-            if (owners.get(part) === operation) {
-              owners.delete(part)
-            }
-          }
+        finish,
+        cancel() {
+          operation.controller.abort()
+          finish()
         },
       }
     },
@@ -97,6 +104,13 @@ type ListRequest = {
   sorting?: SortSettings
   filters?: FilterSettings
   validate: (response: ApiResponse, withRows: boolean) => void
+}
+
+type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'>
+type PageUpdateContext = {
+  canReplaceRows: () => boolean
+  // Recovery must reveal the normal view before starting its missing rows.
+  beforeRows: (signal: AbortSignal) => Promise<boolean>
 }
 
 export type PageVisit = ReturnType<typeof createPageVisit>
@@ -195,7 +209,18 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   // keep their own loading state and request ownership without extending this promise.
   let initialPreparation: Promise<PageState> | undefined
   let listRequest: ListRequest | undefined
+  let automaticRequest: ReturnType<typeof requests.start> | undefined
+  // Pending rows are never part of the displayed state or its history snapshot.
+  let pendingRows: RowPortion | undefined
   let active = true
+
+  const replaceRows = (portion: RowPortion) => {
+    state.rows = portion.rows
+    state.cursor = portion.cursor
+    state.pageCount = 1
+    state.rowErrorCode = undefined
+    pendingRows = undefined
+  }
 
   const selectionQuery = (query: ListRequest['query']) => {
     const sorting = listRequest?.sorting
@@ -216,12 +241,18 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     mode: 'initial' | 'restore' | 'replace' | 'append' = 'initial',
     selection?: PageSelection
   ) => {
+    // Manual work supersedes the entire automatic cycle, even a main-only load.
+    // Discard pending results at request start, regardless of its eventual outcome.
+    automaticRequest?.cancel()
+    automaticRequest = undefined
+    pendingRows = undefined
     const withRows = mode !== 'restore'
     const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
     const currency = activeCurrency.value
     const append = mode === 'append'
     state.isLoadingMore = append
     state.isLoadingRows = mode === 'replace'
+    state.isLoadingLimit = selection && 'limit' in selection
     state.sortHandling = selection && 'sorting' in selection ? selection.sorting.key : undefined
     state.filterHandling = selection && 'filters' in selection ? selection.filterHandling : undefined
 
@@ -308,6 +339,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       if (operation.owns('rows')) {
         state.isLoadingMore = false
         state.isLoadingRows = false
+        state.isLoadingLimit = false
         state.sortHandling = undefined
         state.filterHandling = undefined
       }
@@ -316,9 +348,78 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     return state
   }
 
+  const refresh = async ({ canReplaceRows, beforeRows }: PageUpdateContext) => {
+    // Ignored block notifications never take ownership or schedule catch-up work.
+    if (!active || !listRequest || requests.isPending() || automaticRequest || state.errorCode === 404) {
+      return
+    }
+    const { point, query, validate } = listRequest
+    const operation = requests.start(['main', 'rows'])
+    automaticRequest = operation
+    const recovering = state.errorCode !== undefined
+    let loadingMissingRows = false
+
+    const load = async (withRows: boolean) => {
+      const currency = activeCurrency.value
+      const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
+      validate(response, withRows)
+      let accepted = false
+      if (operation.owns('main')) {
+        state.data = response.data
+        state.errorCode = undefined
+        accepted = true
+      }
+      if (withRows && operation.owns('rows')) {
+        if (canReplaceRows()) {
+          replaceRows(response)
+        } else {
+          pendingRows = { rows: response.rows, cursor: response.cursor }
+        }
+        accepted = true
+      }
+      if (accepted) {
+        acceptHttpTip(response.tip, currency)
+        recordSync()
+      }
+    }
+
+    try {
+      await load(!recovering)
+      if (recovering && operation.owns('rows') && state.rows === undefined) {
+        // Keep recovery and its required first portion in one serialized cycle.
+        loadingMissingRows = true
+        state.isLoadingRows = true
+        state.rowErrorCode = undefined
+        if ((await beforeRows(operation.signal)) && operation.owns('rows')) {
+          await load(true)
+        }
+      }
+    } catch (error) {
+      // Ordinary background failures preserve both displayed and pending rows.
+      // Only a required first portion has a visible row-loading/error state.
+      if (loadingMissingRows && operation.owns('rows')) {
+        state.rowErrorCode = error instanceof ApiError ? error.code : 500
+      }
+    } finally {
+      if (loadingMissingRows && operation.owns('rows')) {
+        state.isLoadingRows = false
+      }
+      operation.finish()
+      if (automaticRequest === operation) {
+        automaticRequest = undefined
+      }
+    }
+  }
+
   return {
     id,
     state,
+    refresh,
+    applyPendingRows(canReplaceRows: () => boolean) {
+      if (active && pendingRows && !state.errorCode && canReplaceRows()) {
+        replaceRows(pendingRows)
+      }
+    },
     prepareList(request: ListRequest) {
       if (!active) {
         return Promise.reject(new DOMException('Visit superseded', 'AbortError'))
@@ -433,6 +534,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     },
     cancel() {
       active = false
+      pendingRows = undefined
       requests.cancel()
     },
   }
@@ -480,6 +582,18 @@ export const selectPageFilter = (state: PageState, key: string, value: string) =
 export const changePageSelection = async (state: PageState, selection: PageSelection) => {
   if (currentVisit?.state === state) {
     await currentVisit.changeSelection(selection)
+  }
+}
+
+export const refreshPage = async (state: PageState, context: PageUpdateContext) => {
+  if (currentVisit?.state === state) {
+    await currentVisit.refresh(context)
+  }
+}
+
+export const applyPendingPageRows = (state: PageState, canReplaceRows: () => boolean) => {
+  if (currentVisit?.state === state) {
+    currentVisit.applyPendingRows(canReplaceRows)
   }
 }
 
