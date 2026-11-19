@@ -97,7 +97,15 @@
       {{ t('search.not_found') }}
     </p>
 
-    <DataPagination class="mt-12 md:mt-16" :page="page" :total="state.data.block_height + 1" :limit="blocksPerPage" />
+    <DataPagination
+      class="mt-12 md:mt-16"
+      :page="page"
+      :page-count="state.pageCount"
+      :total="state.data.block_height + 1"
+      :limit="blocksPerPage"
+      :has-more="state.cursor?.next"
+      :is-loading-more="state.isLoadingMore"
+      @more="loadMoreRows(state)" />
   </template>
 </template>
 
@@ -115,6 +123,7 @@ import { t } from '@/i18n'
 import { blocksPerPage, numberedPage } from '@/utils/blocks'
 import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'
+import { loadMoreRows } from '@/utils/page'
 import type { PageState } from '@/utils/page'
 
 import DataList from '@/components/DataList.vue'

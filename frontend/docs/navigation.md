@@ -1287,6 +1287,12 @@ Check: Load several portions, fail the next request, then retry. Compare row ide
 
 Acceptance: NAV-A40, NAV-A103–NAV-A104, NAV-A231, NAV-A263, NAV-A274.
 
+Status: Blocks continuation is implemented in `utils/page.ts`. The visit owns its displayed rows, continuation cursor, portion count, and local append loading state. Show more requests the next 12 rows with `after`, without the URL's `page` parameter, and accepts fresh main data with the appended rows through the existing main/row request owners. Errors preserve the displayed list and its continuation without a main-data fallback; the same button retries. Empty successful continuation stops further appends without incrementing the portion count. Leaving or refreshing the visit revokes the old operation, while language and currency changes preserve it and its original deadline. Blocks rows are currency-independent; an obsolete-currency HTTP tip still cannot replace current indicators.
+
+The button and responsive placement reuse `main`'s appearance, with a native disabled button, local spinner, and reduced-motion support. Availability follows the displayed cursor. Numbered pagination also retains `main`'s behavior: two appends on page 3 display the range 3–5; the next arrow opens page 6, and the previous arrow opens page 2. Only a nonempty accepted append extends that range. Show more does not change history or request scrolling. Row snapshots remain deferred to S06, so Back/Forward currently reloads one portion rather than restoring expansion. Automatic requests and pending portions remain deferred to S07; NAV-A231 is not yet verified.
+
+Verification: controlled Chromium checks with intercepted API responses cover NAV-A40, NAV-A103–NAV-A104, the expansion reset in NAV-A263, and NAV-A274 with a real 30-second timeout. Additional checks cover duplicate activation, partial/empty/malformed responses, inline append 404 errors, language and dictionary recovery during append, currency changes, stale responses, same-URL refresh, and numbered-page ranges and links. Desktop/mobile layouts, system dark mode, keyboard activation, and reduced motion are checked. Navigation/error/history regression checks and scoped formatting pass. Live backend integration and other browsers remain unverified. Type checking, lint, and build were not rerun for this slice.
+
 ### NAV-S05: List selection, persistence, and scroll
 
 Depends on: S04. Pilot: `BlockList` for sorting/page size; `GovActionList` for filters.

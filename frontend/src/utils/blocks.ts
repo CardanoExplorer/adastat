@@ -69,6 +69,7 @@ function validateBlocks(response: ApiResponse, withRows: boolean) {
         (typeof response.cursor !== 'object' ||
           response.cursor === null ||
           typeof response.cursor.after !== 'string' ||
+          response.cursor.after.length === 0 ||
           typeof response.cursor.next !== 'boolean'))
     ) {
       throw new ApiError(500)

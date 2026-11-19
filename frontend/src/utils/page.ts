@@ -10,6 +10,8 @@ export type PageState<Data = unknown, Row = unknown> = {
   data?: Data
   rows?: Row[]
   cursor?: ApiCursor
+  pageCount?: number
+  isLoadingMore?: boolean
   errorCode?: number
   rowErrorCode?: number
 }
@@ -66,14 +68,18 @@ export type PageVisit = ReturnType<typeof createPageVisit>
 let currentVisit: PageVisit | undefined
 
 function createPageVisit(id: string) {
-  const state = shallowReactive<PageState>({})
+  const state = shallowReactive<PageState>({ pageCount: 1, isLoadingMore: false })
   const requests = createRequestOwners()
   let preparation: Promise<PageState> | undefined
+  let listRequest: ListRequest | undefined
   let active = true
 
-  async function loadList({ point, query, validate }: ListRequest) {
+  async function loadList({ point, query, validate }: ListRequest, append = false) {
     const operation = requests.start(['main', 'rows'])
     const currency = activeCurrency.value
+    if (append) {
+      state.isLoadingMore = true
+    }
 
     function accept(response: ApiResponse, withRows: boolean) {
       let accepted = false
@@ -83,7 +89,15 @@ function createPageVisit(id: string) {
         accepted = true
       }
       if (withRows && operation.owns('rows')) {
-        state.rows = response.rows
+        if (append) {
+          if (response.rows?.length) {
+            state.rows = [...(state.rows ?? []), ...response.rows]
+            state.pageCount = (state.pageCount ?? 1) + 1
+          }
+        } else {
+          state.rows = response.rows
+          state.pageCount = 1
+        }
         state.cursor = response.cursor
         state.rowErrorCode = undefined
         accepted = true
@@ -99,41 +113,52 @@ function createPageVisit(id: string) {
       validate(response, true)
       accept(response, true)
     } catch (error) {
-      operation.signal.throwIfAborted()
       const code = error instanceof ApiError ? error.code : 500
-      if (code === 404) {
-        if (operation.owns('main')) {
-          state.errorCode = code
-        }
-      } else {
+      if (append) {
+        // The existing list remains usable. Cancellation has already revoked
+        // ownership and must not turn into an append error or a fallback.
         if (operation.owns('rows')) {
-          state.rows = undefined
-          state.cursor = undefined
           state.rowErrorCode = code
         }
-        if (operation.owns('main')) {
-          // A foreground visit needs main data. Omit every row parameter and give
-          // this single fallback its own HTTP deadline, within the same ownership.
-          try {
-            const fallbackCurrency = activeCurrency.value
-            const response = await requestApi(point, {}, fallbackCurrency, operation.signal)
-            validate(response, false)
-            // The fallback may start after an independent currency change.
-            if (operation.owns('main')) {
-              state.data = response.data
-              state.errorCode = undefined
-              acceptHttpTip(response.tip, fallbackCurrency)
-              recordSync()
-            }
-          } catch (fallbackError) {
-            operation.signal.throwIfAborted()
-            if (operation.owns('main')) {
-              state.errorCode = fallbackError instanceof ApiError ? fallbackError.code : 500
+      } else {
+        operation.signal.throwIfAborted()
+        if (code === 404) {
+          if (operation.owns('main')) {
+            state.errorCode = code
+          }
+        } else {
+          if (operation.owns('rows')) {
+            state.rows = undefined
+            state.cursor = undefined
+            state.rowErrorCode = code
+          }
+          if (operation.owns('main')) {
+            // A foreground visit needs main data. Omit every row parameter and give
+            // this single fallback its own HTTP deadline, within the same ownership.
+            try {
+              const fallbackCurrency = activeCurrency.value
+              const response = await requestApi(point, {}, fallbackCurrency, operation.signal)
+              validate(response, false)
+              // The fallback may start after an independent currency change.
+              if (operation.owns('main')) {
+                state.data = response.data
+                state.errorCode = undefined
+                acceptHttpTip(response.tip, fallbackCurrency)
+                recordSync()
+              }
+            } catch (fallbackError) {
+              operation.signal.throwIfAborted()
+              if (operation.owns('main')) {
+                state.errorCode = fallbackError instanceof ApiError ? fallbackError.code : 500
+              }
             }
           }
         }
       }
     } finally {
+      if (append && operation.owns('rows')) {
+        state.isLoadingMore = false
+      }
       operation.finish()
     }
     return state
@@ -146,8 +171,27 @@ function createPageVisit(id: string) {
       if (!active) {
         return Promise.reject(new DOMException('Visit superseded', 'AbortError'))
       }
-      preparation ??= loadList(request)
+      if (preparation === undefined) {
+        listRequest = request
+        preparation = loadList(request)
+      }
       return preparation
+    },
+    async loadMore() {
+      if (
+        active &&
+        state.data &&
+        state.rows &&
+        state.cursor?.next &&
+        !state.errorCode &&
+        !state.isLoadingMore &&
+        listRequest
+      ) {
+        const query: Record<string, string | number> = { ...listRequest.query, after: state.cursor.after }
+        // Continuation belongs to the displayed rows, independently of the URL's page number.
+        delete query.page
+        await loadList({ ...listRequest, query }, true)
+      }
     },
     notFound() {
       state.errorCode = 404
@@ -166,6 +210,13 @@ export function preparePageVisit(id: string, refresh: boolean) {
     currentVisit = createPageVisit(id)
   }
   return currentVisit
+}
+
+export async function loadMoreRows(state: PageState) {
+  // A retained view must never append to the newer visit, even at the same URL.
+  if (currentVisit?.state === state) {
+    await currentVisit.loadMore()
+  }
 }
 
 export function stopPageRequests() {
