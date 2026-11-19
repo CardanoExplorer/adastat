@@ -259,6 +259,17 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   let pendingRows: RowPortion | undefined
   let active = true
 
+  const cancelAutomaticUpdate = () => {
+    if (automaticRequest) {
+      if (automaticRequest.owns('rows')) {
+        state.isLoadingRows = false
+        state.loadingTab = undefined
+      }
+      automaticRequest.cancel()
+      automaticRequest = undefined
+    }
+  }
+
   const replaceRows = (portion: RowPortion) => {
     state.rows = portion.rows
     state.rowsCurrency = portion.currency
@@ -342,8 +353,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   ) => {
     // Manual work supersedes the entire automatic cycle, even a main-only load.
     // Discard pending results at request start, regardless of its eventual outcome.
-    automaticRequest?.cancel()
-    automaticRequest = undefined
+    cancelAutomaticUpdate()
     pendingRows = undefined
     const withRows = mode !== 'main'
     const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
@@ -468,16 +478,20 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
   const refresh = async ({ canReplaceRows, beforeRows }: PageUpdateContext) => {
     // Ignored block notifications never take ownership or schedule catch-up work.
-    if (!active || !listRequest || requests.isPending() || automaticRequest || state.errorCode === 404) {
+    const request: ListRequest | undefined = mainRequest
+      ? { point: mainRequest.point, query: {}, currency: { main: mainRequest.currency, rows: false } }
+      : listRequest
+    if (!active || !request || requests.isPending() || automaticRequest || state.errorCode === 404) {
       return
     }
-    const { point, query, currency: dependencies } = listRequest
     const operation = requests.start(['main', 'rows'])
     automaticRequest = operation
     const recovering = state.errorCode !== undefined
+    const targetTab = parameters.tab
     let loadingMissingRows = false
+    let rowsRequested = false
 
-    const load = async (withRows: boolean) => {
+    const load = async ({ point, query, currency: dependencies }: ListRequest, withRows: boolean) => {
       const currency = activeCurrency.value
       const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
       const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
@@ -508,14 +522,38 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     }
 
     try {
-      await load(!recovering)
-      if (recovering && operation.owns('rows') && state.rows === undefined) {
-        // Keep recovery and its required first portion in one serialized cycle.
-        loadingMissingRows = true
-        state.isLoadingRows = true
-        state.rowErrorCode = undefined
-        if ((await beforeRows(operation.signal)) && operation.owns('rows')) {
-          await load(true)
+      await load(request, !mainRequest && !recovering)
+      if ((mainRequest || recovering) && operation.owns('rows') && state.data && !state.errorCode) {
+        const rowsRequest = getRowsRequest()
+        const missingRows =
+          state.rows === undefined || (rowsRequest?.currency.rows && state.rowsCurrency !== activeCurrency.value)
+        if (rowsRequest && (!recovering || missingRows)) {
+          // The pilots have no reliable main-data revision for all row contents.
+          // Fetch each allowed block, including after cached history restoration.
+          if (mainRequest) {
+            state.sorting = prepareSorting(rowsRequest.sorting)
+            state.filters = prepareFilters(rowsRequest.filters)
+            saveVisitParameters(id, parameters)
+          }
+          loadingMissingRows = Boolean(missingRows && (recovering || (mainRequest && state.tab === undefined)))
+          if (loadingMissingRows) {
+            state.isLoadingRows = true
+            state.rowErrorCode = undefined
+            if (mainRequest) {
+              // This cycle owns the required portion; language preparation must
+              // not start another request, including after a failure or modal pause.
+              tabPreparation = Promise.resolve(state)
+              preparedRowsCurrency = activeCurrency.value
+              if (state.tab === undefined) {
+                state.loadingTab = targetTab
+              }
+            }
+          }
+          // Main and rows share one owner and automatic-update pause boundary.
+          if ((await beforeRows(operation.signal)) && operation.owns('rows')) {
+            rowsRequested = true
+            await load(rowsRequest, true)
+          }
         }
       }
     } catch (error) {
@@ -526,6 +564,12 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
     } finally {
       if (loadingMissingRows && operation.owns('rows')) {
+        if (mainRequest && state.loadingTab !== undefined) {
+          if (rowsRequested) {
+            state.tab = targetTab
+          }
+          state.loadingTab = undefined
+        }
         state.isLoadingRows = false
       }
       operation.finish()
@@ -540,6 +584,8 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     state,
     selectTab(tab: string | undefined, deferDisplay = false) {
       if (active && parameters.tab !== tab) {
+        cancelAutomaticUpdate()
+        pendingRows = undefined
         rowRequest?.cancel()
         rowRequest = undefined
         tabPreparation = undefined
@@ -566,20 +612,14 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         : listRequest?.currency
     },
     pauseUpdates() {
-      if (automaticRequest) {
-        if (automaticRequest.owns('rows')) {
-          state.isLoadingRows = false
-        }
-        automaticRequest.cancel()
-        automaticRequest = undefined
-      }
+      cancelAutomaticUpdate()
     },
     applyPendingRows(canReplaceRows: () => boolean) {
       if (
         active &&
         pendingRows &&
         !state.errorCode &&
-        (!listRequest?.currency.rows || pendingRows.currency === activeCurrency.value) &&
+        (!getRowsRequest()?.currency.rows || pendingRows.currency === activeCurrency.value) &&
         canReplaceRows()
       ) {
         replaceRows(pendingRows)
@@ -615,6 +655,9 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       return initialPreparation
     },
     prepareRows() {
+      if (active && mainRequest && automaticRequest) {
+        return Promise.resolve(state)
+      }
       const request = getRowsRequest()
       if (active && mainRequest && tabPreparation === undefined) {
         const sorting = prepareSorting(request?.sorting)
