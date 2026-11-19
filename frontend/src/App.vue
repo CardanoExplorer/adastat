@@ -33,14 +33,17 @@ const networkId = import.meta.env.VITE_NETWORK_ID
 const tip = computed(() => (socketTip.value?.currency === activeCurrency.value ? socketTip.value.data : undefined))
 const adaPrice = computed(() => {
   const rate = tip.value?.exchange_rate
-  return rate === undefined ? '—' : formatCurrency(formatPrice(rate), activeCurrency.value)
+  return rate === undefined ? undefined : formatCurrency(formatPrice(rate), activeCurrency.value)
 })
 const marketCap = computed(() => {
   const data = tip.value
   return data?.exchange_rate === undefined || data.circulating_supply === undefined
-    ? '—'
+    ? undefined
     : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
 })
+// Retain text only for the blurred skeleton; unavailable values stay hidden from assistive technology.
+const adaPriceText = computed<string>((previous) => adaPrice.value ?? previous ?? '000000')
+const marketCapText = computed<string>((previous) => marketCap.value ?? previous ?? '000000')
 
 // Retained views and links must resolve against the displayed route while the URL moves ahead.
 const route = {} as RouteLocationNormalizedLoaded
@@ -127,11 +130,27 @@ watch(
               <div class="min-w-0 whitespace-nowrap text-slate-600 dark:text-gray-300">
                 <div class="flex justify-between gap-3">
                   <span class="truncate" :title="t('ada_price')">{{ t('ada_price') }}</span>
-                  <b class="shrink-0 text-right font-medium text-slate-950 dark:text-gray-50">{{ adaPrice }}</b>
+                  <b
+                    :aria-busy="adaPrice === undefined"
+                    class="shrink-0 text-right font-medium text-slate-950 dark:text-gray-50"
+                    :class="{
+                      'blur-xs select-none motion-safe:animate-pulse': adaPrice === undefined,
+                    }">
+                    <span :aria-hidden="adaPrice === undefined">{{ adaPriceText }}</span>
+                    <span v-if="adaPrice === undefined" class="sr-only">{{ currentLocale.loading }}</span>
+                  </b>
                 </div>
                 <div class="flex justify-between gap-3">
                   <span class="truncate" :title="t('market_cap')">{{ t('market_cap') }}</span>
-                  <b class="shrink-0 text-right font-medium text-slate-950 dark:text-gray-50">{{ marketCap }}</b>
+                  <b
+                    :aria-busy="marketCap === undefined"
+                    class="shrink-0 text-right font-medium text-slate-950 dark:text-gray-50"
+                    :class="{
+                      'blur-xs select-none motion-safe:animate-pulse': marketCap === undefined,
+                    }">
+                    <span :aria-hidden="marketCap === undefined">{{ marketCapText }}</span>
+                    <span v-if="marketCap === undefined" class="sr-only">{{ currentLocale.loading }}</span>
+                  </b>
                 </div>
               </div>
             </div>
