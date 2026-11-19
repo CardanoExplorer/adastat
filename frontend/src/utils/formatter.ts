@@ -13,12 +13,40 @@ const unitSeparator = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'k
   ? '\u00a0'
   : ''
 const currencyPatterns = new Map<Currency, string>()
+const byteFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn', maximumFractionDigits: 1 })
 const shortUnits = [
   ['trillion', 1_000_000_000_000n],
   ['billion', 1_000_000_000n],
   ['million', 1_000_000n],
   ['thousand', 1_000n],
 ] as const
+
+export function formatNumber(value: number | bigint | null) {
+  return value === null ? '–' : integerFormat.format(value)
+}
+
+export function formatBytes(value: number) {
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index++
+  }
+  return byteFormat.format(value) + unitSeparator + t(`abbr.data.${units[index]!}`)
+}
+
+export function formatAda(value: string | null) {
+  if (value === null) {
+    return '–'
+  }
+  const lovelace = BigInt(value)
+  const fraction = (lovelace % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '')
+  return integerFormat.format(lovelace / 1_000_000n) + (fraction ? decimalSeparator + fraction : '') + '\u00a0₳'
+}
+
+export function formatDateTime(timestamp: number, locale: string) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(timestamp * 1000)
+}
 
 export function formatCurrency(amount: string, currency: Currency) {
   let pattern = currencyPatterns.get(currency)

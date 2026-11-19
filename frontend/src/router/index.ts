@@ -1,10 +1,12 @@
 import { computed, defineComponent, h } from 'vue'
 import type { Component } from 'vue'
 import { createRouter } from 'vue-router'
+import type { RouteLocationNormalizedLoaded, RouteLocationRaw, RouteMeta } from 'vue-router'
 import { onRouteRendered } from 'vue-router/experimental'
 
 import { activeLocale, selectLanguage } from '@/i18n'
 import locales from '@/i18n/locales'
+import { prepareBlocks } from '@/utils/blocks'
 
 import PageLoadError from '@/components/PageLoadError.vue'
 
@@ -12,6 +14,8 @@ import { createNavigationHistory } from './history'
 import {
   captureNavigationScroll,
   completeNavigation,
+  displayedPageState,
+  displayedPageStateId,
   loadError,
   prepareNavigation,
   whenNavigationReady,
@@ -24,7 +28,7 @@ const languageParams = computed(() => ({
 }))
 
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
-function lazyPage(load?: () => Promise<{ default: Component }>) {
+function lazyPage(load?: () => Promise<{ default: Component }>, prepareData?: RouteMeta['prepareData']) {
   let page: Component | undefined
 
   return {
@@ -37,11 +41,15 @@ function lazyPage(load?: () => Promise<{ default: Component }>) {
           loadError.value
             ? h(PageLoadError, { error: loadError.value, onChangeLanguage: changeLanguage })
             : page
-              ? h(page)
+              ? h(page, {
+                  key: displayedPageStateId.value,
+                  ...(prepareData ? { state: displayedPageState.value } : {}),
+                })
               : null
       },
     }),
     meta: {
+      prepareData,
       async preparePage() {
         if (load) {
           page = (await load()).default
@@ -55,14 +63,16 @@ if ('scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual'
 }
 
+const history = createNavigationHistory(import.meta.env.BASE_URL)
 const router = createRouter({
-  history: createNavigationHistory(import.meta.env.BASE_URL),
+  history,
   routes: [
     {
       path: languagePrefix,
       children: [
         { path: '', name: 'HomePage', ...lazyPage(() => import('@/views/HomePage.vue')) },
         { path: 'about', name: 'AboutUs', ...lazyPage(() => import('@/views/AboutUs.vue')) },
+        { path: 'blocks', name: 'blocks', ...lazyPage(() => import('@/views/BlockList.vue'), prepareBlocks) },
       ],
     },
     // Keep the existing empty layout for routes awaiting migration.
@@ -88,11 +98,38 @@ router.beforeEach((to, from) => {
   }
 })
 
-router.afterEach((to, _from, failure) => {
+router.afterEach((to, from, failure) => {
   if (!failure) {
-    void prepareNavigation(to, router.options.history)
+    const refresh = history.getAction() === 'replace' && to.fullPath === from.fullPath
+    void prepareNavigation(to, history, refresh)
   }
 })
+
+export function resolvePage(to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) {
+  const resolved = router.resolve(to, currentLocation)
+  return resolved.name
+    ? router.resolve({
+        name: resolved.name,
+        params: { ...resolved.params, ...languageParams.value },
+        query: resolved.query,
+        hash: resolved.hash,
+      })
+    : resolved
+}
+
+export function openPage(to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) {
+  const destination = resolvePage(to, currentLocation)
+  const sameUrl = destination.fullPath === resolvePage(router.currentRoute.value.fullPath).fullPath
+  // force bypasses Router's duplicate suppression. replace preserves the visit
+  // and Forward history; other page links start a distinct visit through push.
+  return router.push({
+    path: destination.path,
+    query: destination.query,
+    hash: destination.hash,
+    replace: sameUrl && !history.state.modal,
+    force: sameUrl,
+  })
+}
 
 export async function changeLanguage(code: string) {
   const locale = locales.find((locale) => locale.code === code)

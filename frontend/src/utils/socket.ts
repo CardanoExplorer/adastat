@@ -1,4 +1,4 @@
-import { readonly, ref, shallowRef, watch } from 'vue'
+import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
 import { activeCurrency } from '@/i18n/currency'
 import type { Currency } from '@/i18n/currency'
@@ -17,6 +17,7 @@ export type SocketData = {
 }
 
 const currentTip = shallowRef<{ currency: Currency; data: SocketData }>()
+const httpTip = shallowRef<{ currency: Currency; data: SocketData }>()
 const connectionState = ref<'inactive' | 'connecting' | 'open' | 'retrying'>('inactive')
 const newBlockListeners = new Set<(data: SocketData) => void>()
 const initialTipTimeout = 5000
@@ -26,15 +27,12 @@ let greatestHeight: number | undefined
 let stopLifecycle: (() => void) | undefined
 
 export const socketTip = readonly(currentTip)
+export const indicatorTip = computed(() => {
+  const tip = currentTip.value?.currency === activeCurrency.value ? currentTip.value : httpTip.value
+  return tip?.currency === activeCurrency.value ? tip.data : undefined
+})
 
-function parseTip(message: string): SocketData | undefined {
-  let value: unknown
-  try {
-    value = JSON.parse(message)
-  } catch {
-    return
-  }
-
+function parseTip(value: unknown): SocketData | undefined {
   if (typeof value === 'object' && value !== null) {
     const data = value as Record<string, unknown>
     const isInteger = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
@@ -62,6 +60,15 @@ function parseTip(message: string): SocketData | undefined {
         coin_rank: optionalNumber(data.coin_rank),
         coin_volume: optionalNumber(data.coin_volume),
       }
+    }
+  }
+}
+
+export function acceptHttpTip(value: unknown, currency: Currency) {
+  if (currency === activeCurrency.value && currentTip.value?.currency !== currency) {
+    const data = parseTip(value)
+    if (data) {
+      httpTip.value = { currency, data }
     }
   }
 }
@@ -143,7 +150,13 @@ export function initializeSocket() {
       client.onclose = failed
       client.onmessage = (event) => {
         if (isCurrent()) {
-          const data = parseTip(event.data)
+          let value: unknown
+          try {
+            value = JSON.parse(event.data)
+          } catch {
+            return
+          }
+          const data = parseTip(value)
           if (data) {
             clearTimeout(firstTipTimer)
             firstTipTimer = undefined
@@ -199,6 +212,7 @@ export function initializeSocket() {
     activeCurrency,
     () => {
       currentTip.value = undefined
+      httpTip.value = undefined
       clearTimeout(reconnectTimer)
       disconnect()
       connect()
@@ -236,9 +250,7 @@ export function initializeSocket() {
 
 export function prepareSocketTip(signal: AbortSignal): Promise<void> {
   const finished = () =>
-    currentTip.value?.currency === activeCurrency.value ||
-    connectionState.value === 'retrying' ||
-    connectionState.value === 'inactive'
+    indicatorTip.value !== undefined || connectionState.value === 'retrying' || connectionState.value === 'inactive'
 
   if (finished() || signal.aborted) {
     return Promise.resolve()
@@ -253,7 +265,7 @@ export function prepareSocketTip(signal: AbortSignal): Promise<void> {
     }
     const timer = window.setTimeout(finish, initialTipTimeout)
     const stop = watch(
-      [currentTip, connectionState],
+      [indicatorTip, connectionState],
       () => {
         if (finished()) {
           finish()

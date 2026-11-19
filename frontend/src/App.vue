@@ -222,10 +222,10 @@ import type { I18nKey } from '@/i18n'
 import currencies from '@/i18n/currencies'
 import { activeCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
-import router, { changeLanguage } from '@/router'
+import router, { changeLanguage, openPage, resolvePage } from '@/router'
 import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
-import { socketTip } from '@/utils/socket'
+import { indicatorTip } from '@/utils/socket'
 
 import MenuNavbar from '@/components/MenuNavbar.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
@@ -237,13 +237,12 @@ const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCa
 const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const networkId = import.meta.env.VITE_NETWORK_ID
 
-const tip = computed(() => (socketTip.value?.currency === activeCurrency.value ? socketTip.value.data : undefined))
 const adaPrice = computed(() => {
-  const rate = tip.value?.exchange_rate
+  const rate = indicatorTip.value?.exchange_rate
   return rate === undefined ? undefined : formatCurrency(formatPrice(rate), activeCurrency.value)
 })
 const marketCap = computed(() => {
-  const data = tip.value
+  const data = indicatorTip.value
   return data?.exchange_rate === undefined || data.circulating_supply === undefined
     ? undefined
     : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
@@ -261,7 +260,8 @@ provide(routeLocationKey, shallowReactive(route))
 provide(routerKey, {
   ...router,
   currentRoute: displayedRoute,
-  resolve: (to: RouteLocationRaw, currentLocation = displayedRoute.value) => router.resolve(to, currentLocation),
+  resolve: (to: RouteLocationRaw, currentLocation = displayedRoute.value) => resolvePage(to, currentLocation),
+  push: (to: RouteLocationRaw) => openPage(to, displayedRoute.value),
 })
 
 watch(

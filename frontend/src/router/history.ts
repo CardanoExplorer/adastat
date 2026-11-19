@@ -11,10 +11,12 @@ function createPageStateId() {
 export function createNavigationHistory(base: string) {
   const history = createWebHistory(base)
   const { push, replace, listen } = history
+  let action: 'push' | 'replace' | 'pop' | undefined
 
   // Assign visits when the router commits history, before destination preparation starts.
   history.push = (to, state) => {
     push(to, { ...state, pageStateId: readPageStateId(state?.pageStateId) ?? createPageStateId() })
+    action = 'push'
   }
 
   history.replace = (to, state) => {
@@ -23,6 +25,7 @@ export function createNavigationHistory(base: string) {
       pageStateId:
         readPageStateId(state?.pageStateId) ?? readPageStateId(history.state.pageStateId) ?? createPageStateId(),
     })
+    action = 'replace'
   }
 
   history.listen = (listener) =>
@@ -31,8 +34,9 @@ export function createNavigationHistory(base: string) {
         // Older entries need an association without losing the router's scroll fallback.
         history.replace(to, { scroll: history.state.scroll })
       }
+      action = 'pop'
       listener(to, from, info)
     })
 
-  return history
+  return Object.assign(history, { getAction: () => action })
 }

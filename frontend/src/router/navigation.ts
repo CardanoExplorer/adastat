@@ -4,11 +4,14 @@ import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, RouterHist
 
 import { activeLocale, applyLanguage, prepareLanguage } from '@/i18n'
 import type { Locale } from '@/i18n'
+import { preparePageVisit } from '@/utils/page'
+import type { PageState, PageVisit } from '@/utils/page'
 import { prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
   interface RouteMeta {
     preparePage?: () => Promise<void>
+    prepareData?: (visit: PageVisit, route: RouteLocationNormalizedLoaded) => Promise<PageState>
   }
 }
 
@@ -17,6 +20,7 @@ export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
 export const displayedPageStateId = ref<string>()
+export const displayedPageState = shallowRef<PageState>()
 export const loadError = shallowRef<LoadError>()
 export const isPreparing = ref(false)
 export const hasPrepared = ref(false)
@@ -95,16 +99,16 @@ export function captureNavigationScroll(
 export function completeNavigation(to: RouteLocationNormalizedLoaded) {
   if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
     displayedPosition = pending.position
-    const scroll = loadError.value ? { left: 0, top: 0 } : pending.scroll
+    const scroll = loadError.value || displayedPageState.value?.errorCode ? { left: 0, top: 0 } : pending.scroll
     window.scrollTo({ ...scroll, behavior: 'instant' })
     isPreparing.value = false
   }
 }
 
-export async function prepareNavigation(to: RouteLocationNormalizedLoaded, history: RouterHistory) {
+export async function prepareNavigation(to: RouteLocationNormalizedLoaded, history: RouterHistory, refresh = false) {
   const currentGeneration = ++generation
-  // This controller only owns the display's initial-tip wait. S03 must give API requests
-  // separate ownership: language changes and same-visit modal traversal preserve them (NAV-013/018).
+  // Changing display preparation cancels only its WS wait. The visit owns API
+  // requests, so language changes preserve their original operations and deadlines.
   preparation?.abort()
   const controller = new AbortController()
   preparation = controller
@@ -114,14 +118,15 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
     route: to,
     pageStateId: history.state.pageStateId as string,
     position: history.state.position as number,
-    scroll: destinationScroll ?? { left: 0, top: 0 },
+    scroll: refresh ? { left: 0, top: 0 } : (destinationScroll ?? { left: 0, top: 0 }),
   }
+  const visit = preparePageVisit(navigation.pageStateId, refresh)
   pending = navigation
   saveScrollPosition(navigation.position, navigation.scroll)
   let errorKind: LoadError['kind'] = 'page'
 
   try {
-    const [messages] = await Promise.all([
+    const [messages, , pageState] = await Promise.all([
       prepareLanguage(locale).catch((error) => {
         errorKind = 'language'
         // A page error can already be visible while its dictionary is still loading.
@@ -131,13 +136,15 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
         throw error
       }),
       to.meta.preparePage?.(),
-      prepareSocketTip(controller.signal),
+      to.meta.prepareData?.(visit, to),
+      to.meta.prepareData ? undefined : prepareSocketTip(controller.signal),
     ])
 
     if (generation === currentGeneration) {
       applyLanguage(locale, messages)
       loadError.value = undefined
       displayedPageStateId.value = navigation.pageStateId
+      displayedPageState.value = pageState
       displayedRoute.value = to
       hasPrepared.value = true
     }
@@ -146,6 +153,7 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
       loadError.value = { kind: errorKind, locale }
       document.documentElement.lang = locale.code
       displayedPageStateId.value = navigation.pageStateId
+      displayedPageState.value = to.meta.prepareData ? visit.state : undefined
       displayedRoute.value = to
       hasPrepared.value = true
       console.error(error)
