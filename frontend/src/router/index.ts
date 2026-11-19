@@ -74,6 +74,11 @@ const router = createRouter({
         { path: 'blocks', name: 'blocks', ...lazyPage(() => import('@/views/BlockList.vue'), prepareBlocks) },
         { path: 'epochs', name: 'epochs', ...lazyPage(() => import('@/views/EpochList.vue'), prepareEpochs) },
         {
+          path: 'epochs/:id(0|[1-9]\\d*)',
+          name: 'epoch',
+          ...lazyPage(() => import('@/views/EpochItem.vue')),
+        },
+        {
           path: 'governances',
           name: 'gov_actions',
           ...lazyPage(() => import('@/views/GovActionList.vue'), prepareGovActions),
