@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. The cleanup baseline contains only Home and About. Redesign implementation has not started; acceptance scenarios have not been verified.
+Status: partial specification. Home and About have a static initial loading overlay and an entry-script failure message. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1056,23 +1056,25 @@ S01 establishes the new entry and display lifecycle on Home and About. Subsequen
 
 Check `/` and `/about` through direct entry, links, Back/Forward, and reload. Both pages must render with a working header, keyboard-accessible links, and no horizontal overflow on mobile. Check both system color schemes, browser errors, and the absence of API requests, application WebSockets, and preference writes. Run frontend formatting, type checking, linting, and the production build. These checks validate the cleanup only; they do not mark S01 or any NAV-A scenario complete.
 
-Checked on 2026-11-03:
+Status: cleanup completed and checked on 2026-11-03.
 
-- Headless Chromium against the existing Vite server: direct entry and reload on both pages, link transitions without a document reload, native browser Back/Forward, active links, and keyboard navigation passed.
-- Both pages at 375px and 1440px, with light and dark system color schemes: visible navigation and no horizontal overflow. Screenshots were inspected.
-- No browser exceptions, old runtime module requests, API requests, application WebSockets, or application preference writes were observed. Vite HMR and Vue DevTools were excluded from the application checks.
-- `pnpm --dir frontend run lint:check` and `pnpm --dir frontend run build` passed; the build includes `vue-tsc --build`.
-- Prettier passed for the changed source, configuration, and documentation files. The generated `pnpm-lock.yaml` does not match Prettier formatting; the version in `HEAD` has the same issue. Its pnpm formatting was retained.
+### Initial application loading
 
-Backend checks were not run: this stage changes only the frontend and makes no API requests. S01 and all NAV-A acceptance scenarios remain unverified.
+Agreed behavior: on initial entry and reload, show an opaque overlay before application scripts and styles finish loading, and retain it until the prepared page or an error is visible. Follow the system color scheme. Keep the overlay static; animation is deferred. If the entry JavaScript cannot load, show a message advising the user to reload, without a button. Ordinary SPA transitions do not show this initial overlay again.
+
+Status: implemented and checked on Home and About. Language handling, `t(...)`, navigation overlays, and the remaining S01 behavior require separate agreement before implementation.
+
+Check `/` and `/about` with the browser cache disabled, in development and production, on mobile and desktop, and in both color schemes. Delay the entry JavaScript or application CSS: only the static overlay should be visible until loading finishes. Block the entry JavaScript and reload: the overlay should show the reload advice without a button. Remove the block and reload to recover.
 
 ### Slice verification
 
-No slice below is implemented or verified. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+Only the initial application-loading step above is implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+
+Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 
 Each slice includes the shared functionality needed by its pilot and the corresponding view integration. Navigation, requests, and displayed state have explicit owners in the new implementation. When taking UI from `main`, omit its old hooks and watchers; do not restore them as an alternate path. Language, currency, browser history, and WS each use the shared application lifecycle introduced by their respective slices.
 
-Acceptance references point to the NAV-A scenarios above. Check the variants supported by the current pilots; a partial check does not mark a combined scenario passed. Record deferred steps and complete them when their remaining dependencies are implemented. For each slice, record the routes checked, actual results, and unverified cases. Inspect requests, history entries, saved preferences, displayed rows, and scroll where relevant. Use controlled delayed/failed/out-of-order responses for race and error checks. Formatting, type checking, linting, and builds do not substitute for those behavioral checks.
+Acceptance references point to the NAV-A scenarios above. Check the variants supported by the current pilots; a partial check does not mark a combined scenario passed. Record deferred steps and complete them when their remaining dependencies are implemented. Keep a short readiness status and unverified cases here; report detailed verification results in the implementation handoff or PR. Inspect requests, history entries, saved preferences, displayed rows, and scroll where relevant. Use controlled delayed/failed/out-of-order responses for race and error checks. Formatting, type checking, linting, and builds do not substitute for those behavioral checks.
 
 ### Reference code in main
 

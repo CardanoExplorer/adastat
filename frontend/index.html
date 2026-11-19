@@ -8,9 +8,56 @@
     <meta
       name="description"
       content="AdaStat Cardano Explorer will show you full details about Cardano (ADA) blockchain. All you need is here. Explore blocks, transactions, pools, tokens and all other Cardano features" />
+    <style>
+      #app-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 99;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: oklch(97.7% 0.013 236.62);
+        color: oklch(12.9% 0.042 264.695);
+      }
+
+      #app-loader p {
+        display: none;
+        max-width: 32rem;
+        margin: 0;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+
+      .app-error #app-loader p {
+        display: block;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        #app-loader {
+          background: oklch(21% 0.034 264.665);
+          color: oklch(96.7% 0.003 264.542);
+        }
+      }
+    </style>
+    <script>
+      {
+        const onModuleError = (event) => {
+          if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+            document.documentElement.classList.add('app-error')
+          }
+        }
+        window.addEventListener('error', onModuleError, true)
+        window.addEventListener('load', () => window.removeEventListener('error', onModuleError, true), { once: true })
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <div id="app-loader">
+      <p role="alert">Unable to load AdaStat. Please reload this page to try again.</p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
