@@ -1,11 +1,32 @@
 <script setup lang="ts">
-import { provide, shallowReactive, watch } from 'vue'
+import { computed, provide, shallowReactive, watch } from 'vue'
 import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 
+import DoneIcon from '@/assets/icons/done.svg?component'
+import InfoIcon from '@/assets/icons/info.svg?component'
+import SearchIcon from '@/assets/icons/search.svg?component'
+import SettingsIcon from '@/assets/icons/settings.svg?component'
+import ThemeSwitcherIcon from '@/assets/icons/theme_switcher.svg?component'
+import logoDark from '@/assets/images/adastat.dark.svg?url'
+import logoLight from '@/assets/images/adastat.light.svg?url'
+
 import { activeLocale, t } from '@/i18n'
+import type { I18nKey } from '@/i18n'
+import currencies from '@/i18n/currencies'
+import { activeCurrency } from '@/i18n/currency'
+import locales from '@/i18n/locales'
 import router from '@/router'
 import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
+
+import MenuNavbar from '@/components/MenuNavbar.vue'
+
+const currentLocale = computed(
+  () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
+)
+const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
+const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+const networkId = import.meta.env.VITE_NETWORK_ID
 
 // Retained views and links must resolve against the displayed route while the URL moves ahead.
 const route = {} as RouteLocationNormalizedLoaded
@@ -41,37 +62,180 @@ watch(
 <template>
   <div
     v-if="hasPrepared"
+    id="page"
     :inert="isPreparing"
     :aria-busy="isPreparing"
-    class="min-h-dvh bg-sky-50 text-slate-950 dark:bg-gray-900 dark:text-gray-100">
-    <header v-if="!loadError" class="border-b border-slate-200 dark:border-gray-700">
-      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-6 px-4 py-4">
-        <RouterLink :to="{ name: 'HomePage' }" class="text-xl font-semibold">AdaStat</RouterLink>
-        <nav :aria-label="t('menu')" class="flex flex-wrap gap-2">
-          <RouterLink
-            :to="{ name: 'HomePage' }"
-            class="rounded px-3 py-2 hover:bg-sky-100 dark:hover:bg-gray-800"
-            exact-active-class="bg-sky-100 font-semibold dark:bg-gray-800">
-            {{ t('home') }}
+    class="mx-auto flex min-h-dvh max-w-480 flex-col"
+    :class="{ 'pb-20 lg:pb-0': !loadError }">
+    <header v-if="!loadError" class="sticky top-0 z-70 mb-1 lg:m-0">
+      <div
+        aria-hidden="true"
+        class="absolute inset-0 flex bg-sky-50 shadow-blur shadow-sky-50 sm:bg-transparent sm:backdrop-blur-sm dark:bg-gray-900 dark:shadow-gray-900 dark:sm:bg-transparent">
+        <div
+          class="-ml-40 hidden aspect-4/1 bg-radial-[farthest-side_at_100%_0] from-fuchsia-100/80 to-sky-50 sm:block dark:from-sky-950/80 dark:to-gray-900" />
+        <div class="grow bg-linear-to-b from-fuchsia-100/80 to-sky-50 dark:from-sky-950/80 dark:to-gray-900" />
+        <div
+          class="hidden aspect-4/1 bg-radial-[farthest-side_at_0_0] from-fuchsia-100/80 to-sky-50 sm:block dark:from-sky-950/80 dark:to-gray-900" />
+      </div>
+
+      <div class="relative flex h-11 items-center px-2 sm:h-16 sm:px-4 md:h-20 md:px-5 lg:px-10">
+        <div class="flex min-w-fit pl-2 sm:p-0 md:w-50 lg:w-60">
+          <RouterLink :to="{ name: 'HomePage' }" title="AdaStat Cardano Explorer" class="shrink-0 rounded">
+            <img :src="logoLight" alt="AdaStat Cardano Explorer" class="h-6 sm:h-8 dark:hidden" />
+            <img :src="logoDark" alt="AdaStat Cardano Explorer" class="hidden h-6 sm:h-8 dark:block" />
+            <div v-if="networkId !== 'mainnet'" class="absolute ml-25 font-alt text-s font-medium text-violet-400">
+              {{ t(`network.${networkId}` as I18nKey) }}
+            </div>
           </RouterLink>
-          <RouterLink
-            :to="{ name: 'AboutUs' }"
-            class="rounded px-3 py-2 hover:bg-sky-100 dark:hover:bg-gray-800"
-            exact-active-class="bg-sky-100 font-semibold dark:bg-gray-800">
-            {{ t('about') }}
-          </RouterLink>
-        </nav>
+        </div>
+
+        <div class="mx-auto flex max-w-400 grow items-center gap-2 text-xs lg:text-s xl:gap-3">
+          <div class="ml-auto flex gap-2 sm:mr-auto">
+            <DoneIcon class="hidden size-4 sm:block" />
+            <div class="mt-0.5 text-right text-2xs tabular-nums">
+              <span class="sm:sr-only md:not-sr-only">{{ t('synced') }} </span><b class="font-medium">—</b>
+            </div>
+          </div>
+
+          <div class="hidden grow items-center justify-end gap-2.5 sm:flex xl:gap-4">
+            <button
+              type="button"
+              :aria-label="t('search')"
+              class="flex h-10 w-10 items-center rounded-md border border-sky-100 bg-white md:h-9 md:max-w-72 md:grow md:rounded-lg dark:border-gray-700 dark:bg-transparent">
+              <SearchIcon class="h-10 w-10 p-2.5 md:h-9" />
+              <span class="hidden truncate md:block">{{ t('search') }}…</span>
+              <kbd
+                class="mr-1.5 ml-auto hidden rounded bg-sky-50 p-1 font-sans text-2xs whitespace-nowrap text-slate-600 md:block dark:bg-gray-800 dark:text-gray-400">
+                {{ modifierKeyPrefix }} K
+              </kbd>
+            </button>
+
+            <div
+              class="order-first hidden h-10 items-center gap-3 rounded-md border border-sky-100 bg-white px-3 sm:flex md:order-0 md:h-11 md:rounded-lg lg:h-12 dark:border-gray-800 dark:bg-gray-800">
+              <button type="button" :aria-label="t('currency')" class="hidden size-6 rounded-full border lg:block">
+                {{ currencySign }}
+              </button>
+              <div class="whitespace-nowrap text-slate-600 dark:text-gray-300">
+                <div class="flex justify-between gap-3">
+                  {{ t('ada_price') }}
+                  <b class="text-right font-medium text-slate-950 dark:text-gray-50">—</b>
+                </div>
+                <div class="flex justify-between gap-3">
+                  {{ t('market_cap') }}
+                  <b class="text-right font-medium text-slate-950 dark:text-gray-50">—</b>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="relative hidden h-8 items-center rounded-md border border-sky-100 bg-white px-3 lg:flex dark:border-gray-800 dark:bg-gray-800">
+              <select
+                :value="currentLocale.code"
+                :aria-label="t('language')"
+                class="absolute inset-0 w-full appearance-none opacity-0">
+                <option v-for="locale of locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
+              </select>
+              {{ currentLocale.title }}
+            </div>
+
+            <button
+              type="button"
+              :aria-label="t('appearance.theme')"
+              class="mx-2 hidden size-12 rounded-lg p-3 lg:block">
+              <ThemeSwitcherIcon />
+            </button>
+
+            <button type="button" :aria-label="t('watchlist')">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                class="size-11 md:size-12"
+                stroke-width="0.5"
+                stroke="url(#gradient-orange)">
+                <path d="M12 1C1 1 1 1 1 12S1 23 12 23s11 0 11-11S23 1 12 1" />
+                <path d="M9 16.5l.6-3.2L7.2 11l3.3-.5 1.5-3 1.5 3 3.3.5-2.4 2.3.6 3.2L12 15Z" />
+              </svg>
+            </button>
+
+            <button type="button" :aria-label="t('settings')">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                class="size-11 md:size-12"
+                stroke-width="0.5"
+                stroke="url(#gradient-sky)">
+                <path d="M12 1C1 1 1 1 1 12S1 23 12 23s11 0 11-11S23 1 12 1" />
+                <path
+                  d="M7 12.5a.5.5 90 00.5.5 2 2 90 011.39 2.4.5.5 90 00.18.69l.87.5a.5.5 90 00.68-.18 2 2 90 012.77 0 .5.5 90 00.68.18l.87-.5a.5.5 90 00.18-.69A2 2 90 0116.5 13a.5.5 90 00.5-.5v-1a.5.5 90 00-.5-.5 2 2 90 01-1.38-2.39.5.5 90 00-.18-.69l-.87-.5a.5.5 90 00-.68.18 2 2 90 01-2.77 0 .5.5 90 00-.68-.18l-.87.5a.5.5 90 00-.19.69A2 2 90 017.5 11a.5.5 90 00-.5.5Zm3.5-1.5a1.8 1.8 90 11-.005.0075" />
+              </svg>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            :aria-label="t('settings')"
+            class="size-11 p-3 text-slate-500 sm:hidden dark:text-gray-400">
+            <SettingsIcon />
+          </button>
+        </div>
       </div>
     </header>
-    <main
-      :lang="loadError?.locale.code"
+    <div
       :class="
         loadError
-          ? 'mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-6 px-4 py-8'
-          : 'mx-auto max-w-5xl px-4 py-8'
+          ? 'flex grow'
+          : 'relative flex grow flex-col justify-between gap-2 p-2 sm:gap-4 sm:p-4 md:gap-5 md:p-5 lg:gap-10 lg:p-10 lg:pl-70'
       ">
-      <RouterView :route="displayedRoute" />
-    </main>
+      <main
+        :lang="loadError?.locale.code"
+        :class="
+          loadError
+            ? 'mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-6 px-4 py-8'
+            : '@container'
+        ">
+        <RouterView :route="displayedRoute" />
+      </main>
+      <footer v-if="!loadError" class="mt-20 flex justify-end">
+        <RouterLink
+          :to="{ name: 'AboutUs' }"
+          class="flex items-center gap-2 rounded text-s text-slate-600 underline dark:text-gray-400">
+          <InfoIcon class="size-4" />
+          {{ t('about.adastat') }}
+        </RouterLink>
+      </footer>
+    </div>
+
+    <div
+      v-if="!loadError"
+      aria-hidden="true"
+      class="pointer-events-none fixed top-20 bottom-0 -ml-60 hidden w-124 bg-radial-[farthest-side_at_50%_100%] from-fuchsia-100/90 lg:block dark:from-sky-700/10" />
+
+    <MenuNavbar v-if="!loadError" />
+
+    <svg aria-hidden="true" class="pointer-events-none invisible fixed top-0 left-0 size-0">
+      <defs>
+        <filter id="gaussian-blur" color-interpolation-filters="linearRGB">
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="SourceGraphic"
+            scale="20"
+            xChannelSelector="R"
+            yChannelSelector="B"
+            result="displacementMap" />
+          <feGaussianBlur stdDeviation="3 3" in="displacementMap" edgeMode="none" />
+        </filter>
+        <linearGradient id="gradient-orange" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="currentColor" class="text-yellow-400" />
+          <stop offset="1" stop-color="currentColor" class="text-orange-600 dark:text-orange-400" />
+        </linearGradient>
+        <linearGradient id="gradient-sky" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="currentColor" class="text-violet-400" />
+          <stop offset="1" stop-color="currentColor" class="text-sky-400 dark:text-sky-500" />
+        </linearGradient>
+      </defs>
+    </svg>
   </div>
   <div
     v-if="hasPrepared && isPreparing"

@@ -1130,9 +1130,19 @@ Status: transport and preparation are implemented on Home/About and checked in C
 
 Check controlled connection and message delays, malformed messages, missing rates, repeated failures, and constructor errors. Open a connection just before its deadline and verify that the total initial wait still ends at five seconds. Switch currency while waiting, deliver obsolete messages/errors, and retain the selected currency and WS height. Check two tabs, new entries, reload, reconnect, visibility and inactivity, same-language navigation, and Back during preparation. Verify that failures of views/dictionaries retain their own error and scroll behavior, and that unmount removes socket callbacks, currency watchers, activity listeners, and timers. Check actual backend WS messages for several simultaneous currencies with isolated data sources, without database access.
 
+### Header and menu layout
+
+Agreed behavior: restore the header and navigation layout from `main` before connecting Synced and global indicators. Keep the logo, header controls, desktop sidebar, tablet menu, and mobile bottom bar in their established styles. Keep placeholder controls without disabled attributes or visual dimming, and use dashes for the three indicators. Home remains reachable through the logo and menu; About is available through a footer link while More is unavailable. Keep the system color scheme and the existing preparation and error behavior.
+
+Implementation: the layout stays in `App.vue`, with the menu in `components/MenuNavbar.vue`. Reuse the existing assets and only the required Tailwind tokens. Menu links and the header language label follow the displayed route while another destination is preparing. No old modal handlers, request watchers, preference controls, or WS coordination are restored. In the narrow tablet header, show the Synced icon and value while retaining its label for assistive technology.
+
+Status: layout implemented and checked on Home/About in Chromium/development. Synced, currency indicators, header actions, unavailable routes, and the More modal remain deferred.
+
+Check: inspect mobile, tablet, and desktop widths in both system color schemes, including long translated labels. Verify Home/About links, keyboard navigation, active menu state during delayed preparation, overlay blocking, Back/Forward with saved scroll, and independent page-load error recovery. Use controlled or blocked application sockets; this layout step does not verify live data or complete S02.
+
 ### Slice verification
 
-The initial application-loading, text-translation, initial-language, shared-preparation, active-currency, and WS transport steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading, text-translation, initial-language, shared-preparation, active-currency, and WS transport steps above are implemented and checked. The header and menu layout step restores their visual placement before data integration. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 
