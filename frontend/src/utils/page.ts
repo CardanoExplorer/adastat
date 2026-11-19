@@ -24,6 +24,7 @@ import { recordSync } from '@/utils/sync'
 
 export type PageState<Data = unknown, Row = unknown> = {
   tab?: string
+  loadingTab?: string
   limit: Limit
   sorting?: Sorting
   filters?: Filters
@@ -101,7 +102,7 @@ const createRequestOwners = () => {
   }
 }
 
-type MainRequest = { point: string; currency: boolean }
+type MainRequest = { point: string; currency: boolean; tabs?: Record<string, { currency: boolean }> }
 
 type ListRequest = {
   point: string
@@ -211,7 +212,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   const parameters = restoreVisitParameters(id, usesApi)
   // During replacement the retained rows still belong to the previous criteria.
   // An interrupted append, in contrast, keeps its already displayed portions.
-  const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows
+  const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows && snapshot.tab === parameters.tab
   const state = shallowReactive<PageState>({
     tab: parameters.tab,
     data: snapshot?.data,
@@ -233,6 +234,9 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   let mainPrepared = false
   let mainRequest: MainRequest | undefined
   let listRequest: ListRequest | undefined
+  let tabPreparation: Promise<PageState> | undefined
+  let preparedRowsCurrency: Currency | undefined
+  let rowRequest: ReturnType<typeof requests.start> | undefined
   let automaticRequest: ReturnType<typeof requests.start> | undefined
   // Pending rows are never part of the displayed state or its history snapshot.
   let pendingRows: RowPortion | undefined
@@ -263,7 +267,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
   const loadList = async (
     { point, query, currency: dependencies }: ListRequest,
-    mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' = 'initial',
+    mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' | 'tab' = 'initial',
     selection?: PageSelection
   ) => {
     // Manual work supersedes the entire automatic cycle, even a main-only load.
@@ -276,11 +280,15 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     const currency = activeCurrency.value
     const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
     const append = mode === 'append'
-    state.isLoadingMore = append
-    state.isLoadingRows = mode === 'replace' || mode === 'rows'
-    state.isLoadingLimit = selection && 'limit' in selection
-    state.sortHandling = selection && 'sorting' in selection ? selection.sorting.key : undefined
-    state.filterHandling = selection && 'filters' in selection ? selection.filterHandling : undefined
+    const targetTab = state.loadingTab
+    if (withRows) {
+      rowRequest = operation
+      state.isLoadingMore = append
+      state.isLoadingRows = mode === 'replace' || mode === 'rows' || mode === 'tab'
+      state.isLoadingLimit = selection && 'limit' in selection
+      state.sortHandling = selection && 'sorting' in selection ? selection.sorting.key : undefined
+      state.filterHandling = selection && 'filters' in selection ? selection.filterHandling : undefined
+    }
 
     const accept = (response: ApiResponse, withRows: boolean) => {
       let accepted = false
@@ -316,7 +324,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       accept(response, withRows)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 500
-      if (append || mode === 'replace' || mode === 'rows') {
+      if (append || mode === 'replace' || mode === 'rows' || mode === 'tab') {
         // The existing list remains usable. Cancellation has already revoked
         // ownership and must not turn into a table error or a fallback.
         if (owns('rows')) {
@@ -366,6 +374,10 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
     } finally {
       if (operation.owns('rows')) {
+        if (mode === 'tab') {
+          state.tab = targetTab
+          state.loadingTab = undefined
+        }
         state.isLoadingMore = false
         state.isLoadingRows = false
         state.isLoadingLimit = false
@@ -373,6 +385,9 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         state.filterHandling = undefined
       }
       operation.finish()
+      if (rowRequest === operation) {
+        rowRequest = undefined
+      }
     }
     return state
   }
@@ -449,16 +464,30 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   return {
     id,
     state,
-    selectTab(tab: string | undefined) {
-      if (active && state.tab !== tab) {
-        state.tab = tab
+    selectTab(tab: string | undefined, deferDisplay = false) {
+      if (active && parameters.tab !== tab) {
+        rowRequest?.cancel()
+        rowRequest = undefined
+        tabPreparation = undefined
+        preparedRowsCurrency = undefined
+        if (deferDisplay && tab) {
+          state.loadingTab = tab
+        } else {
+          replaceRows({})
+          state.tab = tab
+          state.loadingTab = undefined
+        }
+        state.isLoadingRows = false
+        state.isLoadingMore = false
         parameters.tab = tab
         saveVisitParameters(id, parameters)
       }
     },
     refresh,
     get currency() {
-      return mainRequest ? { main: mainRequest.currency, rows: false } : listRequest?.currency
+      return mainRequest
+        ? { main: mainRequest.currency, rows: mainRequest.tabs?.[parameters.tab ?? '']?.currency ?? false }
+        : listRequest?.currency
     },
     pauseUpdates() {
       if (automaticRequest) {
@@ -496,6 +525,42 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         })
       }
       return initialPreparation
+    },
+    prepareRows() {
+      const tab = parameters.tab
+      const settings = mainRequest?.tabs?.[tab ?? '']
+      if (active && mainRequest && mainPrepared && state.data && !state.errorCode && tab && settings) {
+        if (settings.currency && preparedRowsCurrency !== activeCurrency.value) {
+          tabPreparation = undefined
+          if (state.loadingTab === undefined && state.rowsCurrency !== activeCurrency.value) {
+            replaceRows({})
+          }
+        }
+        if (tabPreparation === undefined) {
+          preparedRowsCurrency = activeCurrency.value
+          if (state.rows === undefined) {
+            state.rowErrorCode = undefined
+          }
+          tabPreparation =
+            state.loadingTab !== undefined || state.rows === undefined
+              ? loadList(
+                  {
+                    point: mainRequest.point,
+                    query: { rows: tab, limit: state.limit },
+                    currency: { main: mainRequest.currency, rows: settings.currency },
+                  },
+                  state.loadingTab === undefined ? 'rows' : 'tab'
+                )
+              : Promise.resolve(state)
+        }
+        return tabPreparation
+      }
+      if (active && state.loadingTab !== undefined && !settings) {
+        replaceRows({})
+        state.tab = tab
+        state.loadingTab = undefined
+      }
+      return Promise.resolve(state)
     },
     prepareList(request: ListRequest) {
       if (!active) {
@@ -667,9 +732,12 @@ export const getPageCurrencyDependencies = () => currentVisit?.currency
 
 export const selectPageTab = (state: PageState, tab: string | undefined) => {
   if (currentVisit?.state === state) {
-    currentVisit.selectTab(tab)
+    currentVisit.selectTab(tab, true)
   }
 }
+
+export const preparePageRows = (state: PageState) =>
+  currentVisit?.state === state ? currentVisit.prepareRows() : Promise.resolve()
 
 export const loadMoreRows = async (state: PageState) => {
   // A retained view must never append to the newer visit, even at the same URL.

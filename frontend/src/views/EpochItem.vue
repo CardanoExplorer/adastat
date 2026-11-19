@@ -12,10 +12,15 @@
       class="mt-10"
       :tabs="orderedTabs"
       :tab="tab"
+      :loading-tab="loadingTab"
       :label="`${t('epoch')} ${formatNumber(state.data.no)}`"
       @select="changeTab($event).catch(console.error)">
       <template #blocks>
-        <h2 class="text-lg font-medium">{{ t('blocks') }}</h2>
+        <BlockTable :rows="state.rows ?? []" :loading="state.isLoadingRows && state.rows === undefined" />
+        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
+        <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
+          {{ t('search.not_found') }}
+        </p>
       </template>
       <template #transactions>
         <h2 class="text-lg font-medium">{{ t('transactions') }}</h2>
@@ -33,15 +38,17 @@ import MenuTransactionsIcon from '@/assets/icons/menu_transactions.svg?component
 import { t } from '@/i18n'
 import { activeCurrency } from '@/i18n/currency'
 import { useNavigation } from '@/router/navigation'
+import type { BlockRow } from '@/utils/blocks'
 import type { EpochItemData, epochTabs } from '@/utils/epochs'
 import { formatCurrency, formatNumber, formatPrice } from '@/utils/formatter'
 import type { PageState } from '@/utils/page'
 
+import BlockTable from '@/components/BlockTable.vue'
 import NetworkError from '@/components/NetworkError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
-const { state } = defineProps<{ state: PageState<EpochItemData> }>()
-const { tab, tabOrder, changeTab } = useNavigation()
+const { state } = defineProps<{ state: PageState<EpochItemData, BlockRow> }>()
+const { tab, loadingTab, tabOrder, changeTab } = useNavigation()
 const dataCurrency = computed(() => state.dataCurrency ?? activeCurrency.value)
 const tabs = [
   { id: 'blocks', name: 'blocks', icon: MenuBlocksIcon },

@@ -20,6 +20,7 @@ import {
   changePageSelection,
   getPageCurrencyDependencies,
   numberedPage,
+  preparePageRows,
   preparePageVisit,
   readVisitTab,
   retainPageVisit,
@@ -74,6 +75,7 @@ let pending:
     })
   | undefined
 let pendingSelection: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
+let pendingRowsScroll: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
 let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
@@ -228,11 +230,16 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
       retainPageVisit(navigation.pageStateId)
       const selection =
         pendingSelection?.ready && pendingSelection.state === displayedPageState.value ? pendingSelection : undefined
-      const scroll = resolveScrollTarget(selection?.scroll ?? navigation.scroll)
+      const rowsScroll =
+        pendingRowsScroll?.ready && pendingRowsScroll.state === displayedPageState.value ? pendingRowsScroll : undefined
+      const scroll = resolveScrollTarget(selection?.scroll ?? rowsScroll?.scroll ?? navigation.scroll)
       window.scrollTo({ ...scroll, behavior: 'instant' })
       saveScrollPosition(navigation.position, scroll)
       if (selection) {
         pendingSelection = undefined
+      }
+      if (rowsScroll) {
+        pendingRowsScroll = undefined
       }
     }
     isPreparing.value = false
@@ -243,6 +250,7 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
 }
 
 export const prepareSelection = async (state: PageState, load: () => Promise<void>) => {
+  pendingRowsScroll = undefined
   const position = displayedPosition
   const pageStateId = displayedPageStateId.value
   const selection = { state, scroll: captureTableScroll(), ready: false }
@@ -285,6 +293,39 @@ const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
   return order.includes(requested) ? requested : order[0]
 }
 
+const prepareRows = (state: PageState, context: NavigationContext) => {
+  const preparation = preparePageRows(state)
+  if (state.isLoadingRows && (context.intent === 'tab' || (context.intent === 'history' && state.rows === undefined))) {
+    const restoration = { state, scroll: context.scroll, ready: false }
+    pendingRowsScroll = restoration
+    // Restore scroll only after the requested panel's rows or error are rendered.
+    // Keep the original target through modal or language changes during loading.
+    return preparation.then(async () => {
+      if (pendingRowsScroll === restoration) {
+        restoration.ready = true
+        await nextTick()
+        if (
+          pendingRowsScroll === restoration &&
+          displayedPageState.value === state &&
+          !isPreparing.value &&
+          !loadError.value
+        ) {
+          const scroll = resolveScrollTarget(restoration.scroll)
+          window.scrollTo({ ...scroll, behavior: 'instant' })
+          if (displayedPosition !== undefined) {
+            saveScrollPosition(displayedPosition, scroll)
+          }
+          if (pending) {
+            pending.scroll = scroll
+          }
+          pendingRowsScroll = undefined
+        }
+      }
+    })
+  }
+  return preparation
+}
+
 export const prepareNavigation = async (
   to: RouteLocationNormalizedLoaded,
   history: RouterHistory,
@@ -305,17 +346,23 @@ export const prepareNavigation = async (
   if (context.intent === 'tab' && pending?.pageStateId === pageStateId && displayedPageState.value) {
     const navigation = { ...pending, ...context, route: to, position, modal, operationId: context.operationId }
     pending = navigation
+    pendingRowsScroll = undefined
     selectPageTab(displayedPageState.value, to.hash.slice(1) || undefined)
+    const rows = prepareRows(displayedPageState.value, context)
+    const loading = displayedPageState.value.isLoadingRows
     displayedPosition = position
     displayedRoute.value = to
     displayedModal.value = modal
     saveScrollPosition(position, navigation.scroll)
+    await rows
     await nextTick()
-    if (pending === navigation && navigation.route === to) {
-      const scroll = resolveScrollTarget(navigation.scroll)
-      window.scrollTo({ ...scroll, behavior: 'instant' })
-      navigation.scroll = scroll
-      saveScrollPosition(position, scroll)
+    if (pending === navigation) {
+      if (!loading) {
+        const scroll = resolveScrollTarget(navigation.scroll)
+        window.scrollTo({ ...scroll, behavior: 'instant' })
+        navigation.scroll = scroll
+        saveScrollPosition(navigation.position, scroll)
+      }
       if (context.operationId !== undefined) {
         navigationOperations.get(context.operationId)?.('ready')
       }
@@ -377,10 +424,13 @@ export const prepareNavigation = async (
     to.meta.prepareData !== undefined
   )
   if (to.meta.tabs) {
-    visit.selectTab(resolveTab(to.meta.tabs, to.hash, visit.state.tab))
+    visit.selectTab(resolveTab(to.meta.tabs, to.hash, readVisitTab(pageStateId)))
   }
   if (context.intent === 'currency' || pendingSelection?.state !== visit.state) {
     pendingSelection = undefined
+  }
+  if (pendingRowsScroll?.state !== visit.state) {
+    pendingRowsScroll = undefined
   }
   if (context.intent === 'currency' && displayedPageState.value === visit.state) {
     // Keep the covered page's values and currency labels together until preparation
@@ -413,6 +463,7 @@ export const prepareNavigation = async (
     if (generation === currentGeneration) {
       applyLanguage(messages)
       loadError.value = undefined
+      void prepareRows(visit.state, context)
       displayedPageStateId.value = navigation.pageStateId
       displayedPageState.value = pageState ?? (to.meta.tabs ? visit.state : undefined)
       displayedModal.value = navigation.modal
@@ -447,6 +498,7 @@ export const stopNavigation = () => {
   preparation = undefined
   pending = undefined
   pendingSelection = undefined
+  pendingRowsScroll = undefined
   for (const finish of navigationOperations.values()) {
     finish('cancelled')
   }
@@ -558,7 +610,7 @@ export const changeTab = async (id: string): Promise<NavigationResult> => {
     route.meta.tabs &&
     !isPreparing.value &&
     !loadError.value &&
-    id !== state.tab &&
+    id !== (state.loadingTab ?? state.tab) &&
     getActiveTabOrder(route.meta.tabs).includes(id)
   ) {
     const history = router.options.history
@@ -575,7 +627,7 @@ export const changeTab = async (id: string): Promise<NavigationResult> => {
 }
 
 const canChangeSelection = (state: PageState) => {
-  return displayedPageState.value === state && !isPreparing.value && !loadError.value
+  return displayedPageState.value === state && !isPreparing.value && !loadError.value && state.loadingTab === undefined
 }
 
 const changeSelection = async (state: PageState, selection: PageSelection) => {
@@ -628,6 +680,7 @@ export const changeFilter = async (state: PageState, key: string, value: string)
 const route = computed(() => displayedRoute.value)
 const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const tab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.tab : undefined))
+const loadingTab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.loadingTab : undefined))
 const tabOrder = computed(() => (route.value.meta.tabs ? getActiveTabOrder(route.value.meta.tabs) : []))
 const preparing = computed(() => isPreparing.value)
 
@@ -636,6 +689,7 @@ export const useNavigation = () => ({
   route,
   page,
   tab,
+  loadingTab,
   tabOrder,
   isPreparing: preparing,
   resolve: (to: PageLocation) => resolvePage(to),

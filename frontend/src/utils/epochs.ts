@@ -90,7 +90,7 @@ export const prepareEpochs = (visit: PageVisit, route: RouteLocationNormalizedLo
 }
 
 export const prepareEpoch = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
-  visit.prepareMain({ point: `epochs/${route.params.id}`, currency: true })
+  visit.prepareMain({ point: `epochs/${route.params.id}`, currency: true, tabs: { blocks: { currency: false } } })
 
 const epochImages = {
   byron: ByronImage,

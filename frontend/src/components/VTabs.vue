@@ -43,17 +43,25 @@
         </button>
       </div>
     </div>
-    <div
-      v-for="item in tabs"
-      :id="`${id}-panel-${item.id}`"
-      :key="item.id"
-      role="tabpanel"
-      :aria-labelledby="`${id}-tab-${item.id}`"
-      :aria-busy="item.id === loadingTab"
-      :hidden="item.id !== tab"
-      tabindex="0"
-      :class="item.contentClass">
-      <slot v-if="item.id === tab" :name="item.id" />
+    <div class="relative">
+      <div
+        v-for="item in tabs"
+        :id="`${id}-panel-${item.id}`"
+        :key="item.id"
+        role="tabpanel"
+        :aria-labelledby="`${id}-tab-${item.id}`"
+        :aria-busy="loadingTab !== undefined && (item.id === tab || item.id === loadingTab)"
+        :inert="loadingTab !== undefined"
+        :hidden="item.id !== tab"
+        tabindex="0"
+        :class="item.contentClass">
+        <slot v-if="item.id === tab" :name="item.id" />
+      </div>
+      <div
+        v-if="loadingTab !== undefined"
+        aria-hidden="true"
+        data-tab-overlay
+        class="absolute inset-0 z-10 rounded-md bg-slate-950/20 dark:bg-gray-950/40" />
     </div>
   </div>
 </template>
@@ -72,7 +80,7 @@ export interface Tab<Id extends string = string> {
   contentClass?: string
 }
 
-const { tabs, tab } = defineProps<{
+const { tabs, tab, loadingTab } = defineProps<{
   tabs: readonly Tab<Id>[]
   tab?: Id
   loadingTab?: Id
@@ -84,7 +92,7 @@ const tabList = useTemplateRef('tabList')
 const activeTab = computed(() => tabs.find((item) => item.id === tab))
 
 const selectTab = (id: Id) => {
-  if (id !== tab) {
+  if (id !== (loadingTab ?? tab)) {
     emit('select', id)
   }
 }
