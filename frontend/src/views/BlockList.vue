@@ -102,9 +102,11 @@
       :page="page"
       :page-count="state.pageCount"
       :total="state.data.block_height + 1"
-      :limit="blocksPerPage"
+      :limit="state.limit"
       :has-more="state.cursor?.next"
       :is-loading-more="state.isLoadingMore"
+      :is-loading-rows="state.isLoadingRows"
+      @limit="changeLimit(state, $event)"
       @more="loadMoreRows(state)" />
   </template>
 </template>
@@ -120,7 +122,8 @@ import BackgroundIcon from '@/assets/icons/menu_blocks.svg?component'
 import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t } from '@/i18n'
-import { blocksPerPage, numberedPage } from '@/utils/blocks'
+import { changeLimit } from '@/router'
+import { numberedPage } from '@/utils/blocks'
 import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'
 import { loadMoreRows } from '@/utils/page'

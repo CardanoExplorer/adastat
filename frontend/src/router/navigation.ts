@@ -1,4 +1,4 @@
-import { ref, shallowRef, watch } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 import { START_LOCATION } from 'vue-router'
 import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, RouterHistory } from 'vue-router'
 
@@ -16,8 +16,9 @@ declare module 'vue-router' {
 }
 
 type ScrollPosition = { left: number; top: number }
-export type NavigationIntent = 'initial' | 'page' | 'refresh' | 'language' | 'history'
-export type NavigationContext = { intent: NavigationIntent; scroll: ScrollPosition }
+type ScrollTarget = ScrollPosition & { tableHeaderTop?: number }
+export type NavigationIntent = 'initial' | 'page' | 'refresh' | 'language' | 'history' | 'selection'
+export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget }
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
@@ -31,6 +32,7 @@ let generation = 0
 let preparation: AbortController | undefined
 let displayedPosition: number | undefined
 let pending: (NavigationContext & { route: RouteLocationNormalized; pageStateId: string; position: number }) | undefined
+let pendingSelection: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
 
@@ -41,6 +43,26 @@ function saveScrollPosition(position: number, scroll: ScrollPosition) {
   } catch {
     // A failed write must not discard this document's latest position.
   }
+}
+
+function resolveScrollTarget(target: ScrollTarget): ScrollPosition {
+  const header = document.querySelector('main [data-table-header]')
+  const top =
+    target.tableHeaderTop !== undefined && header
+      ? window.scrollY + header.getBoundingClientRect().top - target.tableHeaderTop
+      : target.top
+  return { left: target.left, top: Math.max(0, top) }
+}
+
+function captureTableScroll(): ScrollTarget {
+  const scroll: ScrollTarget = { left: window.scrollX, top: window.scrollY }
+  const header = document.querySelector('main [data-table-header]')
+  if (header) {
+    const siteHeaderBottom = document.querySelector('#page > header')?.getBoundingClientRect().bottom ?? 0
+    scroll.tableHeaderTop = Math.max(header.getBoundingClientRect().top, siteHeaderBottom)
+    scroll.top = resolveScrollTarget(scroll).top
+  }
+  return scroll
 }
 
 function getScrollPosition(position: number): ScrollPosition | undefined {
@@ -78,7 +100,7 @@ export function captureNavigation(intent: NavigationIntent, history: RouterHisto
     saveScrollPosition(displayedPosition, currentScroll)
   }
 
-  let scroll: ScrollPosition = { left: 0, top: 0 }
+  let scroll: ScrollTarget = { left: 0, top: 0 }
   if (intent === 'history') {
     // Capture the destination entry before normalization can replace its scroll fallback.
     const savedPosition = history.state.scroll as ScrollPosition | null | false
@@ -86,6 +108,8 @@ export function captureNavigation(intent: NavigationIntent, history: RouterHisto
   } else if (intent === 'language') {
     scroll =
       canCaptureScroll && displayedPosition === history.state.position ? currentScroll : (pending?.scroll ?? scroll)
+  } else if (intent === 'selection') {
+    scroll = captureTableScroll()
   }
   return { intent, scroll }
 }
@@ -95,9 +119,42 @@ export function completeNavigation(to: RouteLocationNormalizedLoaded) {
     displayedPosition = pending.position
     // API errors use the transition's scroll target. Module and dictionary errors
     // temporarily show at the top, retaining that target for recovery.
-    const scroll = loadError.value ? { left: 0, top: 0 } : pending.scroll
-    window.scrollTo({ ...scroll, behavior: 'instant' })
+    if (loadError.value) {
+      window.scrollTo({ left: 0, top: 0, behavior: 'instant' })
+    } else {
+      const selection =
+        pendingSelection?.ready && pendingSelection.state === displayedPageState.value ? pendingSelection : undefined
+      const scroll = resolveScrollTarget(selection?.scroll ?? pending.scroll)
+      window.scrollTo({ ...scroll, behavior: 'instant' })
+      saveScrollPosition(pending.position, scroll)
+      if (selection) {
+        pendingSelection = undefined
+      }
+    }
     isPreparing.value = false
+  }
+}
+
+export async function prepareSelection(state: PageState, load: () => Promise<void>) {
+  const selection = { state, scroll: captureTableScroll(), ready: false }
+  pendingSelection = selection
+  await load()
+  if (pendingSelection === selection) {
+    selection.ready = true
+    await nextTick()
+    if (
+      pendingSelection === selection &&
+      displayedPageState.value === state &&
+      !isPreparing.value &&
+      !loadError.value
+    ) {
+      const scroll = resolveScrollTarget(selection.scroll)
+      window.scrollTo({ ...scroll, behavior: 'instant' })
+      if (displayedPosition !== undefined) {
+        saveScrollPosition(displayedPosition, scroll)
+      }
+      pendingSelection = undefined
+    }
   }
 }
 
@@ -121,8 +178,11 @@ export async function prepareNavigation(
     position: history.state.position as number,
   }
   const visit = preparePageVisit(navigation.pageStateId, navigation.intent === 'refresh')
+  if (pendingSelection?.state !== visit.state) {
+    pendingSelection = undefined
+  }
   pending = navigation
-  saveScrollPosition(navigation.position, navigation.scroll)
+  saveScrollPosition(navigation.position, { left: navigation.scroll.left, top: navigation.scroll.top })
   let errorKind: LoadError['kind'] = 'page'
 
   try {

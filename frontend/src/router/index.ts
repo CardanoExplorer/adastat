@@ -7,6 +7,9 @@ import { onRouteRendered } from 'vue-router/experimental'
 import { activeLocale, selectLanguage } from '@/i18n'
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
+import { changePageLimit } from '@/utils/page'
+import type { PageState } from '@/utils/page'
+import { limitList, selectLimit } from '@/utils/settings'
 
 import PageLoadError from '@/components/PageLoadError.vue'
 
@@ -16,8 +19,11 @@ import {
   completeNavigation,
   displayedPageState,
   displayedPageStateId,
+  displayedRoute,
+  isPreparing,
   loadError,
   prepareNavigation,
+  prepareSelection,
   whenNavigationReady,
 } from './navigation'
 
@@ -146,6 +152,28 @@ export async function changeLanguage(code: string) {
 
       if (!failure && activeLocale.value === locale) {
         await whenNavigationReady()
+      }
+    }
+  }
+}
+
+export async function changeLimit(state: PageState, value: number) {
+  const limit = limitList.find((limit) => limit === value)
+  if (limit !== undefined && displayedPageState.value === state && !isPreparing.value && !loadError.value) {
+    selectLimit(limit)
+    if (limit !== state.limit) {
+      const route = displayedRoute.value
+      if (Number(route.query.page ?? 1) > 1) {
+        // The reset creates a new visit; the source retains its previous limit.
+        await router.push({
+          name: route.name!,
+          params: route.params,
+          query: { ...route.query, page: undefined },
+          hash: route.hash,
+          state: { navigation: captureNavigation('selection', history) },
+        })
+      } else {
+        await prepareSelection(state, () => changePageLimit(state, limit))
       }
     }
   }

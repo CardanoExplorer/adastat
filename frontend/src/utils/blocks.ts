@@ -4,8 +4,6 @@ import { ApiError } from '@/utils/api'
 import type { ApiResponse } from '@/utils/api'
 import type { PageVisit } from '@/utils/page'
 
-export const blocksPerPage = 12
-
 export type BlockData = {
   block_height: number
   block_with_tx: number
@@ -83,7 +81,7 @@ export function prepareBlocks(visit: PageVisit, route: RouteLocationNormalizedLo
     ? visit.notFound()
     : visit.prepareList({
         point: 'blocks',
-        query: { rows: 'blocks', sort: 'no', dir: 'desc', limit: blocksPerPage, page },
+        query: { rows: 'blocks', sort: 'no', dir: 'desc', limit: visit.state.limit, page },
         validate: validateBlocks,
       })
 }

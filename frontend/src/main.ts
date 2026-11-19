@@ -6,10 +6,12 @@ import { initializeCurrency } from '@/i18n/currency'
 import router from '@/router'
 import { whenNavigationReady } from '@/router/navigation'
 import { stopPageRequests } from '@/utils/page'
+import { initializeLimit } from '@/utils/settings'
 import { initializeSocket } from '@/utils/socket'
 
 initializeLanguage(router.resolve(router.options.history.location).params.lang)
 initializeCurrency()
+initializeLimit()
 
 const stopSocket = initializeSocket()
 const stop = () => {

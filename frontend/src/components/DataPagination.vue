@@ -1,11 +1,14 @@
 <template>
-  <nav :aria-label="t('page')" class="grid gap-x-5 gap-y-8 text-s sm:px-2 md:px-4">
+  <nav
+    :aria-label="t('page')"
+    :aria-busy="isLoadingRows || isLoadingMore"
+    class="grid gap-x-5 gap-y-8 text-s sm:px-2 md:px-4">
     <div
       v-if="hasMore || isLoadingMore"
       class="z-1 col-start-1 row-start-1 mx-auto w-fit rounded-md bg-linear-to-l from-cyan-400 to-blue-600 opacity-90 transition-opacity hover:opacity-100 dark:to-blue-400">
       <button
         type="button"
-        :disabled="isLoadingMore"
+        :disabled="isLoadingMore || isLoadingRows"
         :aria-busy="isLoadingMore"
         class="group flex h-10 items-center gap-3 rounded-md border border-transparent bg-sky-50 bg-clip-padding px-3 text-blue-500 disabled:cursor-wait dark:bg-gray-900 dark:text-cyan-400"
         @click="emit('more')">
@@ -15,10 +18,25 @@
       </button>
     </div>
     <div class="flex items-center justify-between gap-6 md:col-start-1 md:row-start-1">
-      <div class="flex items-center gap-2 font-light">
-        <span>{{ t('items_per_page') }}</span>
-        <span>{{ formatNumber(limit) }}</span>
-      </div>
+      <label class="flex items-center gap-2">
+        <span class="leading-none font-light">{{ t('items_per_page') }}</span>
+        <span class="relative">
+          <select
+            :value="limit"
+            class="peer h-9 appearance-none rounded-md border border-sky-100 bg-white py-2 pr-6 pl-2 dark:border-gray-800 dark:bg-gray-800"
+            @change="emit('limit', Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="value in limitList" :key="value" :value="value">{{ formatNumber(value) }}</option>
+          </select>
+          <SpinnerIcon
+            v-if="isLoadingRows"
+            class="pointer-events-none absolute top-3 right-2 size-3 stroke-2 motion-safe:animate-spin"
+            aria-hidden="true" />
+          <ChevronIcon
+            v-else
+            class="pointer-events-none absolute top-3 right-2 size-3 scale-x-75 rotate-90 stroke-2 ease-in-out motion-safe:duration-300 motion-safe:peer-open:rotate-270"
+            aria-hidden="true" />
+        </span>
+      </label>
       <div class="flex items-center">
         <RouterLink
           v-if="page > 1"
@@ -61,6 +79,7 @@ import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { t } from '@/i18n'
 import { formatNumber } from '@/utils/formatter'
+import { limitList } from '@/utils/settings'
 
 const {
   page,
@@ -69,6 +88,7 @@ const {
   limit,
   hasMore = false,
   isLoadingMore = false,
+  isLoadingRows = false,
 } = defineProps<{
   page: number
   pageCount?: number
@@ -76,8 +96,9 @@ const {
   limit: number
   hasMore?: boolean
   isLoadingMore?: boolean
+  isLoadingRows?: boolean
 }>()
-const emit = defineEmits<{ more: [] }>()
+const emit = defineEmits<{ more: []; limit: [value: number] }>()
 const route = useRoute()
 const totalPages = computed(() => Math.max(1, Math.ceil(total / limit)))
 const lastPage = computed(() => page + pageCount - 1)

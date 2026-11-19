@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Initial application loading, typed translations, language selection with dictionary-load recovery, shared navigation preparation, and stable page-visit identifiers are implemented on Home and About. Active currency initialization, explicit preference persistence, WS transport, and header indicators with Synced are also implemented. The remaining S01/S02 work and later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading, typed translations, language selection with dictionary-load recovery, shared navigation preparation, and stable page-visit identifiers are implemented on Home and About. Active currency initialization, explicit preference persistence, WS transport, and header indicators with Synced are also implemented. Blocks foreground preparation, Show more, and the initial S05 page-size step are implemented. Remaining slice work and verification of the complete acceptance set are still pending.
 
 ## Requirements
 
@@ -285,6 +285,8 @@ User scrolling while the destination's required rows or layout are still being p
 Language-only changes, and currency changes that retain independent rows or refresh main data alone, preserve scroll under NAV-013. Modal-only transitions within the current page visit preserve its current scroll under NAV-018 instead of restoring an older modal entry's position. Apply the tab, sorting, filter, and page-size rules below even when the action also resets numbered pagination to page 1 under NAV-017. Browser reload remains a document-top operation under NAV-033.
 
 When switching tabs, preserve the tab bar's vertical position in the viewport where the new content height allows it. When changing sorting, filters, or page size, preserve the visible table header's vertical position in the viewport.
+
+If a non-sticky table header has already scrolled above the visible area, bring the beginning of the table below the application header after the replacement is rendered. This also covers the current Blocks table, whose header is not yet sticky.
 
 If the header was sticky and old rows were scrolled beneath it, position the new table at the sticky activation boundary: keep the header at the same viewport position with the first new row immediately below it. Do not retain a scroll depth that hides the first new rows beneath the header.
 
@@ -1306,6 +1308,12 @@ Check: On expanded page 3, change each selection and receive one portion on page
 Also delay each in-place selection request: retain interactive rows and expansion with local loading, while Show more is disabled for pointer and keyboard input without queuing. Follow a retained row's link, reject the abandoned response, and return with Back: restore the new criteria without reusing old-selection rows as their result. Supersede one selection with another and keep the latest loading state and Show more block through the older response. Success replaces rows and resets expansion; failure clears rows and shows the ordinary table error. Both retain the explicit choice.
 
 Acceptance: NAV-A39, NAV-A59–NAV-A62, NAV-A68, NAV-A72, NAV-A75, NAV-A78, NAV-A101–NAV-A102, NAV-A125, NAV-A128–NAV-A130, NAV-A206, NAV-A230, NAV-A244, NAV-A250, NAV-A290–NAV-A293. Complete the Back steps of NAV-A56 and NAV-A126 and the return-with-Back part of NAV-A291 in S06.
+
+Status: the first S05 step implements only the Blocks page-size selector, reusing `main`'s native control with 12, 24, 48, and 96. `utils/settings.ts` separates the shared active limit from its explicit `localStorage` preference. `utils/page.ts` keeps each visit's limit in memory and in a lightweight `navigation.visit.<id>` sessionStorage record. Back/Forward and reload restore that limit without rewriting the preference; row snapshots and expansion restoration remain S06 work.
+
+On page 1, changing the limit updates the existing visit without a router call. The combined main/row request retains old rows and expansion with local loading, keeps the selector usable, and blocks Show more. Success replaces the rows and cursor with one portion; failure or timeout clears rows and shows the inline table error without a main-data fallback. A newer selection or navigation supersedes the request. From a later page, one push creates a first-page visit with the new limit through ordinary navigation preparation, preserving the source visit's old limit. Selection scroll uses NAV-025 in both cases, including language changes or dictionary recovery during loading. Pagination and subsequent Show more use the visit's limit.
+
+Verification: controlled Chromium checks cover preference initialization and failed writes, visit restoration and reload, Forward preservation, page resets, retained rows, blocked Show more, competing selections and appends, inline errors, a real 30-second timeout, empty-result scroll clamping, language/currency changes, dictionary recovery, and same-URL refresh. Keyboard selection and mobile dark/reduced-motion presentation are checked. Fourteen navigation/error/startup regression scenarios, frontend type checking, scoped ESLint, and scoped code formatting pass. Live backend integration, production-browser behavior, and other browsers remain unverified. Sorting, filters, presentation controls, and the remaining S05 acceptance variants are deferred.
 
 ### NAV-S06: Page snapshots and Back/Forward
 

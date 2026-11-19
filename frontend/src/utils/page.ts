@@ -3,15 +3,19 @@ import { shallowReactive } from 'vue'
 import { activeCurrency } from '@/i18n/currency'
 import { ApiError, requestApi } from '@/utils/api'
 import type { ApiCursor, ApiResponse } from '@/utils/api'
+import { activeLimit, limitList } from '@/utils/settings'
+import type { Limit } from '@/utils/settings'
 import { acceptHttpTip } from '@/utils/socket'
 import { recordSync } from '@/utils/sync'
 
 export type PageState<Data = unknown, Row = unknown> = {
+  limit: Limit
   data?: Data
   rows?: Row[]
   cursor?: ApiCursor
   pageCount?: number
   isLoadingMore?: boolean
+  isLoadingRows?: boolean
   errorCode?: number
   rowErrorCode?: number
 }
@@ -66,20 +70,48 @@ type ListRequest = {
 
 export type PageVisit = ReturnType<typeof createPageVisit>
 let currentVisit: PageVisit | undefined
+const visitLimits = new Map<string, Limit>()
+
+function saveVisitLimit(id: string, limit: Limit) {
+  visitLimits.set(id, limit)
+  try {
+    sessionStorage.setItem(`navigation.visit.${id}`, JSON.stringify({ limit }))
+  } catch {
+    // Visit parameters remain restorable in this document even if storage fails.
+  }
+}
+
+function restoreVisitLimit(id: string) {
+  let limit = visitLimits.get(id)
+  if (limit === undefined) {
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(`navigation.visit.${id}`) ?? 'null')
+      if (typeof saved === 'object' && saved !== null && 'limit' in saved) {
+        limit = limitList.find((limit) => limit === saved.limit)
+      }
+    } catch {
+      // Missing or invalid visit parameters use the active application setting.
+    }
+    limit ??= activeLimit.value
+    saveVisitLimit(id, limit)
+  }
+  activeLimit.value = limit
+  return limit
+}
 
 function createPageVisit(id: string) {
-  const state = shallowReactive<PageState>({ pageCount: 1, isLoadingMore: false })
+  const state = shallowReactive<PageState>({ limit: restoreVisitLimit(id), pageCount: 1, isLoadingMore: false })
   const requests = createRequestOwners()
   let preparation: Promise<PageState> | undefined
   let listRequest: ListRequest | undefined
   let active = true
 
-  async function loadList({ point, query, validate }: ListRequest, append = false) {
+  async function loadList({ point, query, validate }: ListRequest, mode: 'initial' | 'replace' | 'append' = 'initial') {
     const operation = requests.start(['main', 'rows'])
     const currency = activeCurrency.value
-    if (append) {
-      state.isLoadingMore = true
-    }
+    const append = mode === 'append'
+    state.isLoadingMore = append
+    state.isLoadingRows = mode === 'replace'
 
     function accept(response: ApiResponse, withRows: boolean) {
       let accepted = false
@@ -114,10 +146,15 @@ function createPageVisit(id: string) {
       accept(response, true)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 500
-      if (append) {
+      if (append || mode === 'replace') {
         // The existing list remains usable. Cancellation has already revoked
-        // ownership and must not turn into an append error or a fallback.
+        // ownership and must not turn into a table error or a fallback.
         if (operation.owns('rows')) {
+          if (mode === 'replace') {
+            state.rows = undefined
+            state.cursor = undefined
+            state.pageCount = 1
+          }
           state.rowErrorCode = code
         }
       } else {
@@ -156,8 +193,9 @@ function createPageVisit(id: string) {
         }
       }
     } finally {
-      if (append && operation.owns('rows')) {
+      if (operation.owns('rows')) {
         state.isLoadingMore = false
+        state.isLoadingRows = false
       }
       operation.finish()
     }
@@ -177,6 +215,15 @@ function createPageVisit(id: string) {
       }
       return preparation
     },
+    async changeLimit(limit: Limit) {
+      if (active && listRequest) {
+        state.limit = limit
+        saveVisitLimit(id, limit)
+        listRequest = { ...listRequest, query: { ...listRequest.query, limit, page: 1 } }
+        preparation = loadList(listRequest, 'replace')
+        await preparation
+      }
+    },
     async loadMore() {
       if (
         active &&
@@ -185,12 +232,13 @@ function createPageVisit(id: string) {
         state.cursor?.next &&
         !state.errorCode &&
         !state.isLoadingMore &&
+        !state.isLoadingRows &&
         listRequest
       ) {
         const query: Record<string, string | number> = { ...listRequest.query, after: state.cursor.after }
         // Continuation belongs to the displayed rows, independently of the URL's page number.
         delete query.page
-        await loadList({ ...listRequest, query }, true)
+        await loadList({ ...listRequest, query }, 'append')
       }
     },
     notFound() {
@@ -216,6 +264,12 @@ export async function loadMoreRows(state: PageState) {
   // A retained view must never append to the newer visit, even at the same URL.
   if (currentVisit?.state === state) {
     await currentVisit.loadMore()
+  }
+}
+
+export async function changePageLimit(state: PageState, limit: Limit) {
+  if (currentVisit?.state === state) {
+    await currentVisit.changeLimit(limit)
   }
 }
 

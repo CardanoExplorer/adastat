@@ -10,7 +10,7 @@
           t(caption)
         }}
       </caption>
-      <thead class="whitespace-nowrap select-none">
+      <thead class="whitespace-nowrap select-none" data-table-header>
         <tr>
           <th
             v-for="(col, index) of cols"
