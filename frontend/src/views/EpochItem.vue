@@ -1,21 +1,27 @@
 <template>
-  <h1 class="text-2xl font-medium">
-    {{ t('epoch') }}
-    <span class="text-sky-500 dark:text-sky-400">{{ formatNumber(epoch) }}</span>
-  </h1>
-  <VTabs
-    class="mt-10"
-    :tabs="orderedTabs"
-    :tab="tab"
-    :label="`${t('epoch')} ${formatNumber(epoch)}`"
-    @select="changeTab($event).catch(console.error)">
-    <template #blocks>
-      <h2 class="text-lg font-medium">{{ t('blocks') }}</h2>
-    </template>
-    <template #transactions>
-      <h2 class="text-lg font-medium">{{ t('transactions') }}</h2>
-    </template>
-  </VTabs>
+  <NetworkError v-if="state.errorCode" :code="state.errorCode" />
+  <template v-else-if="state.data">
+    <h1 class="text-2xl font-medium">
+      {{ t('epoch') }}
+      <span class="text-sky-500 dark:text-sky-400">{{ formatNumber(state.data.no) }}</span>
+    </h1>
+    <p class="mt-2 text-s text-slate-600 dark:text-gray-400">
+      {{ t('ada_price') }}: {{ formatCurrency(formatPrice(state.data.exchange_rate), dataCurrency) }}
+    </p>
+    <VTabs
+      class="mt-10"
+      :tabs="orderedTabs"
+      :tab="tab"
+      :label="`${t('epoch')} ${formatNumber(state.data.no)}`"
+      @select="changeTab($event).catch(console.error)">
+      <template #blocks>
+        <h2 class="text-lg font-medium">{{ t('blocks') }}</h2>
+      </template>
+      <template #transactions>
+        <h2 class="text-lg font-medium">{{ t('transactions') }}</h2>
+      </template>
+    </VTabs>
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -25,14 +31,18 @@ import MenuBlocksIcon from '@/assets/icons/menu_blocks.svg?component'
 import MenuTransactionsIcon from '@/assets/icons/menu_transactions.svg?component'
 
 import { t } from '@/i18n'
+import { activeCurrency } from '@/i18n/currency'
 import { useNavigation } from '@/router/navigation'
-import type { epochTabs } from '@/utils/epochs'
-import { formatNumber } from '@/utils/formatter'
+import type { EpochItemData, epochTabs } from '@/utils/epochs'
+import { formatCurrency, formatNumber, formatPrice } from '@/utils/formatter'
+import type { PageState } from '@/utils/page'
 
+import NetworkError from '@/components/NetworkError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
-const { route, tab, tabOrder, changeTab } = useNavigation()
-const epoch = BigInt(route.value.params.id as string)
+const { state } = defineProps<{ state: PageState<EpochItemData> }>()
+const { tab, tabOrder, changeTab } = useNavigation()
+const dataCurrency = computed(() => state.dataCurrency ?? activeCurrency.value)
 const tabs = [
   { id: 'blocks', name: 'blocks', icon: MenuBlocksIcon },
   { id: 'transactions', name: 'transactions', icon: MenuTransactionsIcon },

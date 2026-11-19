@@ -101,6 +101,8 @@ const createRequestOwners = () => {
   }
 }
 
+type MainRequest = { point: string; currency: boolean }
+
 type ListRequest = {
   point: string
   query: Record<string, string | number>
@@ -229,6 +231,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   let initialPreparation: Promise<PageState> | undefined
   let preparedCurrency: Currency | undefined
   let mainPrepared = false
+  let mainRequest: MainRequest | undefined
   let listRequest: ListRequest | undefined
   let automaticRequest: ReturnType<typeof requests.start> | undefined
   // Pending rows are never part of the displayed state or its history snapshot.
@@ -260,7 +263,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
   const loadList = async (
     { point, query, currency: dependencies }: ListRequest,
-    mode: 'initial' | 'restore' | 'replace' | 'append' | 'rows' = 'initial',
+    mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' = 'initial',
     selection?: PageSelection
   ) => {
     // Manual work supersedes the entire automatic cycle, even a main-only load.
@@ -268,7 +271,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     automaticRequest?.cancel()
     automaticRequest = undefined
     pendingRows = undefined
-    const withRows = mode !== 'restore'
+    const withRows = mode !== 'main'
     const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
     const currency = activeCurrency.value
     const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
@@ -327,7 +330,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         }
       } else {
         operation.signal.throwIfAborted()
-        if (mode === 'restore' || code === 404) {
+        if (mode === 'main' || code === 404) {
           if (owns('main')) {
             state.errorCode = code
           }
@@ -455,7 +458,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     },
     refresh,
     get currency() {
-      return listRequest?.currency
+      return mainRequest ? { main: mainRequest.currency, rows: false } : listRequest?.currency
     },
     pauseUpdates() {
       if (automaticRequest) {
@@ -476,6 +479,23 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       ) {
         replaceRows(pendingRows)
       }
+    },
+    prepareMain(request: MainRequest) {
+      if (!active) {
+        return Promise.reject(new DOMException('Visit superseded', 'AbortError'))
+      }
+      mainRequest = request
+      if (initialPreparation === undefined || (request.currency && preparedCurrency !== activeCurrency.value)) {
+        preparedCurrency = activeCurrency.value
+        initialPreparation = loadList(
+          { point: request.point, query: {}, currency: { main: request.currency, rows: false } },
+          'main'
+        ).then((state) => {
+          mainPrepared = true
+          return state
+        })
+      }
+      return initialPreparation
     },
     prepareList(request: ListRequest) {
       if (!active) {
@@ -527,7 +547,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
             initialPreparation = (
               state.rows === undefined
                 ? loadList({ ...request, query: selectionQuery(request.query) })
-                : loadList({ ...request, query: {} }, 'restore')
+                : loadList({ ...request, query: {} }, 'main')
             ).then((state) => {
               mainPrepared = true
               return state

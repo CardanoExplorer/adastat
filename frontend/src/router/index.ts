@@ -4,7 +4,7 @@ import { onRouteRendered } from 'vue-router/experimental'
 
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
-import { epochTabs, prepareEpochs } from '@/utils/epochs'
+import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
 import { prepareGovActions } from '@/utils/gov-actions'
 
 import PageLoadError from '@/components/PageLoadError.vue'
@@ -76,7 +76,7 @@ const router = createRouter({
         {
           path: 'epochs/:id(0|[1-9]\\d*)',
           name: 'epoch',
-          ...lazyPage('EpochItem', undefined, epochTabs),
+          ...lazyPage('EpochItem', prepareEpoch, epochTabs),
         },
         {
           path: 'governances',

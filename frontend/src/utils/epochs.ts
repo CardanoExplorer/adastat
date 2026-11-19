@@ -45,6 +45,8 @@ export type EpochRow = { no: number; exchange_rate: number } & Record<
 > &
   Record<(typeof epochCountFields)[number], EpochInteger>
 
+export type EpochItemData = Pick<EpochRow, 'no' | 'exchange_rate'>
+
 export const epochSortKeyMap = {
   no: 'no',
   tx_amount: 'tx_amount',
@@ -86,6 +88,9 @@ export const prepareEpochs = (visit: PageVisit, route: RouteLocationNormalizedLo
         sorting: { scope: 'epochs', keyMap: epochSortKeyMap },
       })
 }
+
+export const prepareEpoch = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
+  visit.prepareMain({ point: `epochs/${route.params.id}`, currency: true })
 
 const epochImages = {
   byron: ByronImage,
