@@ -12,6 +12,7 @@ import { activeLocale, applyLanguage, prepareLanguage, selectLanguage } from '@/
 import type { Locale } from '@/i18n'
 import { activeCurrency, selectCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
+import { type ScrollBehavior, type ScrollPosition, type ScrollTarget, createScrollController } from '@/router/scroll'
 import { type Modal, activeModal, displayedModal, readModal } from '@/utils/modals'
 import {
   type PageSelection,
@@ -41,8 +42,6 @@ declare module 'vue-router' {
   }
 }
 
-type ScrollPosition = { left: number; top: number }
-type ScrollTarget = ScrollPosition & { tableHeaderTop?: number; tabBarTop?: number }
 export type NavigationIntent =
   'initial' | 'page' | 'refresh' | 'language' | 'currency' | 'history' | 'selection' | 'tab' | 'modal'
 export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget; operationId?: number }
@@ -67,9 +66,8 @@ let router: Router
 let generation = 0
 let initialNavigation = true
 let preparation: AbortController | undefined
-let displayedPosition: number | undefined
 let pending:
-  | (NavigationContext & {
+  | (Omit<NavigationContext, 'scroll'> & {
       route: RouteLocationNormalizedLoaded
       pageStateId: string
       position: number
@@ -77,13 +75,9 @@ let pending:
       prepareIndicators: boolean
     })
   | undefined
-type SelectionScroll = { state: PageState; scroll: ScrollTarget; result?: PageSelectionResult }
-let pendingSelection: SelectionScroll | undefined
-let pendingRowsScroll: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
+const scroll = createScrollController<PageState>()
 let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
-// Vue Router can otherwise save the retained page's scroll for a destination never displayed.
-const scrollPositions = new Map<number, ScrollTarget>()
 
 // Supply the router before installation starts the first navigation.
 export const initializeNavigation = (instance: Router) => {
@@ -116,108 +110,29 @@ export const trackNavigation = (
   })
 }
 
-const saveScrollPosition = (position: number, scroll: ScrollTarget) => {
-  scrollPositions.set(position, scroll)
-  try {
-    sessionStorage.setItem(`navigation.scroll.${position}`, JSON.stringify(scroll))
-  } catch {
-    // A failed write must not discard this document's latest position.
-  }
-}
-
-const resolveScrollTarget = (target: ScrollTarget): ScrollPosition => {
-  const anchor = document.querySelector(
-    target.tabBarTop === undefined ? 'main [data-table-header]' : 'main [data-tab-bar]'
-  )
-  const anchorTop = target.tabBarTop ?? target.tableHeaderTop
-  const top =
-    anchorTop !== undefined && anchor ? window.scrollY + anchor.getBoundingClientRect().top - anchorTop : target.top
-  return { left: target.left, top: Math.max(0, top) }
-}
-
-const captureTableScroll = (): ScrollTarget => {
-  const scroll: ScrollTarget = { left: window.scrollX, top: window.scrollY }
-  const header = document.querySelector('main [data-table-header]')
-  if (header) {
-    const siteHeaderBottom = document.querySelector('#page > header')?.getBoundingClientRect().bottom ?? 0
-    scroll.tableHeaderTop = Math.max(header.getBoundingClientRect().top, siteHeaderBottom)
-    scroll.top = resolveScrollTarget(scroll).top
-  }
-  return scroll
-}
-
-const captureTabScroll = (): ScrollTarget => {
-  const scroll: ScrollTarget = { left: window.scrollX, top: window.scrollY }
-  const bar = document.querySelector('main [data-tab-bar]')
-  if (bar) {
-    scroll.tabBarTop = bar.getBoundingClientRect().top
-  }
-  return scroll
-}
-
-const getScrollPosition = (position: number): ScrollTarget | undefined => {
-  const cached = scrollPositions.get(position)
-  if (cached) {
-    return cached
-  }
-
-  try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(`navigation.scroll.${position}`) ?? 'null')
-    if (
-      typeof saved === 'object' &&
-      saved !== null &&
-      'left' in saved &&
-      typeof saved.left === 'number' &&
-      Number.isFinite(saved.left) &&
-      'top' in saved &&
-      typeof saved.top === 'number' &&
-      Number.isFinite(saved.top)
-    ) {
-      const scroll: ScrollTarget = { left: saved.left, top: saved.top }
-      if (
-        'tableHeaderTop' in saved &&
-        typeof saved.tableHeaderTop === 'number' &&
-        Number.isFinite(saved.tableHeaderTop)
-      ) {
-        scroll.tableHeaderTop = saved.tableHeaderTop
-      }
-      if ('tabBarTop' in saved && typeof saved.tabBarTop === 'number' && Number.isFinite(saved.tabBarTop)) {
-        scroll.tabBarTop = saved.tabBarTop
-      }
-      scrollPositions.set(position, scroll)
-      return scroll
-    }
-  } catch {
-    // Unavailable storage or malformed data leaves the router's fallback usable.
-  }
-}
-
 export const captureNavigation = (intent: NavigationIntent, history: RouterHistory): NavigationContext => {
-  const currentScroll = { left: window.scrollX, top: window.scrollY }
-  // A module or dictionary error must not overwrite the page's restoration target.
-  const canCaptureScroll = !isPreparing.value && !loadError.value
-  if (canCaptureScroll && displayedPosition !== undefined) {
-    saveScrollPosition(displayedPosition, currentScroll)
-  }
-
-  let scroll: ScrollTarget = { left: 0, top: 0 }
+  let behavior: ScrollBehavior = 'top'
   if (intent === 'history') {
-    // Capture the destination entry before normalization can replace its scroll fallback.
-    const savedPosition = history.state.scroll as ScrollPosition | null | false
-    scroll = getScrollPosition(history.state.position as number) ?? (savedPosition || scroll)
+    behavior = 'history'
   } else if (
     intent === 'language' ||
     intent === 'modal' ||
     (intent === 'currency' && !getPageCurrencyDependencies()?.rows)
   ) {
-    scroll =
-      canCaptureScroll && displayedPosition === history.state.position ? currentScroll : (pending?.scroll ?? scroll)
+    behavior = 'preserve'
   } else if (intent === 'selection') {
-    scroll = captureTableScroll()
+    behavior = 'table'
   } else if (intent === 'tab') {
-    scroll = captureTabScroll()
+    behavior = 'tab'
   }
-  return { intent, scroll }
+  return {
+    intent,
+    scroll: scroll.capture(
+      behavior,
+      history.state.position as number,
+      history.state.scroll as ScrollPosition | null | false
+    ),
+  }
 }
 
 export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
@@ -230,29 +145,10 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
   if (isPreparing.value && navigation?.route === to && displayedRoute.value === to) {
     // Restore the scrollbar's layout before scrolling, while the overlay still blocks the page.
     isScrollLocked.value = false
-    displayedPosition = navigation.position
-    // API errors use the transition's scroll target. Module and dictionary errors
-    // temporarily show at the top, retaining that target for recovery.
-    if (loadError.value) {
-      window.scrollTo({ left: 0, top: 0, behavior: 'instant' })
-    } else {
+    if (!loadError.value) {
       retainPageVisit(navigation.pageStateId)
-      const selection =
-        pendingSelection?.result?.isCurrent() && pendingSelection.state === displayedPageState.value
-          ? pendingSelection
-          : undefined
-      const rowsScroll =
-        pendingRowsScroll?.ready && pendingRowsScroll.state === displayedPageState.value ? pendingRowsScroll : undefined
-      const scroll = resolveScrollTarget(selection?.scroll ?? rowsScroll?.scroll ?? navigation.scroll)
-      window.scrollTo({ ...scroll, behavior: 'instant' })
-      saveScrollPosition(navigation.position, scroll)
-      if (selection) {
-        pendingSelection = undefined
-      }
-      if (rowsScroll) {
-        pendingRowsScroll = undefined
-      }
     }
+    scroll.rendered(loadError.value !== undefined)
     initialNavigation = false
     isPreparing.value = false
     if (navigation.operationId !== undefined) {
@@ -261,47 +157,8 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
   }
 }
 
-export const prepareSelection = async (state: PageState, load: () => Promise<PageSelectionResult | undefined>) => {
-  pendingRowsScroll = undefined
-  const position = displayedPosition
-  const pageStateId = displayedPageStateId.value
-  const selection: SelectionScroll = { state, scroll: captureTableScroll() }
-  const saveSelectionScroll = (scroll: ScrollTarget) => {
-    if (position !== undefined) {
-      saveScrollPosition(position, scroll)
-    }
-    if (pending && pending.pageStateId === pageStateId) {
-      pending.scroll = scroll
-      if (pending.position !== position) {
-        saveScrollPosition(pending.position, scroll)
-      }
-    }
-  }
-  pendingSelection = selection
-  // A settled promise may belong to a cancelled request. The row owner decides
-  // whether its scroll still applies, including after deferred page preparation.
-  selection.result = await load()
-  if (pendingSelection === selection && selection.result?.isCurrent()) {
-    // The result may settle behind a dictionary error after modal history changes
-    // the current entry. Retain its target for both entries of the same visit.
-    saveSelectionScroll(selection.scroll)
-    await nextTick()
-    if (
-      pendingSelection === selection &&
-      selection.result.isCurrent() &&
-      displayedPageState.value === state &&
-      !isPreparing.value &&
-      !loadError.value
-    ) {
-      const scroll = resolveScrollTarget(selection.scroll)
-      window.scrollTo({ ...scroll, behavior: 'instant' })
-      saveSelectionScroll(scroll)
-      pendingSelection = undefined
-    }
-  } else if (pendingSelection === selection) {
-    pendingSelection = undefined
-  }
-}
+export const prepareSelection = (state: PageState, load: () => Promise<PageSelectionResult | undefined>) =>
+  scroll.prepareSelection(state, load)
 
 const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
   const order = getActiveTabOrder(tabs)
@@ -309,32 +166,7 @@ const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
   return order.includes(requested) ? requested : order[0]
 }
 
-const prepareRows = async (state: PageState) => {
-  const restoration = pendingRowsScroll
-  await preparePageRows(state)
-  if (restoration?.state === state && pendingRowsScroll === restoration) {
-    // Restore scroll only after the requested panel's rows or error are rendered.
-    // Keep the original target through modal or language changes during loading.
-    restoration.ready = true
-    await nextTick()
-    if (
-      pendingRowsScroll === restoration &&
-      displayedPageState.value === state &&
-      !isPreparing.value &&
-      !loadError.value
-    ) {
-      const scroll = resolveScrollTarget(restoration.scroll)
-      window.scrollTo({ ...scroll, behavior: 'instant' })
-      if (displayedPosition !== undefined) {
-        saveScrollPosition(displayedPosition, scroll)
-      }
-      if (pending) {
-        pending.scroll = scroll
-      }
-      pendingRowsScroll = undefined
-    }
-  }
-}
+const prepareRows = (state: PageState) => scroll.prepareRows(state, () => preparePageRows(state))
 
 export const prepareNavigation = async (
   to: RouteLocationNormalizedLoaded,
@@ -352,17 +184,16 @@ export const prepareNavigation = async (
   const position = history.state.position as number
   const modal = readModal(history.state.modal)
   activeModal.value = modal
+  const { scroll: target, ...transition } = context
 
   if (context.intent === 'tab' && pending?.pageStateId === pageStateId && displayedPageState.value) {
-    const navigation = { ...pending, ...context, route: to, position, modal, operationId: context.operationId }
+    const navigation = { ...pending, ...transition, route: to, position, modal, operationId: context.operationId }
     pending = navigation
-    pendingRowsScroll = { state: displayedPageState.value, scroll: context.scroll, ready: false }
+    scroll.begin({ state: displayedPageState.value, position, target }, 'tab')
     selectPageTab(displayedPageState.value, to.hash.slice(1) || undefined)
     const rows = prepareRows(displayedPageState.value)
-    displayedPosition = position
     displayedRoute.value = to
     displayedModal.value = modal
-    saveScrollPosition(position, navigation.scroll)
     await rows
     await nextTick()
     if (pending === navigation && context.operationId !== undefined) {
@@ -375,13 +206,9 @@ export const prepareNavigation = async (
     // Modal history shares the live visit, including unfinished preparation and
     // its original deadlines. Older entries never restore an older page scroll.
     const previousRoute = pending.route
-    if (!isPreparing.value && !loadError.value) {
-      pending.scroll = { left: window.scrollX, top: window.scrollY }
-    }
+    scroll.moveEntry(position)
     Object.assign(pending, { route: to, position, modal, operationId: context.operationId })
-    saveScrollPosition(position, pending.scroll)
     if (!isPreparing.value) {
-      displayedPosition = position
       displayedRoute.value = to
       displayedModal.value = modal
       await nextTick()
@@ -412,7 +239,7 @@ export const prepareNavigation = async (
   isScrollLocked.value = true
   const locale = activeLocale.value
   const navigation = {
-    ...context,
+    ...transition,
     route: to,
     pageStateId,
     position,
@@ -427,23 +254,17 @@ export const prepareNavigation = async (
   if (to.meta.tabs) {
     visit.selectTab(resolveTab(to.meta.tabs, to.hash, readVisitTab(pageStateId)))
   }
-  if (pendingSelection?.state !== visit.state) {
-    pendingSelection = undefined
-  }
-  if (context.intent === 'history' && to.meta.tabs) {
-    // Register restoration before modules, translations, or main data can fail.
-    // Recovery can start rows under another intent while keeping this visit's target.
-    pendingRowsScroll = { state: visit.state, scroll: context.scroll, ready: false }
-  } else if (pendingRowsScroll?.state !== visit.state) {
-    pendingRowsScroll = undefined
-  }
+  const preserveScroll = context.intent === 'language' || (context.intent === 'currency' && !visit.currency?.rows)
+  scroll.begin(
+    { state: visit.state, position, target },
+    context.intent === 'history' && to.meta.tabs ? 'history' : preserveScroll ? 'preserve' : 'page'
+  )
   if (context.intent === 'currency' && displayedPageState.value === visit.state) {
     // Keep the covered page's values and currency labels together until preparation
     // reveals the new context, including when a dictionary is still loading.
     displayedPageState.value = { ...visit.state }
   }
   pending = navigation
-  saveScrollPosition(navigation.position, navigation.scroll)
   let errorKind: LoadError['kind'] = 'page'
 
   try {
@@ -502,8 +323,7 @@ export const stopNavigation = () => {
   preparation?.abort()
   preparation = undefined
   pending = undefined
-  pendingSelection = undefined
-  pendingRowsScroll = undefined
+  scroll.stop()
   for (const finish of navigationOperations.values()) {
     finish('cancelled')
   }
