@@ -15,7 +15,23 @@
   --shadow-blur: 0 0 0.5rem 0.5rem #0001;
   --shadow-glass: 0 0 1rem 1rem #0001;
   --inset-shadow-glass: 0 0.0625rem 0 #0001, 0 -0.0625rem 0.125rem #0001;
+  --animate-navbar-indicator: navbarIndicator 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   --animate-loadbar-indicator: loadbarIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+
+  @keyframes navbarIndicator {
+    0% {
+      left: var(--from-left, 50%);
+      right: var(--from-right, 50%);
+    }
+    50% {
+      left: var(--via-left, 0);
+      right: var(--via-right, 0);
+    }
+    to {
+      left: 0;
+      right: 0;
+    }
+  }
 
   @keyframes loadbarIndicator {
     0% {
@@ -28,6 +44,49 @@
     to {
       transform: translateX(100%);
     }
+  }
+}
+
+@utility scrollbar {
+  overflow: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  scrollbar-gutter: stable;
+
+  &::-webkit-scrollbar {
+    width: 0.125rem;
+    height: 0.125rem;
+  }
+
+  &::-webkit-scrollbar-track-piece {
+    background-color: #0000;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--color-slate-300);
+  }
+
+  @variant dark {
+    &::-webkit-scrollbar-thumb {
+      background-color: var(--color-gray-500);
+    }
+  }
+
+  @media (hover: hover) {
+    overflow: hidden;
+
+    &:hover {
+      overflow: auto;
+    }
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) transparent;
+
+  @variant dark {
+    scrollbar-color: var(--color-gray-500) transparent;
   }
 }
 
