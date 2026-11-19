@@ -1,7 +1,7 @@
 import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
-import { activeCurrency } from '@/i18n/currency'
-import type { Currency } from '@/i18n/currency'
+import { type Currency, activeCurrency } from '@/i18n/currency'
+import { isActive } from '@/utils/activity'
 import { lastSyncTime, recordSync } from '@/utils/sync'
 
 export type SocketData = {
@@ -86,9 +86,6 @@ export const initializeSocket = () => {
   let socket: WebSocket | undefined
   let firstTipTimer: number | undefined
   let reconnectTimer: number | undefined
-  let idleTimer: number | undefined
-  let idleMinutes = 0
-  let active = true
   let stopped = false
 
   const disconnect = () => {
@@ -117,7 +114,7 @@ export const initializeSocket = () => {
   const connect = () => {
     clearTimeout(reconnectTimer)
     reconnectTimer = undefined
-    if (active && !socket) {
+    if (!stopped && isActive.value && !socket) {
       connectionState.value = 'connecting'
       const currency = activeCurrency.value
       let client: WebSocket
@@ -132,7 +129,7 @@ export const initializeSocket = () => {
       }
 
       socket = client
-      const isCurrent = () => active && socket === client && currency === activeCurrency.value
+      const isCurrent = () => isActive.value && socket === client && currency === activeCurrency.value
       const failed = () => {
         if (isCurrent()) {
           reconnect()
@@ -180,33 +177,19 @@ export const initializeSocket = () => {
     }
   }
 
-  const checkActivity = () => {
-    idleTimer = window.setInterval(() => {
-      idleMinutes++
-      if (idleMinutes > (document.hidden ? 1 : 4)) {
-        active = false
-        clearInterval(idleTimer)
+  const stopActivity = watch(
+    isActive,
+    (active) => {
+      if (active) {
+        connect()
+      } else {
         clearTimeout(reconnectTimer)
         disconnect()
         connectionState.value = 'inactive'
       }
-    }, 60_000)
-  }
-
-  const startActivity = () => {
-    idleMinutes = 0
-    if (!active) {
-      active = true
-      checkActivity()
-      connect()
-    }
-  }
-
-  const visibilityChanged = () => {
-    if (!document.hidden) {
-      startActivity()
-    }
-  }
+    },
+    { flush: 'sync' }
+  )
 
   const stopCurrency = watch(
     activeCurrency,
@@ -220,11 +203,6 @@ export const initializeSocket = () => {
     { flush: 'sync' }
   )
 
-  document.addEventListener('visibilitychange', visibilityChanged)
-  document.addEventListener('pointermove', startActivity, { passive: true })
-  document.addEventListener('keydown', startActivity)
-  document.addEventListener('click', startActivity)
-  checkActivity()
   connect()
 
   const stop = () => {
@@ -232,15 +210,10 @@ export const initializeSocket = () => {
       return
     }
     stopped = true
-    active = false
+    stopActivity()
     stopCurrency()
-    clearInterval(idleTimer)
     clearTimeout(reconnectTimer)
     disconnect()
-    document.removeEventListener('visibilitychange', visibilityChanged)
-    document.removeEventListener('pointermove', startActivity)
-    document.removeEventListener('keydown', startActivity)
-    document.removeEventListener('click', startActivity)
     connectionState.value = 'inactive'
     stopLifecycle = undefined
   }

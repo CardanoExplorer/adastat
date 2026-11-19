@@ -5,6 +5,7 @@ import { initializeLanguage } from '@/i18n'
 import { initializeCurrency } from '@/i18n/currency'
 import router from '@/router'
 import { whenNavigationReady } from '@/router/navigation'
+import { initializeActivity } from '@/utils/activity'
 import { stopPageRequests } from '@/utils/page'
 import { initializeLimit } from '@/utils/settings'
 import { initializeSocket } from '@/utils/socket'
@@ -13,10 +14,12 @@ initializeLanguage(router.resolve(router.options.history.location).params.lang)
 initializeCurrency()
 initializeLimit()
 
+const stopActivity = initializeActivity()
 const stopSocket = initializeSocket()
 const stop = () => {
   stopPageRequests()
   stopSocket()
+  stopActivity()
 }
 const app = createApp(App).use(router)
 app.onUnmount(stop)
