@@ -9,8 +9,7 @@ import {
 
 import { activeLocale, applyLanguage, prepareLanguage } from '@/i18n'
 import type { Locale } from '@/i18n'
-import { preparePageVisit } from '@/utils/page'
-import type { PageState, PageVisit } from '@/utils/page'
+import { type PageState, type PageVisit, preparePageVisit, retainPageVisit } from '@/utils/page'
 import { prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
@@ -160,6 +159,7 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
     if (loadError.value) {
       window.scrollTo({ left: 0, top: 0, behavior: 'instant' })
     } else {
+      retainPageVisit(navigation.pageStateId)
       const selection =
         pendingSelection?.ready && pendingSelection.state === displayedPageState.value ? pendingSelection : undefined
       const scroll = resolveScrollTarget(selection?.scroll ?? navigation.scroll)

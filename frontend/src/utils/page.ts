@@ -2,8 +2,7 @@ import { shallowReactive } from 'vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import { activeCurrency } from '@/i18n/currency'
-import { ApiError, requestApi } from '@/utils/api'
-import type { ApiCursor, ApiResponse } from '@/utils/api'
+import { type ApiCursor, ApiError, type ApiResponse, requestApi } from '@/utils/api'
 import {
   type FilterSettings,
   type Filters,
@@ -102,6 +101,10 @@ type ListRequest = {
 
 export type PageVisit = ReturnType<typeof createPageVisit>
 let currentVisit: PageVisit | undefined
+// Only revealed visits enter the LRU. A destination being prepared has its own
+// state, so interrupted navigation cannot overwrite the covered page's snapshot.
+const pageSnapshots = new Map<string, PageState>()
+const snapshotLimit = 6
 type VisitParameters = {
   limit?: Limit
   sorting?: Sorting & { scope: string }
@@ -118,7 +121,7 @@ const saveVisitParameters = (id: string, parameters: VisitParameters) => {
   }
 }
 
-const restoreVisitParameters = (id: string) => {
+const restoreVisitParameters = (id: string, usesApi: boolean) => {
   let parameters = visitParameters.get(id)
   if (parameters === undefined) {
     parameters = {}
@@ -164,17 +167,27 @@ const restoreVisitParameters = (id: string) => {
       // Missing or invalid visit parameters use the active application setting.
     }
   }
-  parameters.limit ??= activeLimit.value
-  activeLimit.value = parameters.limit
+  if (usesApi) {
+    parameters.limit ??= activeLimit.value
+    activeLimit.value = parameters.limit
+  }
   saveVisitParameters(id, parameters)
   return parameters
 }
 
-const createPageVisit = (id: string, usesApi: boolean) => {
-  const parameters: VisitParameters = usesApi ? restoreVisitParameters(id) : {}
+const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => {
+  const parameters = restoreVisitParameters(id, usesApi)
+  // During replacement the retained rows still belong to the previous criteria.
+  // An interrupted append, in contrast, keeps its already displayed portions.
+  const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows
   const state = shallowReactive<PageState>({
+    data: snapshot?.data,
+    errorCode: snapshot?.errorCode,
+    rows: hasRows ? snapshot.rows : undefined,
+    cursor: hasRows ? snapshot.cursor : undefined,
+    rowErrorCode: snapshot?.isLoadingRows ? undefined : snapshot?.rowErrorCode,
     limit: parameters.limit ?? activeLimit.value,
-    pageCount: 1,
+    pageCount: hasRows ? snapshot.pageCount : 1,
     isLoadingMore: false,
   })
   const requests = createRequestOwners()
@@ -200,10 +213,11 @@ const createPageVisit = (id: string, usesApi: boolean) => {
 
   const loadList = async (
     { point, query, validate }: ListRequest,
-    mode: 'initial' | 'replace' | 'append' = 'initial',
+    mode: 'initial' | 'restore' | 'replace' | 'append' = 'initial',
     selection?: PageSelection
   ) => {
-    const operation = requests.start(['main', 'rows'])
+    const withRows = mode !== 'restore'
+    const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
     const currency = activeCurrency.value
     const append = mode === 'append'
     state.isLoadingMore = append
@@ -240,8 +254,8 @@ const createPageVisit = (id: string, usesApi: boolean) => {
 
     try {
       const response = await requestApi(point, query, currency, operation.signal)
-      validate(response, true)
-      accept(response, true)
+      validate(response, withRows)
+      accept(response, withRows)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 500
       if (append || mode === 'replace') {
@@ -257,7 +271,7 @@ const createPageVisit = (id: string, usesApi: boolean) => {
         }
       } else {
         operation.signal.throwIfAborted()
-        if (code === 404) {
+        if (mode === 'restore' || code === 404) {
           if (operation.owns('main')) {
             state.errorCode = code
           }
@@ -332,7 +346,10 @@ const createPageVisit = (id: string, usesApi: boolean) => {
           parameters.filters = { scope, values: filters }
         }
         saveVisitParameters(id, parameters)
-        initialPreparation = loadList({ ...request, query: selectionQuery(request.query) })
+        initialPreparation =
+          state.rows === undefined
+            ? loadList({ ...request, query: selectionQuery(request.query) })
+            : loadList({ ...request, query: {} }, 'restore')
       }
       return initialPreparation
     },
@@ -424,9 +441,21 @@ const createPageVisit = (id: string, usesApi: boolean) => {
 export const preparePageVisit = (id: string, refresh: boolean, usesApi: boolean) => {
   if (currentVisit?.id !== id || refresh) {
     currentVisit?.cancel()
-    currentVisit = createPageVisit(id, usesApi)
+    currentVisit = createPageVisit(id, usesApi, refresh ? undefined : pageSnapshots.get(id))
   }
   return currentVisit
+}
+
+export const retainPageVisit = (id: string) => {
+  if (currentVisit?.id === id) {
+    // Keep the live displayed state: later selections and appends update this
+    // visit only. A restoration copies it before starting its fresh main request.
+    pageSnapshots.delete(id)
+    pageSnapshots.set(id, currentVisit.state)
+    if (pageSnapshots.size > snapshotLimit) {
+      pageSnapshots.delete(pageSnapshots.keys().next().value!)
+    }
+  }
 }
 
 export const loadMoreRows = async (state: PageState) => {
@@ -457,4 +486,5 @@ export const changePageSelection = async (state: PageState, selection: PageSelec
 export const stopPageRequests = () => {
   currentVisit?.cancel()
   currentVisit = undefined
+  pageSnapshots.clear()
 }
