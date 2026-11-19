@@ -1593,6 +1593,12 @@ export default {
       transaction: 'Transação',
     },
   },
+  tabs: {
+    reorder: {
+      _: 'Mover a aba {tab}',
+      hint: 'Arraste ou use as teclas de seta para a esquerda e para a direita',
+    },
+  },
   target: 'Alvo',
   time: {
     _: 'Tempo',

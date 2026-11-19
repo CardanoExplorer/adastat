@@ -1593,6 +1593,12 @@ export default {
       transaction: '交易',
     },
   },
+  tabs: {
+    reorder: {
+      _: '移动“{tab}”标签页',
+      hint: '拖动或使用左右方向键',
+    },
+  },
   target: '目标',
   time: {
     _: '时间',

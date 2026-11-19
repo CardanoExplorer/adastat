@@ -1593,6 +1593,12 @@ export default {
       transaction: 'Transaktion',
     },
   },
+  tabs: {
+    reorder: {
+      _: 'Tab {tab} verschieben',
+      hint: 'Ziehen oder die linke und rechte Pfeiltaste verwenden',
+    },
+  },
   target: 'Ziel',
   time: {
     _: 'Zeit',

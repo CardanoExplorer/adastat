@@ -59,7 +59,8 @@
             v-if="tabs.length > 1"
             v-bind="tabDnd.getDragHandleProps(item.id)"
             :active="item.id === selectedTab"
-            :aria-label="t(item.name)"
+            :aria-label="t('tabs.reorder', { tab: t(item.name) })"
+            :title="t('tabs.reorder.hint')"
             @focus="revealTab($event.currentTarget as HTMLElement)" />
         </div>
       </TransitionGroup>

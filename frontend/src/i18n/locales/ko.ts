@@ -1593,6 +1593,12 @@ export default {
       transaction: '트랜잭션',
     },
   },
+  tabs: {
+    reorder: {
+      _: '{tab} 탭 이동',
+      hint: '드래그하거나 왼쪽 및 오른쪽 방향키를 사용하세요',
+    },
+  },
   target: '대상',
   time: {
     _: '시간',

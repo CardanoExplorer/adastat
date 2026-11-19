@@ -1593,6 +1593,12 @@ export default {
       transaction: 'Transaction',
     },
   },
+  tabs: {
+    reorder: {
+      _: 'Déplacer l’onglet {tab}',
+      hint: 'Faites glisser ou utilisez les touches fléchées gauche et droite',
+    },
+  },
   target: 'Cible',
   time: {
     _: 'Temps',

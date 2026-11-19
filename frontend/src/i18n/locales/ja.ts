@@ -1593,6 +1593,12 @@ export default {
       transaction: 'トランザクション',
     },
   },
+  tabs: {
+    reorder: {
+      _: '「{tab}」タブを移動',
+      hint: 'ドラッグするか、左右の矢印キーを使って移動します',
+    },
+  },
   target: 'ターゲット',
   time: {
     _: '時間',
