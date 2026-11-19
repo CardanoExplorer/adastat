@@ -1,6 +1,6 @@
 import type { Currency } from '@/i18n/currency'
 
-export type ApiCursor = { after: string; next: boolean }
+export type ApiCursor = { after: string | number; next: boolean }
 export type ApiResponse<Data = unknown, Row = unknown> = {
   code: 200
   data: Data

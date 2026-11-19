@@ -107,7 +107,7 @@
                   :class="{
                     'sm:hover:*:last:bg-white dark:sm:hover:*:last:bg-gray-700': currency.value !== activeCurrency,
                   }"
-                  @click="selectCurrency(currency.value)">
+                  @click="changeCurrency(currency.value).catch(console.error)">
                   <span aria-hidden="true" class="grid size-6 shrink-0 place-content-center overflow-hidden text-2xl">{{
                     currency.flag
                   }}</span>
@@ -147,14 +147,14 @@ import LanguageIcon from '@/assets/icons/language.svg?component'
 
 import { displayedLocale, t } from '@/i18n'
 import currencies from '@/i18n/currencies'
-import { activeCurrency, selectCurrency, type Currency } from '@/i18n/currency'
+import { activeCurrency, type Currency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
 import { displayedPageStateId, loadError, useNavigation } from '@/router/navigation'
 import { useModals } from '@/utils/modals'
 
 import AppSettingsAccordion from '@/components/AppSettingsAccordion.vue'
 
-const { isPreparing, changeLanguage } = useNavigation()
+const { isPreparing, changeLanguage, changeCurrency } = useNavigation()
 const { modal, closeModal } = useModals()
 const settingsPanel = useTemplateRef('settingsPanel')
 const closeButton = useTemplateRef('closeButton')

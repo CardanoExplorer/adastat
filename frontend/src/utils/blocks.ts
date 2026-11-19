@@ -84,6 +84,7 @@ export const prepareBlocks = (visit: PageVisit, route: RouteLocationNormalizedLo
     ? visit.notFound()
     : visit.prepareList({
         point: 'blocks',
+        currency: { main: false, rows: false },
         query: { rows: 'blocks', page },
         sorting: { scope: 'blocks', keyMap: blockSortKeyMap },
         validate: validateBlocks,

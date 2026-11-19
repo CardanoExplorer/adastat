@@ -108,6 +108,7 @@ export const prepareGovActions = (visit: PageVisit, route: RouteLocationNormaliz
     ? visit.notFound()
     : visit.prepareList({
         point: 'gov_actions',
+        currency: { main: false, rows: false },
         query: { rows: 'gov_actions', page },
         sorting: { scope: 'governances', keyMap: govActionSortKeyMap },
         filters: { scope: 'governances', options: { rows: govActionTypes } },

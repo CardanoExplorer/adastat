@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
-import { activeCurrency } from '@/i18n/currency'
+import { type Currency, activeCurrency } from '@/i18n/currency'
 import { type ApiCursor, ApiError, type ApiResponse, requestApi } from '@/utils/api'
 import {
   type FilterSettings,
@@ -27,7 +27,9 @@ export type PageState<Data = unknown, Row = unknown> = {
   sorting?: Sorting
   filters?: Filters
   data?: Data
+  dataCurrency?: Currency
   rows?: Row[]
+  rowsCurrency?: Currency
   cursor?: ApiCursor
   pageCount?: number
   isLoadingMore?: boolean
@@ -101,12 +103,13 @@ const createRequestOwners = () => {
 type ListRequest = {
   point: string
   query: Record<string, string | number>
+  currency: { main: boolean; rows: boolean }
   sorting?: SortSettings
   filters?: FilterSettings
-  validate: (response: ApiResponse, withRows: boolean) => void
+  validate?: (response: ApiResponse, withRows: boolean) => void
 }
 
-type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'>
+type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & { currency?: Currency }
 type PageUpdateContext = {
   canReplaceRows: () => boolean
   // Recovery must reveal the normal view before starting its missing rows.
@@ -196,8 +199,10 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows
   const state = shallowReactive<PageState>({
     data: snapshot?.data,
+    dataCurrency: snapshot?.dataCurrency,
     errorCode: snapshot?.errorCode,
     rows: hasRows ? snapshot.rows : undefined,
+    rowsCurrency: hasRows ? snapshot.rowsCurrency : undefined,
     cursor: hasRows ? snapshot.cursor : undefined,
     rowErrorCode: snapshot?.isLoadingRows ? undefined : snapshot?.rowErrorCode,
     limit: parameters.limit ?? activeLimit.value,
@@ -208,6 +213,8 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   // Only initial data preparation gates the visit's display. Later table operations
   // keep their own loading state and request ownership without extending this promise.
   let initialPreparation: Promise<PageState> | undefined
+  let preparedCurrency: Currency | undefined
+  let mainPrepared = false
   let listRequest: ListRequest | undefined
   let automaticRequest: ReturnType<typeof requests.start> | undefined
   // Pending rows are never part of the displayed state or its history snapshot.
@@ -216,6 +223,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
   const replaceRows = (portion: RowPortion) => {
     state.rows = portion.rows
+    state.rowsCurrency = portion.currency
     state.cursor = portion.cursor
     state.pageCount = 1
     state.rowErrorCode = undefined
@@ -237,8 +245,8 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   }
 
   const loadList = async (
-    { point, query, validate }: ListRequest,
-    mode: 'initial' | 'restore' | 'replace' | 'append' = 'initial',
+    { point, query, currency: dependencies, validate }: ListRequest,
+    mode: 'initial' | 'restore' | 'replace' | 'append' | 'rows' = 'initial',
     selection?: PageSelection
   ) => {
     // Manual work supersedes the entire automatic cycle, even a main-only load.
@@ -249,21 +257,23 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     const withRows = mode !== 'restore'
     const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
     const currency = activeCurrency.value
+    const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
     const append = mode === 'append'
     state.isLoadingMore = append
-    state.isLoadingRows = mode === 'replace'
+    state.isLoadingRows = mode === 'replace' || mode === 'rows'
     state.isLoadingLimit = selection && 'limit' in selection
     state.sortHandling = selection && 'sorting' in selection ? selection.sorting.key : undefined
     state.filterHandling = selection && 'filters' in selection ? selection.filterHandling : undefined
 
     const accept = (response: ApiResponse, withRows: boolean) => {
       let accepted = false
-      if (operation.owns('main')) {
+      if (owns('main')) {
         state.data = response.data
+        state.dataCurrency = dependencies.main ? currency : undefined
         state.errorCode = undefined
         accepted = true
       }
-      if (withRows && operation.owns('rows')) {
+      if (withRows && owns('rows')) {
         if (append) {
           if (response.rows?.length) {
             state.rows = [...(state.rows ?? []), ...response.rows]
@@ -274,6 +284,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
           state.pageCount = 1
         }
         state.cursor = response.cursor
+        state.rowsCurrency = dependencies.rows ? currency : undefined
         state.rowErrorCode = undefined
         accepted = true
       }
@@ -285,16 +296,17 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
     try {
       const response = await requestApi(point, query, currency, operation.signal)
-      validate(response, withRows)
+      validate?.(response, withRows)
       accept(response, withRows)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 500
-      if (append || mode === 'replace') {
+      if (append || mode === 'replace' || mode === 'rows') {
         // The existing list remains usable. Cancellation has already revoked
         // ownership and must not turn into a table error or a fallback.
-        if (operation.owns('rows')) {
-          if (mode === 'replace') {
+        if (owns('rows')) {
+          if (!append) {
             state.rows = undefined
+            state.rowsCurrency = undefined
             state.cursor = undefined
             state.pageCount = 1
           }
@@ -303,25 +315,27 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       } else {
         operation.signal.throwIfAborted()
         if (mode === 'restore' || code === 404) {
-          if (operation.owns('main')) {
+          if (owns('main')) {
             state.errorCode = code
           }
         } else {
-          if (operation.owns('rows')) {
+          if (owns('rows')) {
             state.rows = undefined
+            state.rowsCurrency = undefined
             state.cursor = undefined
             state.rowErrorCode = code
           }
-          if (operation.owns('main')) {
+          if (owns('main')) {
             // A foreground visit needs main data. Omit every row parameter and give
             // this single fallback its own HTTP deadline, within the same ownership.
             try {
               const fallbackCurrency = activeCurrency.value
               const response = await requestApi(point, {}, fallbackCurrency, operation.signal)
-              validate(response, false)
+              validate?.(response, false)
               // The fallback may start after an independent currency change.
               if (operation.owns('main')) {
                 state.data = response.data
+                state.dataCurrency = dependencies.main ? fallbackCurrency : undefined
                 state.errorCode = undefined
                 acceptHttpTip(response.tip, fallbackCurrency)
                 recordSync()
@@ -353,7 +367,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     if (!active || !listRequest || requests.isPending() || automaticRequest || state.errorCode === 404) {
       return
     }
-    const { point, query, validate } = listRequest
+    const { point, query, currency: dependencies, validate } = listRequest
     const operation = requests.start(['main', 'rows'])
     automaticRequest = operation
     const recovering = state.errorCode !== undefined
@@ -361,19 +375,26 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
     const load = async (withRows: boolean) => {
       const currency = activeCurrency.value
+      const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
       const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
-      validate(response, withRows)
+      validate?.(response, withRows)
       let accepted = false
-      if (operation.owns('main')) {
+      if (owns('main')) {
         state.data = response.data
+        state.dataCurrency = dependencies.main ? currency : undefined
         state.errorCode = undefined
         accepted = true
       }
-      if (withRows && operation.owns('rows')) {
+      if (withRows && owns('rows')) {
+        const portion = {
+          rows: response.rows,
+          cursor: response.cursor,
+          currency: dependencies.rows ? currency : undefined,
+        }
         if (canReplaceRows()) {
-          replaceRows(response)
+          replaceRows(portion)
         } else {
-          pendingRows = { rows: response.rows, cursor: response.cursor }
+          pendingRows = portion
         }
         accepted = true
       }
@@ -415,6 +436,9 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     id,
     state,
     refresh,
+    get currency() {
+      return listRequest?.currency
+    },
     pauseUpdates() {
       if (automaticRequest) {
         if (automaticRequest.owns('rows')) {
@@ -425,7 +449,13 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
     },
     applyPendingRows(canReplaceRows: () => boolean) {
-      if (active && pendingRows && !state.errorCode && canReplaceRows()) {
+      if (
+        active &&
+        pendingRows &&
+        !state.errorCode &&
+        (!listRequest?.currency.rows || pendingRows.currency === activeCurrency.value) &&
+        canReplaceRows()
+      ) {
         replaceRows(pendingRows)
       }
     },
@@ -456,12 +486,38 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
           parameters.filters = { scope, values: filters }
         }
         saveVisitParameters(id, parameters)
-        initialPreparation =
-          state.rows === undefined
-            ? loadList({ ...request, query: selectionQuery(request.query) })
-            : loadList({ ...request, query: {} }, 'restore')
       }
-      return initialPreparation
+      if (initialPreparation === undefined || preparedCurrency !== activeCurrency.value) {
+        const initial = initialPreparation === undefined
+        preparedCurrency = activeCurrency.value
+        const refreshRows = request.currency.rows && state.rowsCurrency !== preparedCurrency
+        const refreshMain = request.currency.main && state.dataCurrency !== preparedCurrency
+        if (refreshRows) {
+          state.rows = undefined
+          state.rowsCurrency = undefined
+          state.cursor = undefined
+          state.pageCount = 1
+          state.rowErrorCode = undefined
+        }
+        if (initial || refreshMain || refreshRows) {
+          // Currency-only row replacement can reveal the reused main data while
+          // its single foreground request continues in the table area.
+          if (!initial && !refreshMain && mainPrepared && state.data && !state.errorCode) {
+            void loadList({ ...request, query: selectionQuery(request.query) }, 'rows')
+            initialPreparation = Promise.resolve(state)
+          } else {
+            initialPreparation = (
+              state.rows === undefined
+                ? loadList({ ...request, query: selectionQuery(request.query) })
+                : loadList({ ...request, query: {} }, 'restore')
+            ).then((state) => {
+              mainPrepared = true
+              return state
+            })
+          }
+        }
+      }
+      return initialPreparation!
     },
     selectSort(key: string) {
       if (active && listRequest?.sorting && state.sorting && Object.hasOwn(listRequest.sorting.keyMap, key)) {
@@ -568,6 +624,8 @@ export const retainPageVisit = (id: string) => {
     }
   }
 }
+
+export const getPageCurrencyDependencies = () => currentVisit?.currency
 
 export const loadMoreRows = async (state: PageState) => {
   // A retained view must never append to the newer visit, even at the same URL.

@@ -4,6 +4,7 @@ import { onRouteRendered } from 'vue-router/experimental'
 
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
+import { prepareEpochs } from '@/utils/epochs'
 import { prepareGovActions } from '@/utils/gov-actions'
 
 import PageLoadError from '@/components/PageLoadError.vue'
@@ -71,6 +72,7 @@ const router = createRouter({
         { path: '', name: 'HomePage', ...lazyPage(() => import('@/views/HomePage.vue')) },
         { path: 'about', name: 'AboutUs', ...lazyPage(() => import('@/views/AboutUs.vue')) },
         { path: 'blocks', name: 'blocks', ...lazyPage(() => import('@/views/BlockList.vue'), prepareBlocks) },
+        { path: 'epochs', name: 'epochs', ...lazyPage(() => import('@/views/EpochList.vue'), prepareEpochs) },
         {
           path: 'governances',
           name: 'gov_actions',

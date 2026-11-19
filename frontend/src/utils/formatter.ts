@@ -29,9 +29,24 @@ export const formatNumber = (value: number | bigint | null) => {
   return value === null ? '–' : integerFormat.format(value)
 }
 
-export const formatBytes = (value: number) => {
+export const formatBytes = (value: number | bigint) => {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const
   let index = 0
+  if (typeof value === 'bigint') {
+    let divisor = 1n
+    while (value >= divisor * 1024n && index < units.length - 1) {
+      divisor *= 1024n
+      index++
+    }
+    const tenths = (value * 10n + divisor / 2n) / divisor
+    const fraction = tenths % 10n
+    return (
+      integerFormat.format(tenths / 10n) +
+      (fraction ? decimalSeparator + fraction : '') +
+      unitSeparator +
+      t(`abbr.data.${units[index]!}`)
+    )
+  }
   while (value >= 1024 && index < units.length - 1) {
     value /= 1024
     index++

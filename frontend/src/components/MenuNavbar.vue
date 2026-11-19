@@ -163,7 +163,7 @@ const menuItems = withActiveState([
   { name: 'pools.stake', icon: MenuPoolsIcon },
   { name: 'holders', icon: MenuHoldersIcon },
   { name: 'tokens', icon: MenuTokensIcon },
-  { name: 'epochs', icon: MenuEpochsIcon },
+  { name: 'epochs', icon: MenuEpochsIcon, route: 'epochs' },
   { name: 'blocks', icon: MenuBlocksIcon, route: 'blocks' },
   { name: 'transactions', icon: MenuTransactionsIcon },
   { name: 'gov_actions', icon: MenuGovActionsIcon, route: 'gov_actions' },

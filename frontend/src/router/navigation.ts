@@ -10,6 +10,7 @@ import {
 
 import { activeLocale, applyLanguage, prepareLanguage, selectLanguage } from '@/i18n'
 import type { Locale } from '@/i18n'
+import { activeCurrency, selectCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
 import { type Modal, activeModal, displayedModal, readModal } from '@/utils/modals'
 import {
@@ -17,6 +18,7 @@ import {
   type PageState,
   type PageVisit,
   changePageSelection,
+  getPageCurrencyDependencies,
   numberedPage,
   preparePageVisit,
   retainPageVisit,
@@ -35,7 +37,8 @@ declare module 'vue-router' {
 
 type ScrollPosition = { left: number; top: number }
 type ScrollTarget = ScrollPosition & { tableHeaderTop?: number }
-export type NavigationIntent = 'initial' | 'page' | 'refresh' | 'language' | 'history' | 'selection' | 'modal'
+export type NavigationIntent =
+  'initial' | 'page' | 'refresh' | 'language' | 'currency' | 'history' | 'selection' | 'modal'
 export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget; operationId?: number }
 export type NavigationResult = 'ready' | 'cancelled'
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
@@ -180,7 +183,11 @@ export const captureNavigation = (intent: NavigationIntent, history: RouterHisto
     // Capture the destination entry before normalization can replace its scroll fallback.
     const savedPosition = history.state.scroll as ScrollPosition | null | false
     scroll = getScrollPosition(history.state.position as number) ?? (savedPosition || scroll)
-  } else if (intent === 'language' || intent === 'modal') {
+  } else if (
+    intent === 'language' ||
+    intent === 'modal' ||
+    (intent === 'currency' && !getPageCurrencyDependencies()?.rows)
+  ) {
     scroll =
       canCaptureScroll && displayedPosition === history.state.position ? currentScroll : (pending?.scroll ?? scroll)
   } else if (intent === 'selection') {
@@ -324,8 +331,13 @@ export const prepareNavigation = async (
     navigation.intent === 'refresh',
     to.meta.prepareData !== undefined
   )
-  if (pendingSelection?.state !== visit.state) {
+  if (context.intent === 'currency' || pendingSelection?.state !== visit.state) {
     pendingSelection = undefined
+  }
+  if (context.intent === 'currency' && displayedPageState.value === visit.state) {
+    // Keep the covered page's values and currency labels together until preparation
+    // reveals the new context, including when a dictionary is still loading.
+    displayedPageState.value = { ...visit.state }
   }
   pending = navigation
   saveScrollPosition(navigation.position, navigation.scroll)
@@ -462,6 +474,25 @@ export const changeLanguage = async (code: string) => {
   }
 }
 
+export const changeCurrency = async (code: string) => {
+  const previous = activeCurrency.value
+  selectCurrency(code)
+  const dependencies = getPageCurrencyDependencies()
+  if (activeCurrency.value !== previous && (dependencies?.main || dependencies?.rows)) {
+    const route = router.currentRoute.value
+    const history = router.options.history
+    await trackNavigation((operationId) =>
+      router.replace({
+        path: route.path,
+        query: route.query,
+        hash: route.hash,
+        force: true,
+        state: { navigation: { ...captureNavigation('currency', history), operationId } },
+      })
+    )
+  }
+}
+
 const canChangeSelection = (state: PageState) => {
   return displayedPageState.value === state && !isPreparing.value && !loadError.value
 }
@@ -525,6 +556,7 @@ export const useNavigation = () => ({
   resolve: (to: PageLocation) => resolvePage(to),
   openPage,
   changeLanguage,
+  changeCurrency,
   changeLimit,
   changeSort,
   changeFilter,
