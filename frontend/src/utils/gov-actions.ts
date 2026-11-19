@@ -72,8 +72,27 @@ export type GovActionVoterRow = {
   meta_hash: string | null
 }
 
-export const govActionTabs = { scope: 'gov_action', ids: ['voters'] } as const
+export type GovActionVoteRow = Pick<GovActionVoterRow, 'bech32' | 'voting_power' | 'meta_url' | 'meta_hash'> & {
+  voter_role: 'drep' | 'spo' | 'constitutionalcommittee'
+  given_name?: string | null
+  pool_name?: string | null
+  pool_ticker?: string | null
+  vote: NonNullable<GovActionVoterRow['vote']>
+  tx_hash: string
+  tx_index: number
+  tx_time: number
+  invalidation:
+    | { reason: 'late' | 'deregistered' }
+    | { reason: 'superseded'; vote: Capitalize<NonNullable<GovActionVoterRow['vote']>> }
+    | null
+}
+
+export const govActionTabs = { scope: 'gov_action', ids: ['voters', 'votes'] } as const
 export const govActionSortKeyMap = { submission_time: 'submission_time', expiry_epoch: 'expiry_epoch' }
+export const govActionTabSortKeyMaps = {
+  voters: { voting_power: 'voting_power' },
+  votes: { tx: 'tx_time', voting_power: 'voting_power' },
+}
 export const govActionVoterFilters = {
   role: ['spo', 'drep'],
   vote: ['yes', 'no', 'abstain', 'not_voted'],
@@ -99,10 +118,15 @@ export const prepareGovAction = (visit: PageVisit, route: RouteLocationNormalize
     tabs: {
       voters: {
         currency: false,
+        sorting: { scope: 'governances.voters', keyMap: govActionTabSortKeyMaps.voters },
         filters: (data) => ({
           scope: `governances.${(data as GovActionItemData).bech32}.voters`,
           options: govActionVoterFilters,
         }),
+      },
+      votes: {
+        currency: false,
+        sorting: { scope: 'governances.votes', keyMap: govActionTabSortKeyMaps.votes },
       },
     },
   })

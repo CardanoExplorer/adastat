@@ -25,14 +25,18 @@
       :label="`${t('gov_action')} ${state.data.bech32}`"
       @reorder="changeTabOrder"
       @select="changeTab($event).catch(console.error)">
-      <template #voters>
+      <template v-for="item in tabs" :key="item.id" #[item.id]>
         <DataList
           :cols="cols"
-          caption="voters"
-          :rows="state.rows ?? []"
+          :caption="item.id"
+          :rows="rows"
           :loading="state.isLoadingRows && state.rows === undefined && state.loadingTab === undefined"
-          :unique-key="(row) => row.role + ':' + row.bech32"
+          :unique-key="(row) => row.key"
+          :sort-key="state.sorting?.key"
+          :sort-dir="state.sorting?.dir"
+          :sort-handling="state.sortHandling"
           :filter-handling="state.filterHandling"
+          @sort="changeSort(state, $event).catch(console.error)"
           @filter="(key, value) => changeFilter(state, key, value)">
           <template #voter="{ row }">
             <div class="w-52 max-w-[30vw] truncate font-sans font-medium" :title="row.name?.trim() || row.bech32">
@@ -46,18 +50,26 @@
             </div>
             <div v-if="row.ticker" class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ row.ticker }}</div>
           </template>
-          <template #role="{ row }">{{ t(row.role === 'spo' ? 'pool' : 'drep') }}</template>
+          <template #role="{ row }">{{
+            t(row.role === 'spo' ? 'pool' : row.role === 'drep' ? 'drep' : 'cc_member')
+          }}</template>
           <template #vote="{ row }">
             <span
-              :class="
+              :class="[
                 row.vote === 'yes'
                   ? 'text-up-600 dark:text-up-400'
                   : row.vote === 'no'
                     ? 'text-down-600 dark:text-down-400'
-                    : 'text-slate-500 dark:text-gray-400'
-              ">
+                    : 'text-slate-500 dark:text-gray-400',
+                { 'line-through': row.invalidation },
+              ]">
               {{ t(row.vote ?? 'not_voted') }}
             </span>
+            <div
+              v-if="row.invalidation"
+              class="mt-1 max-w-52 font-sans text-xs whitespace-normal text-amber-700 dark:text-orange-300">
+              {{ invalidationText(row.invalidation) }}
+            </div>
           </template>
           <template #voting_power="{ row }">{{
             BigInt(row.voting_power) >= 0n ? formatAda(row.voting_power) : '–'
@@ -76,7 +88,7 @@
         </DataList>
         <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
         <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
-          {{ t('search.not_found') }}
+          {{ t(item.id === 'votes' ? 'poll.no_votes' : 'search.not_found') }}
         </p>
       </template>
     </VTabs>
@@ -87,15 +99,18 @@
 import { computed } from 'vue'
 
 import VotersIcon from '@/assets/icons/holders.svg?component'
+import VotesIcon from '@/assets/icons/votes.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
 import { useNavigation } from '@/router/navigation'
 import { formatAda, formatDateTime } from '@/utils/formatter'
 import {
   getGovActionStatus,
+  govActionTabSortKeyMaps,
   govActionVoterFilters,
   type GovActionItemData,
   type GovActionVoterRow,
+  type GovActionVoteRow,
   type govActionTabs,
 } from '@/utils/gov-actions'
 import type { PageState } from '@/utils/page'
@@ -105,11 +120,23 @@ import DataListMeta from '@/components/DataListMeta.vue'
 import NetworkError from '@/components/NetworkError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
-const { state } = defineProps<{ state: PageState<GovActionItemData, GovActionVoterRow> }>()
-const { tab, loadingTab, tabOrder, changeTab, changeTabOrder, changeFilter } = useNavigation()
-const tabs = [{ id: 'voters', name: 'voters', icon: VotersIcon }] as const satisfies readonly Tab<
-  (typeof govActionTabs.ids)[number]
->[]
+type GovActionPageState =
+  | (PageState<GovActionItemData, GovActionVoterRow> & { tab: 'voters' })
+  | (PageState<GovActionItemData, GovActionVoteRow> & { tab: 'votes' })
+  | (PageState<GovActionItemData, never> & { tab?: undefined })
+
+type GovActionTableRow = Omit<GovActionVoterRow, 'role'> & {
+  key: string
+  role: GovActionVoteRow['voter_role']
+  invalidation: GovActionVoteRow['invalidation']
+}
+
+const { state } = defineProps<{ state: GovActionPageState }>()
+const { tab, loadingTab, tabOrder, changeTab, changeTabOrder, changeFilter, changeSort } = useNavigation()
+const tabs = [
+  { id: 'voters', name: 'voters', icon: VotersIcon },
+  { id: 'votes', name: 'votes', icon: VotesIcon },
+] as const satisfies readonly Tab<(typeof govActionTabs.ids)[number]>[]
 const orderedTabs = computed(() => tabOrder.value.flatMap((id) => tabs.filter((tab) => tab.id === id)))
 const filterOptions = {
   role: { '': 'voters.all', spo: 'pool', drep: 'drep' },
@@ -119,11 +146,28 @@ const columnIds = ['voter', 'role', 'vote', 'voting_power', 'tx', 'meta'] as con
 const cols = computed(() =>
   columnIds.map((id) => ({
     id,
-    name: `table_cols.gov_action.voters.${id}` as const,
+    name: `table_cols.gov_action.${state.tab ?? 'voters'}.${id}` as const,
+    sort: Object.hasOwn(govActionTabSortKeyMaps[state.tab ?? 'voters'], id),
     filter:
-      id === 'role' || id === 'vote'
+      state.tab === 'voters' && (id === 'role' || id === 'vote')
         ? { key: id, value: state.filters?.[id] ?? '', options: filterOptions[id] }
         : undefined,
   }))
 )
+const rows = computed<GovActionTableRow[]>(() =>
+  state.tab === 'votes'
+    ? (state.rows ?? []).map((row) => ({
+        ...row,
+        key: row.tx_hash + '#' + row.tx_index,
+        role: row.voter_role,
+        name: (row.voter_role === 'spo' ? row.pool_name : row.given_name) ?? null,
+        ticker: row.pool_ticker,
+      }))
+    : (state.rows ?? []).map((row) => ({ ...row, key: row.role + ':' + row.bech32, invalidation: null }))
+)
+const invalidationText = (invalidation: NonNullable<GovActionVoteRow['invalidation']>) =>
+  t(
+    `vote.invalid.${invalidation.reason}`,
+    invalidation.reason === 'superseded' ? { vote: t(invalidation.vote.toLowerCase() as GovActionVoteRow['vote']) } : {}
+  )
 </script>
