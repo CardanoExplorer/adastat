@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Initial application loading, typed translations, language selection with dictionary-load recovery, and shared navigation preparation are implemented on Home and About. Active currency initialization, explicit preference persistence, WS transport, and header indicators with Synced are also implemented. The remaining S01/S02 work and later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading, typed translations, language selection with dictionary-load recovery, shared navigation preparation, and stable page-visit identifiers are implemented on Home and About. Active currency initialization, explicit preference persistence, WS transport, and header indicators with Synced are also implemented. The remaining S01/S02 work and later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1112,6 +1112,16 @@ For scroll restoration, give the placeholder pages enough height to scroll. Scro
 
 Also delay startup CSS after a reload, then traverse Back/Forward before the application mounts. Only the final destination may apply its saved scroll, after its layout is rendered; abandoned preparations must not scroll or release the overlay. Repeat with language normalization and page-module, dictionary, and stylesheet failures.
 
+### Page-visit identity
+
+Agreed behavior: associate the initial entry with a `pageStateId` without adding a Back step. Ordinary Home → About → Home navigation creates three distinct visits. Language replacement, language-prefix normalization, Back/Forward, and reload retain the applicable visit's identifier. A newly pushed entry gets a new identifier even when it reuses a discarded Forward entry's history position or repeats an earlier URL. Scroll remains associated with Vue Router's history position under NAV-033.
+
+Implementation: `router/history.ts` supplies Vue Router's existing web history with visit association at its `push`/`replace` boundary. A push without an explicitly supplied identifier creates one; replace preserves the current identifier unless a valid identifier is supplied. Missing or invalid identifiers in older entries are initialized on history traversal, preserving the router's scroll fallback and other state. Identifier generation uses `crypto.getRandomValues()` and requires no preference or session-storage writes. `router/navigation.ts` captures the destination identifier when preparation starts and updates `displayedPageStateId` together with the accepted displayed route or error. A covered source page retains its own identifier while a different destination is pending.
+
+Status: implemented and checked on Home/About in Chromium against the development server with delayed/failed modules and dictionaries and blocked application API/WS requests. Verified initial and restored entries, repeated URLs, replacement of a Forward branch, language and currency changes, reload during preparation, error recovery, storage-write failures, and preservation of scroll and existing history state. Production and other browsers remain unverified. Visit parameter records, page-data request ownership, snapshots, modal transitions, and explicit matching-URL refresh remain deferred; this step does not complete S01.
+
+Check: inspect identifiers through Home → About → Home, Back/Forward, and reload. Change language and restore historical language prefixes without changing identifiers, query, fragment, or history length. Delay About's module: its URL and identifier commit while Home retains its displayed identifier and scroll. Use Back, then complete the abandoned load and restore About with Forward; each entry must keep its own association. Reload at the unfinished destination and verify its identifier survives. Fail a dictionary and recover through another language without losing the page's identifier or scroll target. Traverse entries without an identifier or with an invalid one, preserving Vue Router fields and saved scroll. Replace a Forward branch with a fresh visit at the same position. Block preference/session-storage writes and confirm that navigation and identifiers still work without saving inferred preferences. Existing duplicate-link handling retains the current identifier; fresh-data matching-URL refresh is added in S03.
+
 ### Active currency and persistence
 
 Agreed behavior: initialize the tab's active currency before navigation preparation from a supported `localStorage.currency` value, falling back to `usd`. Initialization never writes a preference. An explicit selection updates active memory and immediately saves the choice, including an explicit `usd` selection. Unavailable storage does not prevent initialization or selection; a failed write retains the in-memory choice until reload. Other running tabs keep their active currencies through navigation and history traversal. New tabs and reloads read the latest saved choice.
@@ -1182,7 +1192,7 @@ Check immediate persistence, failed storage reads/writes, repeated and rapid sel
 
 ### Slice verification
 
-The initial application-loading, text-translation, initial-language, shared-preparation, active-currency, and WS transport steps above are implemented and checked. The header and menu layout step restores their visual placement; the header-indicator step connects WS data and Synced, and the header language selector connects ordinary language selection. Their verification status is recorded above. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading, text-translation, initial-language, shared-preparation, page-visit identity, active-currency, and WS transport steps above are implemented and checked. The header and menu layout step restores their visual placement; the header-indicator step connects WS data and Synced, and the header language selector connects ordinary language selection. Their verification status is recorded above. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 

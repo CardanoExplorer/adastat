@@ -1,6 +1,6 @@
 import { computed, defineComponent, h } from 'vue'
 import type { Component } from 'vue'
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter } from 'vue-router'
 import { onRouteRendered } from 'vue-router/experimental'
 
 import { activeLocale, selectLanguage } from '@/i18n'
@@ -8,6 +8,7 @@ import locales from '@/i18n/locales'
 
 import PageLoadError from '@/components/PageLoadError.vue'
 
+import { createNavigationHistory } from './history'
 import {
   captureNavigationScroll,
   completeNavigation,
@@ -55,7 +56,7 @@ if ('scrollRestoration' in window.history) {
 }
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createNavigationHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: languagePrefix,

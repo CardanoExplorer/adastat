@@ -16,6 +16,7 @@ type ScrollPosition = { left: number; top: number }
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
+export const displayedPageStateId = ref<string>()
 export const loadError = shallowRef<LoadError>()
 export const isPreparing = ref(false)
 export const hasPrepared = ref(false)
@@ -24,7 +25,8 @@ let generation = 0
 let preparation: AbortController | undefined
 let displayedPosition: number | undefined
 let destinationScroll: ScrollPosition | undefined
-let pending: { route: RouteLocationNormalized; position: number; scroll: ScrollPosition } | undefined
+let pending:
+  { route: RouteLocationNormalized; pageStateId: string; position: number; scroll: ScrollPosition } | undefined
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
 
@@ -110,6 +112,7 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
   const locale = activeLocale.value
   const navigation = {
     route: to,
+    pageStateId: history.state.pageStateId as string,
     position: history.state.position as number,
     scroll: destinationScroll ?? { left: 0, top: 0 },
   }
@@ -134,6 +137,7 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
     if (generation === currentGeneration) {
       applyLanguage(locale, messages)
       loadError.value = undefined
+      displayedPageStateId.value = navigation.pageStateId
       displayedRoute.value = to
       hasPrepared.value = true
     }
@@ -141,6 +145,7 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
     if (generation === currentGeneration) {
       loadError.value = { kind: errorKind, locale }
       document.documentElement.lang = locale.code
+      displayedPageStateId.value = navigation.pageStateId
       displayedRoute.value = to
       hasPrepared.value = true
       console.error(error)
