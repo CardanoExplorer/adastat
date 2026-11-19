@@ -47,7 +47,15 @@
 
             <div
               class="order-first hidden h-10 min-w-0 items-center gap-3 rounded-md border border-sky-100 bg-white px-3 sm:flex md:order-0 md:h-11 md:rounded-lg lg:h-12 dark:border-gray-800 dark:bg-gray-800">
-              <button type="button" :aria-label="t('currency')" class="hidden size-6 rounded-full border lg:block">
+              <button
+                type="button"
+                data-modal-trigger="settings"
+                :aria-label="t('currency')"
+                aria-haspopup="dialog"
+                :aria-expanded="modal === 'settings'"
+                aria-controls="settings-panel"
+                class="hidden size-6 rounded-full border lg:block"
+                @click="openModal('settings').catch(console.error)">
                 {{ currencySign }}
               </button>
               <div class="min-w-0 whitespace-nowrap text-slate-600 dark:text-gray-300">
@@ -113,7 +121,15 @@
               </svg>
             </button>
 
-            <button type="button" :aria-label="t('settings')" class="rounded-lg">
+            <button
+              type="button"
+              data-modal-trigger="settings"
+              :aria-label="t('settings')"
+              aria-haspopup="dialog"
+              :aria-expanded="modal === 'settings'"
+              aria-controls="settings-panel"
+              class="rounded-lg"
+              @click="openModal('settings').catch(console.error)">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -131,8 +147,13 @@
 
           <button
             type="button"
+            data-modal-trigger="settings"
             :aria-label="t('settings')"
-            class="size-11 p-3 text-slate-500 sm:hidden dark:text-gray-400">
+            aria-haspopup="dialog"
+            :aria-expanded="modal === 'settings'"
+            aria-controls="settings-panel"
+            class="size-11 p-3 text-slate-500 sm:hidden dark:text-gray-400"
+            @click="openModal('settings').catch(console.error)">
             <SettingsIcon />
           </button>
         </div>
@@ -169,6 +190,7 @@
         class="pointer-events-none fixed top-20 bottom-0 -ml-60 hidden w-124 bg-radial-[farthest-side_at_50%_100%] from-fuchsia-100/90 lg:block dark:from-sky-700/10" />
 
       <MenuNavbar />
+      <AppSettings />
     </template>
 
     <svg aria-hidden="true" class="pointer-events-none invisible fixed top-0 left-0 size-0">
@@ -227,11 +249,12 @@ import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { useModals } from '@/utils/modals'
 import { indicatorTip } from '@/utils/socket'
 
+import AppSettings from '@/components/AppSettings.vue'
 import MenuNavbar from '@/components/MenuNavbar.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
 const { route, isPreparing, changeLanguage } = useNavigation()
-const { modal } = useModals()
+const { modal, openModal } = useModals()
 const pointerFocus = ref(false)
 
 const clearPointerFocus = () => {

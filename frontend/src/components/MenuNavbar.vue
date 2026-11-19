@@ -191,7 +191,7 @@ watchPostEffect(() => {
       closeMore.value?.focus({ preventScroll: true })
     }
   } else {
-    if (modalPageStateId === displayedPageStateId.value && !isPreparing.value) {
+    if (modal.value === undefined && modalPageStateId === displayedPageStateId.value && !isPreparing.value) {
       const trigger = navbar.value?.querySelector<HTMLElement>('[data-modal-trigger="more"]')
       if (trigger?.getClientRects().length) {
         trigger.focus({ preventScroll: true })

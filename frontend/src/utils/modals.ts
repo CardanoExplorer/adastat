@@ -3,14 +3,15 @@ import { computed, ref } from 'vue'
 import router from '@/router'
 import { captureNavigation, isPreparing, loadError, trackNavigation } from '@/router/navigation'
 
-export type Modal = 'more'
+export type Modal = 'more' | 'settings'
 
 // The committed entry can change before its page and modal are ready to display.
 export const activeModal = ref<Modal>()
 export const displayedModal = ref<Modal>()
 export const isModalOpen = computed(() => activeModal.value !== undefined || displayedModal.value !== undefined)
 
-export const readModal = (value: unknown): Modal | undefined => (value === 'more' ? value : undefined)
+export const readModal = (value: unknown): Modal | undefined =>
+  value === 'more' || value === 'settings' ? value : undefined
 
 let closingModal = false
 
