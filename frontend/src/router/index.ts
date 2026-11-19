@@ -98,10 +98,9 @@ router.beforeEach((to, from) => {
   }
 })
 
-router.afterEach((to, from, failure) => {
+router.afterEach((to, _from, failure) => {
   if (!failure) {
-    const refresh = history.getAction() === 'replace' && to.fullPath === from.fullPath
-    void prepareNavigation(to, history, refresh)
+    void prepareNavigation(to, history, history.consumeRefresh())
   }
 })
 
@@ -120,14 +119,16 @@ export function resolvePage(to: RouteLocationRaw, currentLocation?: RouteLocatio
 export function openPage(to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) {
   const destination = resolvePage(to, currentLocation)
   const sameUrl = destination.fullPath === resolvePage(router.currentRoute.value.fullPath).fullPath
+  const refresh = sameUrl && !history.state.modal
   // force bypasses Router's duplicate suppression. replace preserves the visit
   // and Forward history; other page links start a distinct visit through push.
   return router.push({
     path: destination.path,
     query: destination.query,
     hash: destination.hash,
-    replace: sameUrl && !history.state.modal,
+    replace: refresh,
     force: sameUrl,
+    state: { pageRefresh: refresh },
   })
 }
 

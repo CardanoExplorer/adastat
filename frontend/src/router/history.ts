@@ -11,21 +11,23 @@ function createPageStateId() {
 export function createNavigationHistory(base: string) {
   const history = createWebHistory(base)
   const { push, replace, listen } = history
-  let action: 'push' | 'replace' | 'pop' | undefined
+  let refreshRequested = false
 
   // Assign visits when the router commits history, before destination preparation starts.
   history.push = (to, state) => {
-    push(to, { ...state, pageStateId: readPageStateId(state?.pageStateId) ?? createPageStateId() })
-    action = 'push'
+    const { pageRefresh, ...entryState } = state ?? {}
+    push(to, { ...entryState, pageStateId: readPageStateId(entryState.pageStateId) ?? createPageStateId() })
+    refreshRequested = pageRefresh === true
   }
 
   history.replace = (to, state) => {
+    const { pageRefresh, ...entryState } = state ?? {}
     replace(to, {
-      ...state,
+      ...entryState,
       pageStateId:
-        readPageStateId(state?.pageStateId) ?? readPageStateId(history.state.pageStateId) ?? createPageStateId(),
+        readPageStateId(entryState.pageStateId) ?? readPageStateId(history.state.pageStateId) ?? createPageStateId(),
     })
-    action = 'replace'
+    refreshRequested = pageRefresh === true
   }
 
   history.listen = (listener) =>
@@ -34,9 +36,16 @@ export function createNavigationHistory(base: string) {
         // Older entries need an association without losing the router's scroll fallback.
         history.replace(to, { scroll: history.state.scroll })
       }
-      action = 'pop'
+      refreshRequested = false
       listener(to, from, info)
     })
 
-  return Object.assign(history, { getAction: () => action })
+  return Object.assign(history, {
+    // The intent belongs to this committed navigation, never to a stored entry.
+    consumeRefresh() {
+      const refresh = refreshRequested
+      refreshRequested = false
+      return refresh
+    },
+  })
 }
