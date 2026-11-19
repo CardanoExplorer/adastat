@@ -4,7 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import type { ApiCursor } from '@/utils/api'
 import { type PageState, type PageVisit, updatePageRow } from '@/utils/page'
 
-export const accountTabs = { scope: 'account', ids: ['activity', 'nfts'] } as const
+export const accountTabs = { scope: 'account', ids: ['activity', 'nfts', 'fts'] } as const
 
 export type AccountData = {
   bech32: string
@@ -53,11 +53,24 @@ export type AccountNftCollection = {
   tokens: { rows: AccountNft[]; cursor?: ApiCursor }
 }
 
+export type AccountTokenRow = {
+  policy: string
+  asset_name_hex: string
+  asset_name: string
+  fingerprint: string
+  name: string | null
+  ticker: string | null
+  image: string
+  genuine: boolean | null
+  quantity: string
+  decimals: number
+}
+
 export const prepareAccount = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
   visit.prepareMain({
     point: `accounts/${route.params.id}`,
     currency: false,
-    tabs: { activity: { currency: false }, nfts: { currency: false } },
+    tabs: { activity: { currency: false }, nfts: { currency: false }, fts: { currency: false } },
   })
 
 export const getAccountActivityType = (row: AccountActivityRow) => {

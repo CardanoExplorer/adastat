@@ -58,6 +58,20 @@
           more-only
           @more="loadMoreRows(state).catch(console.error)" />
       </template>
+      <template #fts>
+        <AccountTokenTable :rows="state.tab === 'fts' ? (state.rows ?? []) : []" :loading="state.isLoadingRows" />
+        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
+        <p v-else-if="state.rows?.length === 0" class="px-2 py-8 text-sm text-slate-500 sm:px-4 dark:text-gray-400">
+          {{ t('n.ft_found', 0) }}
+        </p>
+        <DataPagination
+          class="mt-8 md:mt-12"
+          :has-more="state.cursor?.next"
+          :is-loading-more="state.isLoadingMore"
+          :is-loading-rows="state.isLoadingRows"
+          more-only
+          @more="loadMoreRows(state).catch(console.error)" />
+      </template>
     </VTabs>
   </template>
 </template>
@@ -66,6 +80,7 @@
 import { computed } from 'vue'
 
 import ActivityIcon from '@/assets/icons/activity.svg?component'
+import TokensIcon from '@/assets/icons/menu_tokens.svg?component'
 import NftsIcon from '@/assets/icons/nfts.svg?component'
 
 import { t } from '@/i18n'
@@ -74,6 +89,7 @@ import {
   type AccountActivityRow,
   type AccountData,
   type AccountNftCollection,
+  type AccountTokenRow,
   loadMoreAccountNfts,
 } from '@/utils/accounts'
 import { formatAda, formatNumber } from '@/utils/formatter'
@@ -81,6 +97,7 @@ import { loadMoreRows, type PageState } from '@/utils/page'
 
 import AccountActivityFeed from '@/components/AccountActivityFeed.vue'
 import AccountNftCollections from '@/components/AccountNftCollections.vue'
+import AccountTokenTable from '@/components/AccountTokenTable.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import NetworkError from '@/components/NetworkError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
@@ -88,6 +105,7 @@ import VTabs, { type Tab } from '@/components/VTabs.vue'
 type AccountPageState =
   | (PageState<AccountData, AccountActivityRow> & { tab: 'activity' })
   | (PageState<AccountData, AccountNftCollection> & { tab: 'nfts' })
+  | (PageState<AccountData, AccountTokenRow> & { tab: 'fts' })
   | (PageState<AccountData, never> & { tab?: undefined })
 
 defineProps<{ state: AccountPageState }>()
@@ -95,6 +113,7 @@ const { tab, loadingTab, tabOrder, changeTab, changeTabOrder } = useNavigation()
 const tabs = [
   { id: 'activity', name: 'activity', icon: ActivityIcon },
   { id: 'nfts', name: 'nfts', icon: NftsIcon },
+  { id: 'fts', name: 'tokens', icon: TokensIcon },
 ] as const satisfies readonly Tab[]
 const orderedTabs = computed(() => tabOrder.value.flatMap((id) => tabs.filter((tab) => tab.id === id)))
 </script>
