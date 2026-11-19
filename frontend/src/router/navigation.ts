@@ -193,19 +193,26 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
 
 export const prepareSelection = async (state: PageState, load: () => Promise<void>) => {
   const position = displayedPosition
+  const pageStateId = displayedPageStateId.value
   const selection = { state, scroll: captureTableScroll(), ready: false }
+  const saveSelectionScroll = (scroll: ScrollTarget) => {
+    if (position !== undefined) {
+      saveScrollPosition(position, scroll)
+    }
+    if (pending && pending.pageStateId === pageStateId) {
+      pending.scroll = scroll
+      if (pending.position !== position) {
+        saveScrollPosition(pending.position, scroll)
+      }
+    }
+  }
   pendingSelection = selection
   await load()
   if (pendingSelection === selection) {
     selection.ready = true
-    // The result may settle behind a dictionary error. Retain its target before
-    // leaving this visit can discard the temporary selection operation.
-    if (position !== undefined) {
-      saveScrollPosition(position, selection.scroll)
-      if (pending?.position === position) {
-        pending.scroll = selection.scroll
-      }
-    }
+    // The result may settle behind a dictionary error after modal history changes
+    // the current entry. Retain its target for both entries of the same visit.
+    saveSelectionScroll(selection.scroll)
     await nextTick()
     if (
       pendingSelection === selection &&
@@ -215,9 +222,7 @@ export const prepareSelection = async (state: PageState, load: () => Promise<voi
     ) {
       const scroll = resolveScrollTarget(selection.scroll)
       window.scrollTo({ ...scroll, behavior: 'instant' })
-      if (position !== undefined) {
-        saveScrollPosition(position, scroll)
-      }
+      saveSelectionScroll(scroll)
       pendingSelection = undefined
     }
   }
