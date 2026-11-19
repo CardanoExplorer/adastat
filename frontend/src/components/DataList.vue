@@ -32,7 +32,7 @@
                 v-if="col.sort"
                 type="button"
                 :aria-busy="col.id === sortHandling"
-                class="flex items-center rounded-sm capitalize hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:hover:text-gray-100 dark:focus-visible:outline-cyan-400"
+                class="flex items-center capitalize hover:text-slate-950 dark:hover:text-gray-100"
                 @click="emit('sort', col.id)">
                 {{ t(col.name) }}
                 <span class="ml-1 size-3" aria-hidden="true">

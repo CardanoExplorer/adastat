@@ -5,7 +5,9 @@
     :inert="isPreparing"
     :aria-busy="isPreparing"
     class="mx-auto flex min-h-dvh max-w-480 flex-col"
-    :class="{ 'pb-20 lg:pb-0': !loadError }">
+    :class="{ 'pb-20 lg:pb-0': !loadError, '**:outline-none': pointerFocus }"
+    @pointerdown.capture="pointerFocus = true"
+    @keydown.capture="pointerFocus = false">
     <header v-if="!loadError" class="sticky top-0 z-70 mb-1 lg:m-0">
       <div
         aria-hidden="true"
@@ -99,7 +101,7 @@
               <ThemeSwitcherIcon class="opacity-80 transition-[opacity,scale,rotate]" />
             </button>
 
-            <button type="button" :aria-label="t('watchlist')">
+            <button type="button" :aria-label="t('watchlist')" class="rounded-lg">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -112,7 +114,7 @@
               </svg>
             </button>
 
-            <button type="button" :aria-label="t('settings')">
+            <button type="button" :aria-label="t('settings')" class="rounded-lg">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -206,7 +208,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, shallowReactive, watch } from 'vue'
+import { computed, provide, ref, shallowReactive, watch } from 'vue'
 import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 
@@ -230,6 +232,7 @@ import { indicatorTip } from '@/utils/socket'
 import MenuNavbar from '@/components/MenuNavbar.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
+const pointerFocus = ref(false)
 const currentLocale = computed(
   () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
 )

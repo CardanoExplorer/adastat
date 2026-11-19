@@ -113,5 +113,6 @@
   button:enabled,
   a {
     cursor: pointer;
+    border-radius: 0.0625rem; /* Round focus outlines when no explicit radius is set. */
   }
 }
