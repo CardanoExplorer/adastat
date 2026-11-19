@@ -63,6 +63,7 @@ export const hasPrepared = ref(false)
 
 let router: Router
 let generation = 0
+let initialNavigation = true
 let preparation: AbortController | undefined
 let displayedPosition: number | undefined
 let pending:
@@ -216,7 +217,12 @@ export const captureNavigation = (intent: NavigationIntent, history: RouterHisto
   return { intent, scroll }
 }
 
-export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
+export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
+  if (initialNavigation) {
+    // Keep startup interaction and scroll blocked until the rendered fonts settle.
+    await document.fonts.ready
+  }
+
   const navigation = pending
   if (isPreparing.value && navigation?.route === to && displayedRoute.value === to) {
     // Restore the scrollbar's layout before scrolling, while the overlay still blocks the page.
@@ -242,6 +248,7 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
         pendingRowsScroll = undefined
       }
     }
+    initialNavigation = false
     isPreparing.value = false
     if (navigation.operationId !== undefined) {
       navigationOperations.get(navigation.operationId)?.('ready')

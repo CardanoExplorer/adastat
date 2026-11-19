@@ -52,8 +52,12 @@ Promise.all([router.isReady(), import('@/main.css')])
   .then(async () => {
     app.mount('#app')
     await whenNavigationReady()
-    await document.fonts.ready
-    document.getElementById('app-loader')?.remove()
+    const loader = document.getElementById('app-loader')
+    if (loader) {
+      loader.classList.add('opacity-0')
+      await Promise.allSettled(loader.getAnimations().map((animation) => animation.finished))
+      loader.remove()
+    }
   })
   .catch((error) => {
     stop()
