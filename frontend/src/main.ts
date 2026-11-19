@@ -2,10 +2,12 @@ import { createApp } from 'vue'
 
 import App from '@/App.vue'
 import { initializeLanguage } from '@/i18n'
+import { initializeCurrency } from '@/i18n/currency'
 import router from '@/router'
 import { whenNavigationReady } from '@/router/navigation'
 
 initializeLanguage(router.resolve(router.options.history.location).params.lang)
+initializeCurrency()
 
 const app = createApp(App).use(router)
 

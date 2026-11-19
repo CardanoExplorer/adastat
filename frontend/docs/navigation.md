@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Initial application loading, typed text translations, language selection with dictionary-load recovery, and shared navigation preparation are implemented on Home and About. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading, typed text translations, language selection with dictionary-load recovery, and shared navigation preparation are implemented on Home and About. Active currency initialization and explicit preference persistence are also implemented. The remaining S01/S02 work and later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1102,9 +1102,19 @@ For scroll restoration, give the placeholder pages enough height to scroll, visi
 
 Also delay startup CSS after a reload, then traverse Back/Forward before the application mounts. Only the final destination may apply its saved scroll, after its layout is rendered; abandoned preparations must not scroll or release the overlay. Repeat with language normalization and page-module, dictionary, and stylesheet failures.
 
+### Active currency and persistence
+
+Agreed behavior: initialize the tab's active currency before navigation preparation from a supported `localStorage.currency` value, falling back to `usd`. Initialization never writes a preference. An explicit selection updates active memory and immediately saves the choice, including an explicit `usd` selection. Unavailable storage does not prevent initialization or selection; a failed write retains the in-memory choice until reload. Other running tabs keep their active currencies through navigation and history traversal. New tabs and reloads read the latest saved choice.
+
+Implementation: reuse the currency metadata from `main` in `i18n/currencies.ts` and retain lowercase codes for storage and the API. `i18n/currency.ts` owns `activeCurrency`, `initializeCurrency()`, and `selectCurrency()`. `main.ts` initializes currency before installing the router. Invalid selections are ignored. Currency is independent of the URL, language, history state, and sessionStorage; initialization and navigation do not copy legacy currency values from those sources. Selection can be checked through the development console.
+
+Status: this first S02 step is implemented and checked on Home and About in development. It adds no UI, API requests, or application WebSockets. Currency-dependent preparation, indicators, formatting, WebSocket connection/reconnection, and the complete S02 acceptance scenarios remain deferred.
+
+Check valid, absent, invalid, and unreadable saved currency values, including initialization while a dictionary is pending. Verify immediate explicit persistence, an explicit default selection, ignored invalid selections, and no history or scroll changes from selection on the current placeholders. In two tabs, change currency in one, then navigate, traverse history, and reactivate the other: retain its own value without overwriting storage. A new tab and a reload use the latest saved choice. Fail a preference write: retain the new value through navigation, then reload using the older readable preference. Existing URL, history, or sessionStorage currency fields must not override active currency or be updated by selection. Reconnection and currency-dependent data checks await the next S02 steps.
+
 ### Slice verification
 
-The initial application-loading, text-translation, initial-language, and shared-preparation steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading, text-translation, initial-language, shared-preparation, and active-currency steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 
