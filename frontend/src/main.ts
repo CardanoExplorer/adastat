@@ -4,7 +4,7 @@ import App from '@/App.vue'
 import { initializeLanguage } from '@/i18n'
 import { initializeCurrency } from '@/i18n/currency'
 import router from '@/router'
-import { whenNavigationReady } from '@/router/navigation'
+import { stopNavigation, whenNavigationReady } from '@/router/navigation'
 import { initializeActivity } from '@/utils/activity'
 import { stopPageRequests } from '@/utils/page'
 import { initializeLimit } from '@/utils/settings'
@@ -17,6 +17,7 @@ initializeLimit()
 const stopActivity = initializeActivity()
 const stopSocket = initializeSocket()
 const stop = () => {
+  stopNavigation()
   stopPageRequests()
   stopSocket()
   stopActivity()

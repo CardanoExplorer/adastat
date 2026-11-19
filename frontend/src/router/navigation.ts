@@ -1,6 +1,11 @@
 import { nextTick, ref, shallowRef, watch } from 'vue'
-import { START_LOCATION } from 'vue-router'
-import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, RouterHistory } from 'vue-router'
+import {
+  type NavigationFailure,
+  type RouteLocationNormalized,
+  type RouteLocationNormalizedLoaded,
+  type RouterHistory,
+  START_LOCATION,
+} from 'vue-router'
 
 import { activeLocale, applyLanguage, prepareLanguage } from '@/i18n'
 import type { Locale } from '@/i18n'
@@ -18,7 +23,8 @@ declare module 'vue-router' {
 type ScrollPosition = { left: number; top: number }
 type ScrollTarget = ScrollPosition & { tableHeaderTop?: number }
 export type NavigationIntent = 'initial' | 'page' | 'refresh' | 'language' | 'history' | 'selection'
-export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget }
+export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget; operationId?: number }
+export type NavigationResult = 'ready' | 'cancelled'
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
@@ -34,8 +40,36 @@ let preparation: AbortController | undefined
 let displayedPosition: number | undefined
 let pending: (NavigationContext & { route: RouteLocationNormalized; pageStateId: string; position: number }) | undefined
 let pendingSelection: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
+let nextOperationId = 0
+const navigationOperations = new Map<number, (result: NavigationResult) => void>()
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
+
+export const trackNavigation = (
+  start: (operationId: number) => Promise<NavigationFailure | void>
+): Promise<NavigationResult> => {
+  const operationId = ++nextOperationId
+  return new Promise((resolve, reject) => {
+    const finish = (result: NavigationResult) => {
+      navigationOperations.delete(operationId)
+      resolve(result)
+    }
+    const fail = (error: unknown) => {
+      navigationOperations.delete(operationId)
+      reject(error)
+    }
+    navigationOperations.set(operationId, finish)
+    try {
+      void start(operationId).then((failure) => {
+        if (failure) {
+          finish('cancelled')
+        }
+      }, fail)
+    } catch (error) {
+      fail(error)
+    }
+  })
+}
 
 const saveScrollPosition = (position: number, scroll: ScrollPosition) => {
   scrollPositions.set(position, scroll)
@@ -116,10 +150,11 @@ export const captureNavigation = (intent: NavigationIntent, history: RouterHisto
 }
 
 export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
-  if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
+  const navigation = pending
+  if (isPreparing.value && navigation?.route === to && displayedRoute.value === to) {
     // Restore the scrollbar's layout before scrolling, while the overlay still blocks the page.
     isScrollLocked.value = false
-    displayedPosition = pending.position
+    displayedPosition = navigation.position
     // API errors use the transition's scroll target. Module and dictionary errors
     // temporarily show at the top, retaining that target for recovery.
     if (loadError.value) {
@@ -127,14 +162,17 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
     } else {
       const selection =
         pendingSelection?.ready && pendingSelection.state === displayedPageState.value ? pendingSelection : undefined
-      const scroll = resolveScrollTarget(selection?.scroll ?? pending.scroll)
+      const scroll = resolveScrollTarget(selection?.scroll ?? navigation.scroll)
       window.scrollTo({ ...scroll, behavior: 'instant' })
-      saveScrollPosition(pending.position, scroll)
+      saveScrollPosition(navigation.position, scroll)
       if (selection) {
         pendingSelection = undefined
       }
     }
     isPreparing.value = false
+    if (navigation.operationId !== undefined) {
+      navigationOperations.get(navigation.operationId)?.('ready')
+    }
   }
 }
 
@@ -166,6 +204,13 @@ export const prepareNavigation = async (
   history: RouterHistory,
   context: NavigationContext
 ) => {
+  // A committed destination supersedes earlier operations, including ones still in guards.
+  // Their promises must not resolve successfully when this different page becomes ready.
+  for (const [operationId, finish] of navigationOperations) {
+    if (operationId !== context.operationId) {
+      finish('cancelled')
+    }
+  }
   const currentGeneration = ++generation
   // Changing display preparation cancels only its WS wait. The visit owns API
   // requests, so language changes preserve their original operations and deadlines.
@@ -232,6 +277,19 @@ export const prepareNavigation = async (
       preparation = undefined
     }
   }
+}
+
+export const stopNavigation = () => {
+  generation++
+  preparation?.abort()
+  preparation = undefined
+  pending = undefined
+  pendingSelection = undefined
+  for (const finish of navigationOperations.values()) {
+    finish('cancelled')
+  }
+  isPreparing.value = false
+  isScrollLocked.value = false
 }
 
 export const whenNavigationReady = (): Promise<void> => {

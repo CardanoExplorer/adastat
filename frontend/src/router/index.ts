@@ -1,7 +1,5 @@
-import { computed, defineComponent, h } from 'vue'
-import type { Component } from 'vue'
-import { createRouter } from 'vue-router'
-import type { RouteLocationNormalizedLoaded, RouteLocationRaw, RouteMeta } from 'vue-router'
+import { type Component, computed, defineComponent, h } from 'vue'
+import { type RouteLocationRaw, type RouteMeta, createRouter } from 'vue-router'
 import { onRouteRendered } from 'vue-router/experimental'
 
 import { activeLocale, selectLanguage } from '@/i18n'
@@ -25,8 +23,11 @@ import {
   loadError,
   prepareNavigation,
   prepareSelection,
-  whenNavigationReady,
+  trackNavigation,
 } from './navigation'
+
+export type PageLocation =
+  string | (Exclude<RouteLocationRaw, string> & { replace?: never; force?: never; state?: never })
 
 const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 
@@ -112,7 +113,7 @@ router.afterEach((to, _from, failure) => {
   }
 })
 
-export const resolvePage = (to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) => {
+export const resolvePage = (to: PageLocation, currentLocation = displayedRoute.value) => {
   const resolved = router.resolve(to, currentLocation)
   return resolved.name
     ? router.resolve({
@@ -124,20 +125,22 @@ export const resolvePage = (to: RouteLocationRaw, currentLocation?: RouteLocatio
     : resolved
 }
 
-export const openPage = (to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) => {
-  const destination = resolvePage(to, currentLocation)
+export const openPage = async (to: PageLocation) => {
+  const destination = resolvePage(to)
   const sameUrl = destination.fullPath === resolvePage(router.currentRoute.value.fullPath).fullPath
   const refresh = sameUrl && !history.state.modal
   // force bypasses Router's duplicate suppression. replace preserves the visit
   // and Forward history; other page links start a distinct visit through push.
-  return router.push({
-    path: destination.path,
-    query: destination.query,
-    hash: destination.hash,
-    replace: refresh,
-    force: sameUrl,
-    state: { navigation: captureNavigation(refresh ? 'refresh' : 'page', history) },
-  })
+  return trackNavigation((operationId) =>
+    router.push({
+      path: destination.path,
+      query: destination.query,
+      hash: destination.hash,
+      replace: refresh,
+      force: sameUrl,
+      state: { navigation: { ...captureNavigation(refresh ? 'refresh' : 'page', history), operationId } },
+    })
+  )
 }
 
 export const changeLanguage = async (code: string) => {
@@ -148,17 +151,15 @@ export const changeLanguage = async (code: string) => {
 
     if (languageChanged) {
       const route = router.currentRoute.value
-      const failure = await router.replace({
-        name: route.name!,
-        params: { ...route.params, ...languageParams.value },
-        query: route.query,
-        hash: route.hash,
-        state: { navigation: captureNavigation('language', history) },
-      })
-
-      if (!failure && activeLocale.value === locale) {
-        await whenNavigationReady()
-      }
+      await trackNavigation((operationId) =>
+        router.replace({
+          name: route.name!,
+          params: { ...route.params, ...languageParams.value },
+          query: route.query,
+          hash: route.hash,
+          state: { navigation: { ...captureNavigation('language', history), operationId } },
+        })
+      )
     }
   }
 }
@@ -171,13 +172,15 @@ const changeSelection = async (state: PageState, selection: PageSelection) => {
   const route = displayedRoute.value
   if (Number(route.query.page ?? 1) > 1) {
     // The reset creates a new visit; the source retains its previous selection.
-    await router.push({
-      name: route.name!,
-      params: route.params,
-      query: { ...route.query, page: undefined },
-      hash: route.hash,
-      state: { navigation: captureNavigation('selection', history) },
-    })
+    await trackNavigation((operationId) =>
+      router.push({
+        name: route.name!,
+        params: route.params,
+        query: { ...route.query, page: undefined },
+        hash: route.hash,
+        state: { navigation: { ...captureNavigation('selection', history), operationId } },
+      })
+    )
   } else {
     await prepareSelection(state, () => changePageSelection(state, selection))
   }

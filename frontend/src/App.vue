@@ -20,13 +20,13 @@
 
       <div class="relative flex h-11 items-center px-2 sm:h-16 sm:px-4 md:h-20 md:px-5 lg:px-10">
         <div class="flex min-w-fit pl-2 sm:p-0 md:w-50 lg:w-60">
-          <RouterLink :to="{ name: 'HomePage' }" title="AdaStat Cardano Explorer" class="shrink-0 rounded">
+          <PageLink :to="{ name: 'HomePage' }" title="AdaStat Cardano Explorer" class="shrink-0 rounded">
             <img :src="logoLight" alt="AdaStat Cardano Explorer" class="h-6 sm:h-8 dark:hidden" />
             <img :src="logoDark" alt="AdaStat Cardano Explorer" class="hidden h-6 sm:h-8 dark:block" />
             <div v-if="networkId !== 'mainnet'" class="absolute ml-25 font-alt text-s font-medium text-violet-400">
               {{ t(`network.${networkId}` as I18nKey) }}
             </div>
-          </RouterLink>
+          </PageLink>
         </div>
 
         <div class="mx-auto flex max-w-400 min-w-0 grow items-center gap-2 text-xs lg:text-s xl:gap-3">
@@ -151,15 +151,15 @@
             ? 'mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-6 px-4 py-8'
             : '@container'
         ">
-        <RouterView :route="displayedRoute" />
+        <RouterView :route="route" />
       </main>
       <footer v-if="!loadError" class="mt-20 flex justify-end">
-        <RouterLink
+        <PageLink
           :to="{ name: 'AboutUs' }"
           class="flex items-center gap-2 rounded text-s text-slate-600 underline dark:text-gray-400">
           <InfoIcon class="size-4" />
           {{ t('about.adastat') }}
-        </RouterLink>
+        </PageLink>
       </footer>
     </div>
 
@@ -207,9 +207,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue'
-import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
-import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterView } from 'vue-router'
 
 import InfoIcon from '@/assets/icons/info.svg?component'
 import SearchIcon from '@/assets/icons/search.svg?component'
@@ -223,14 +222,16 @@ import type { I18nKey } from '@/i18n'
 import currencies from '@/i18n/currencies'
 import { activeCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
-import router, { changeLanguage, openPage, resolvePage } from '@/router'
-import { displayedRoute, hasPrepared, isPreparing, isScrollLocked, loadError } from '@/router/navigation'
+import { hasPrepared, isScrollLocked, loadError } from '@/router/navigation'
+import { useNavigation } from '@/router/useNavigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { indicatorTip } from '@/utils/socket'
 
 import MenuNavbar from '@/components/MenuNavbar.vue'
+import PageLink from '@/components/PageLink.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
+const { route, isPreparing, changeLanguage } = useNavigation()
 const pointerFocus = ref(false)
 
 const clearPointerFocus = () => {
@@ -242,7 +243,7 @@ onMounted(() => document.addEventListener('keydown', clearPointerFocus, true))
 onUnmounted(() => document.removeEventListener('keydown', clearPointerFocus, true))
 
 const currentLocale = computed(
-  () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
+  () => locales.find(({ code }) => code === (route.value.params.lang || 'en')) ?? locales[0]
 )
 const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
 const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -261,19 +262,6 @@ const marketCap = computed(() => {
 // Retain text only for the blurred skeleton; unavailable values stay hidden from assistive technology.
 const adaPriceText = computed<string>((previous) => adaPrice.value ?? previous ?? '000000')
 const marketCapText = computed<string>((previous) => marketCap.value ?? previous ?? '000000')
-
-// Retained views and links must resolve against the displayed route while the URL moves ahead.
-const route = {} as RouteLocationNormalizedLoaded
-for (const key of Object.keys(displayedRoute.value) as (keyof RouteLocationNormalizedLoaded)[]) {
-  Object.defineProperty(route, key, { get: () => displayedRoute.value[key], enumerable: true })
-}
-provide(routeLocationKey, shallowReactive(route))
-provide(routerKey, {
-  ...router,
-  currentRoute: displayedRoute,
-  resolve: (to: RouteLocationRaw, currentLocation = displayedRoute.value) => resolvePage(to, currentLocation),
-  push: (to: RouteLocationRaw) => openPage(to, displayedRoute.value),
-})
 
 watch(
   () => hasPrepared.value && isScrollLocked.value,

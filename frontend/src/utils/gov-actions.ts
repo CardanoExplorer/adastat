@@ -115,7 +115,10 @@ export const prepareGovActions = (visit: PageVisit, route: RouteLocationNormaliz
       })
 }
 
-export const getGovActionStatus = (row: GovActionRow) => {
+export type GovActionStatus =
+  'active' | 'ratified' | 'enacted' | 'expired' | 'failed' | 'closed' | 'completed' | 'invalidated'
+
+export const getGovActionStatus = (row: GovActionRow): GovActionStatus => {
   if (row.ratified_epoch !== null) {
     return row.enacted_epoch !== null ? 'enacted' : 'ratified'
   }

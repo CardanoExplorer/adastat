@@ -12,7 +12,7 @@
         ref="navbar"
         class="grid grid-cols-4 overflow-hidden rounded-4xl p-1 shadow-glass inset-shadow-glass shadow-sky-50 inset-shadow-white backdrop-filter-[url(#gaussian-blur)_saturate(1.2)] dark:shadow-gray-900 dark:inset-shadow-gray-800">
         <component
-          :is="item.route ? RouterLink : 'button'"
+          :is="item.route ? PageLink : 'button'"
           v-for="item of navbarItems"
           :key="item.name"
           :to="item.route ? { name: item.route } : undefined"
@@ -36,7 +36,7 @@
       :aria-label="t('menu')"
       class="fixed bottom-0 left-0 z-70 hidden h-14 w-full justify-evenly gap-2 bg-linear-to-b from-sky-50/90 to-fuchsia-50/90 text-2xs leading-(--text-xs--line-height) shadow-blur shadow-sky-50 backdrop-filter-[url(#gaussian-blur)_saturate(1.2)] sm:flex lg:relative lg:h-auto lg:min-h-full lg:w-64 lg:flex-col lg:justify-start lg:bg-none lg:py-8 lg:text-s lg:shadow-none lg:backdrop-filter-none dark:from-gray-900/90 dark:to-gray-800/90 dark:shadow-gray-900">
       <component
-        :is="item.route ? RouterLink : 'button'"
+        :is="item.route ? PageLink : 'button'"
         v-for="item of menuItems"
         :key="item.name"
         :to="item.route ? { name: item.route } : undefined"
@@ -71,7 +71,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { Component } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
 
 import HomeIcon from '@/assets/icons/home.svg?component'
 import MenuGovActionsIcon from '@/assets/icons/menu_actions.svg?component'
@@ -89,16 +88,19 @@ import WatchlistIcon from '@/assets/icons/watchlist.svg?component'
 
 import { t } from '@/i18n'
 import type { I18nKey } from '@/i18n'
+import { useNavigation } from '@/router/useNavigation'
+
+import PageLink from '@/components/PageLink.vue'
 
 type MenuItem = { name: I18nKey; icon: Component; route?: string }
 
-const route = useRoute()
+const { route } = useNavigation()
 
 const withActiveState = (items: MenuItem[]) => {
   return computed(() =>
     items.map((item) => ({
       ...item,
-      isActive: item.route !== undefined && item.route === route.name,
+      isActive: item.route !== undefined && item.route === route.value.name,
     }))
   )
 }

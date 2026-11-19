@@ -39,7 +39,7 @@
       </label>
       <div class="flex items-center">
         <component
-          :is="isLoadingRows ? 'button' : RouterLink"
+          :is="isLoadingRows ? 'button' : PageLink"
           v-if="page > 1"
           :to="isLoadingRows ? undefined : routeTo(page - 1)"
           :type="isLoadingRows ? 'button' : undefined"
@@ -59,7 +59,7 @@
           {{ '  /  ' + formatNumber(totalPages) }}
         </div>
         <component
-          :is="isLoadingRows ? 'button' : RouterLink"
+          :is="isLoadingRows ? 'button' : PageLink"
           v-if="lastPage < totalPages"
           :to="isLoadingRows ? undefined : routeTo(lastPage + 1)"
           :type="isLoadingRows ? 'button' : undefined"
@@ -79,15 +79,17 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
 
 import ChevronIcon from '@/assets/icons/chevron.svg?component'
 import ShowMoreIcon from '@/assets/icons/show_more.svg?component'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { t } from '@/i18n'
+import { useNavigation } from '@/router/useNavigation'
 import { formatNumber } from '@/utils/formatter'
 import { limitList } from '@/utils/settings'
+
+import PageLink from '@/components/PageLink.vue'
 
 const {
   page,
@@ -109,7 +111,7 @@ const {
   isLoadingLimit?: boolean
 }>()
 const emit = defineEmits<{ more: []; limit: [value: number] }>()
-const route = useRoute()
+const { route } = useNavigation()
 const totalPages = computed<number>((previous) =>
   isLoadingRows && previous !== undefined ? previous : Math.max(1, Math.ceil(total / limit))
 )
@@ -117,10 +119,10 @@ const lastPage = computed(() => page + pageCount - 1)
 
 const routeTo = (page: number) => {
   return {
-    name: route.name!,
-    params: route.params,
-    query: { ...route.query, page: page > 1 ? page : undefined },
-    hash: route.hash,
+    name: route.value.name!,
+    params: route.value.params,
+    query: { ...route.value.query, page: page > 1 ? page : undefined },
+    hash: route.value.hash,
   }
 }
 </script>

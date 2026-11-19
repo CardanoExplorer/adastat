@@ -126,14 +126,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
 
 import DoneIcon from '@/assets/icons/done.svg?component'
 import BackgroundIcon from '@/assets/icons/menu_actions.svg?component'
 import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
-import { changeFilter, changeLimit, changeSort } from '@/router'
+import { useNavigation } from '@/router/useNavigation'
 import { formatAda, formatDateTime, formatNumber } from '@/utils/formatter'
 import {
   getCommitteeVote,
@@ -154,9 +153,9 @@ import MainCard from '@/components/MainCard.vue'
 import NetworkError from '@/components/NetworkError.vue'
 
 const { state } = defineProps<{ state: PageState<GovActionData, GovActionRow> }>()
-const route = useRoute()
-const language = computed(() => String(route.params.lang || 'en'))
-const page = computed(() => numberedPage(route.query.page) ?? 1)
+const { route, changeFilter, changeLimit, changeSort } = useNavigation()
+const language = computed(() => String(route.value.params.lang || 'en'))
+const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const total = computed(() => {
   const type = state.filters?.rows as GovActionType | undefined
   return type ? (state.data?.type_totals[type] ?? 0) : (state.data?.total ?? 0)
