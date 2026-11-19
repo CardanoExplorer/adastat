@@ -1,5 +1,132 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-up-50: var(--trend-up-50, var(--color-green-50));
+  --color-up-100: var(--trend-up-100, var(--color-green-100));
+  --color-up-200: var(--trend-up-200, var(--color-green-200));
+  --color-up-300: var(--trend-up-300, var(--color-green-300));
+  --color-up-400: var(--trend-up-400, var(--color-green-400));
+  --color-up-500: var(--trend-up-500, var(--color-green-500));
+  --color-up-600: var(--trend-up-600, var(--color-green-600));
+  --color-up-700: var(--trend-up-700, var(--color-green-700));
+  --color-up-800: var(--trend-up-800, var(--color-green-800));
+  --color-up-900: var(--trend-up-900, var(--color-green-900));
+  --color-up-950: var(--trend-up-950, var(--color-green-950));
+  --color-down-50: var(--trend-down-50, var(--color-pink-50));
+  --color-down-100: var(--trend-down-100, var(--color-pink-100));
+  --color-down-200: var(--trend-down-200, var(--color-pink-200));
+  --color-down-300: var(--trend-down-300, var(--color-pink-300));
+  --color-down-400: var(--trend-down-400, var(--color-pink-400));
+  --color-down-500: var(--trend-down-500, var(--color-pink-500));
+  --color-down-600: var(--trend-down-600, var(--color-pink-600));
+  --color-down-700: var(--trend-down-700, var(--color-pink-700));
+  --color-down-800: var(--trend-down-800, var(--color-pink-800));
+  --color-down-900: var(--trend-down-900, var(--color-pink-900));
+  --color-down-950: var(--trend-down-950, var(--color-pink-950));
+}
+@layer components {
+  .trend-green-red {
+    --trend-up-50: var(--color-green-50);
+    --trend-up-100: var(--color-green-100);
+    --trend-up-200: var(--color-green-200);
+    --trend-up-300: var(--color-green-300);
+    --trend-up-400: var(--color-green-400);
+    --trend-up-500: var(--color-green-500);
+    --trend-up-600: var(--color-green-600);
+    --trend-up-700: var(--color-green-700);
+    --trend-up-800: var(--color-green-800);
+    --trend-up-900: var(--color-green-900);
+    --trend-up-950: var(--color-green-950);
+    --trend-down-50: var(--color-pink-50);
+    --trend-down-100: var(--color-pink-100);
+    --trend-down-200: var(--color-pink-200);
+    --trend-down-300: var(--color-pink-300);
+    --trend-down-400: var(--color-pink-400);
+    --trend-down-500: var(--color-pink-500);
+    --trend-down-600: var(--color-pink-600);
+    --trend-down-700: var(--color-pink-700);
+    --trend-down-800: var(--color-pink-800);
+    --trend-down-900: var(--color-pink-900);
+    --trend-down-950: var(--color-pink-950);
+  }
+  .trend-red-green {
+    --trend-up-50: var(--color-pink-50);
+    --trend-up-100: var(--color-pink-100);
+    --trend-up-200: var(--color-pink-200);
+    --trend-up-300: var(--color-pink-300);
+    --trend-up-400: var(--color-pink-400);
+    --trend-up-500: var(--color-pink-500);
+    --trend-up-600: var(--color-pink-600);
+    --trend-up-700: var(--color-pink-700);
+    --trend-up-800: var(--color-pink-800);
+    --trend-up-900: var(--color-pink-900);
+    --trend-up-950: var(--color-pink-950);
+    --trend-down-50: var(--color-green-50);
+    --trend-down-100: var(--color-green-100);
+    --trend-down-200: var(--color-green-200);
+    --trend-down-300: var(--color-green-300);
+    --trend-down-400: var(--color-green-400);
+    --trend-down-500: var(--color-green-500);
+    --trend-down-600: var(--color-green-600);
+    --trend-down-700: var(--color-green-700);
+    --trend-down-800: var(--color-green-800);
+    --trend-down-900: var(--color-green-900);
+    --trend-down-950: var(--color-green-950);
+  }
+
+  .trend-blue-yellow {
+    --trend-up-50: var(--color-sky-50);
+    --trend-up-100: var(--color-sky-100);
+    --trend-up-200: var(--color-sky-200);
+    --trend-up-300: var(--color-sky-300);
+    --trend-up-400: var(--color-sky-400);
+    --trend-up-500: var(--color-sky-500);
+    --trend-up-600: var(--color-sky-600);
+    --trend-up-700: var(--color-sky-700);
+    --trend-up-800: var(--color-sky-800);
+    --trend-up-900: var(--color-sky-900);
+    --trend-up-950: var(--color-sky-950);
+    --trend-down-50: var(--color-yellow-50);
+    --trend-down-100: var(--color-yellow-100);
+    --trend-down-200: var(--color-yellow-200);
+    --trend-down-300: var(--color-yellow-300);
+    --trend-down-400: var(--color-yellow-400);
+    --trend-down-500: var(--color-yellow-500);
+    --trend-down-600: var(--color-yellow-600);
+    --trend-down-700: var(--color-yellow-700);
+    --trend-down-800: var(--color-yellow-800);
+    --trend-down-900: var(--color-yellow-900);
+    --trend-down-950: var(--color-yellow-950);
+  }
+
+  .trend-yellow-blue {
+    --trend-up-50: var(--color-yellow-50);
+    --trend-up-100: var(--color-yellow-100);
+    --trend-up-200: var(--color-yellow-200);
+    --trend-up-300: var(--color-yellow-300);
+    --trend-up-400: var(--color-yellow-400);
+    --trend-up-500: var(--color-yellow-500);
+    --trend-up-600: var(--color-yellow-600);
+    --trend-up-700: var(--color-yellow-700);
+    --trend-up-800: var(--color-yellow-800);
+    --trend-up-900: var(--color-yellow-900);
+    --trend-up-950: var(--color-yellow-950);
+    --trend-down-50: var(--color-sky-50);
+    --trend-down-100: var(--color-sky-100);
+    --trend-down-200: var(--color-sky-200);
+    --trend-down-300: var(--color-sky-300);
+    --trend-down-400: var(--color-sky-400);
+    --trend-down-500: var(--color-sky-500);
+    --trend-down-600: var(--color-sky-600);
+    --trend-down-700: var(--color-sky-700);
+    --trend-down-800: var(--color-sky-800);
+    --trend-down-900: var(--color-sky-900);
+    --trend-down-950: var(--color-sky-950);
+  }
+}
+
 @theme {
   --breakpoint-*: initial;
   --breakpoint-sm: 40rem;
@@ -108,12 +235,16 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    color-scheme: only light;
     text-underline-offset: 0.125rem;
   }
 
   body {
     @apply bg-sky-50 text-slate-950 dark:bg-gray-900 dark:text-gray-100;
+  }
+
+  :root.dark {
+    color-scheme: only dark;
   }
 
   :focus-visible {

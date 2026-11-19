@@ -3,13 +3,14 @@ import { createApp } from 'vue'
 import App from '@/App.vue'
 import { initializeLanguage } from '@/i18n'
 import { initializeCurrency } from '@/i18n/currency'
+import { initializeFormats } from '@/i18n/formats'
 import router from '@/router'
 import { initializeNavigation, stopNavigation, whenNavigationReady } from '@/router/navigation'
 import { initializeActivity } from '@/utils/activity'
 import { initializeModals } from '@/utils/modals'
 import { stopPageRequests } from '@/utils/page'
 import { initializePageUpdates } from '@/utils/page-updates'
-import { initializeLimit } from '@/utils/settings'
+import { initializeAppearance, initializeLimit } from '@/utils/settings'
 import { initializeSocket } from '@/utils/socket'
 
 import PageLink from '@/components/PageLink.vue'
@@ -22,6 +23,8 @@ declare module 'vue' {
 
 initializeLanguage(router.resolve(router.options.history.location).params.lang)
 initializeCurrency()
+const stopAppearance = initializeAppearance()
+const stopFormats = initializeFormats()
 initializeLimit()
 initializeNavigation(router)
 
@@ -30,6 +33,8 @@ const stopModals = initializeModals()
 const stopSocket = initializeSocket()
 const stopPageUpdates = initializePageUpdates()
 const stop = () => {
+  stopFormats()
+  stopAppearance()
   stopPageUpdates()
   stopNavigation()
   stopModals()

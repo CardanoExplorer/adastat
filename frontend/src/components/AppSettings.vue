@@ -96,6 +96,8 @@
                 </button>
               </AppSettingsAccordion>
 
+              <AppSettingsAppearance />
+
               <AppSettingsAccordion :icon="CurrencyIcon" :title="t('currency')" :desc="t('currency.desc')">
                 <button
                   v-for="currency of currencyOptions"
@@ -128,6 +130,7 @@
                   </span>
                 </button>
               </AppSettingsAccordion>
+              <AppSettingsFormats />
             </div>
           </aside>
         </div>
@@ -153,6 +156,8 @@ import { displayedPageStateId, loadError, useNavigation } from '@/router/navigat
 import { useModals } from '@/utils/modals'
 
 import AppSettingsAccordion from '@/components/AppSettingsAccordion.vue'
+import AppSettingsAppearance from '@/components/AppSettingsAppearance.vue'
+import AppSettingsFormats from '@/components/AppSettingsFormats.vue'
 
 const { isPreparing, changeLanguage, changeCurrency } = useNavigation()
 const { modal, closeModal } = useModals()
@@ -226,9 +231,9 @@ const handleKeydown = (event: KeyboardEvent) => {
     event.preventDefault()
     closeModal()
   } else if (event.key === 'Tab' && settingsPanel.value) {
-    const controls = Array.from(settingsPanel.value.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
-      (element) => !element.closest('[inert]')
-    )
+    const controls = Array.from(
+      settingsPanel.value.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled])')
+    ).filter((element) => !element.closest('[inert]') && element.getClientRects().length)
     const first = controls[0],
       last = controls[controls.length - 1]
     if (event.shiftKey && document.activeElement === first) {

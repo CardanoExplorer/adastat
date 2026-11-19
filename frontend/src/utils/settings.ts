@@ -1,4 +1,86 @@
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+
+export const readPreference = (key: string) => {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export const writePreference = (key: string, value: string | null) => {
+  try {
+    if (value === null) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, value)
+    }
+  } catch {
+    // Keep this tab's choice even when preference storage is unavailable.
+  }
+}
+
+export const themes = ['light', 'dark', 'system'] as const
+export const appTheme = ref<(typeof themes)[number]>('dark')
+const systemDarkMode = ref(false)
+export const darkMode = computed(
+  () => appTheme.value === 'dark' || (appTheme.value === 'system' && systemDarkMode.value)
+)
+export const trendSchemes = [
+  { id: 0, class: 'trend-green-red', up: 'text-green-500', down: 'text-pink-500' },
+  { id: 1, class: 'trend-red-green', up: 'text-pink-500', down: 'text-green-500' },
+  { id: 2, class: 'trend-blue-yellow', up: 'text-sky-500', down: 'text-yellow-500' },
+  { id: 3, class: 'trend-yellow-blue', up: 'text-yellow-500', down: 'text-sky-500' },
+] as const
+export const trendColors = ref<0 | 1 | 2 | 3>(0)
+
+export const initializeAppearance = () => {
+  const savedTheme = readPreference('theme'),
+    savedDarkMode = readPreference('darkmode'),
+    savedTrendColors = readPreference('trendcolors')
+  appTheme.value =
+    savedDarkMode === '0' ? 'light' : savedDarkMode === null && savedTheme === 'system' ? 'system' : 'dark'
+  trendColors.value = ([0, 1, 2, 3] as const).find((value) => String(value) === savedTrendColors) ?? 0
+
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
+  const updateSystemTheme = () => {
+    systemDarkMode.value = prefersDark.matches
+  }
+  updateSystemTheme()
+  prefersDark.addEventListener('change', updateSystemTheme)
+
+  const stops = [
+    watch(darkMode, (value) => document.documentElement.classList.toggle('dark', value), {
+      immediate: true,
+      flush: 'sync',
+    }),
+    watch(
+      trendColors,
+      (value) => {
+        document.documentElement.classList.remove(...trendSchemes.map((scheme) => scheme.class))
+        document.documentElement.classList.add(trendSchemes[value].class)
+      },
+      { immediate: true, flush: 'sync' }
+    ),
+    watch(
+      appTheme,
+      (value) => {
+        // Retain the legacy light/dark choice and persist an explicit System choice too.
+        writePreference('theme', value === 'system' ? 'system' : null)
+        writePreference('darkmode', value === 'system' ? null : value === 'dark' ? '1' : '0')
+      },
+      { flush: 'sync' }
+    ),
+    watch(trendColors, (value) => writePreference('trendcolors', value === 0 ? null : String(value)), {
+      flush: 'sync',
+    }),
+  ]
+
+  return () => {
+    stops.forEach((stop) => stop())
+    prefersDark.removeEventListener('change', updateSystemTheme)
+  }
+}
 
 export const limitList = [12, 24, 48, 96] as const
 export type Limit = (typeof limitList)[number]

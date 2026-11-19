@@ -79,9 +79,7 @@
         <div
           v-if="row.support[voter]"
           class="w-12 rounded-2xl bg-conic to-slate-200 to-0% dark:to-gray-600"
-          :class="
-            row.support[voter].approved ? 'from-green-500 dark:from-green-400' : 'from-pink-500 dark:from-pink-400'
-          "
+          :class="row.support[voter].approved ? 'from-up-500 dark:from-up-400' : 'from-down-500 dark:from-down-400'"
           :style="{ '--tw-gradient-from-position': row.support[voter].progress + '%' }">
           <div
             class="grid h-9 place-items-center rounded-2xl border-2 border-transparent bg-white bg-clip-padding text-2xs dark:bg-gray-800">
@@ -184,17 +182,17 @@ const rows = computed(() =>
 )
 const statusClasses = {
   ratified: 'bg-teal-300 dark:bg-teal-400',
-  enacted: 'bg-green-300 dark:bg-green-400',
+  enacted: 'bg-up-300 dark:bg-up-400',
   expired: 'bg-yellow-300 dark:bg-yellow-400',
-  failed: 'bg-pink-300 dark:bg-pink-400',
+  failed: 'bg-down-300 dark:bg-down-400',
   closed: 'bg-violet-300 dark:bg-violet-400',
   completed: 'bg-indigo-300 dark:bg-indigo-400',
   active: 'bg-sky-300 dark:bg-sky-400',
   invalidated: 'bg-orange-200 dark:bg-orange-300',
 }
 const committeeClasses = {
-  confirmed: 'text-green-600 dark:text-green-400',
-  rejected: 'text-pink-600 dark:text-pink-400',
+  confirmed: 'text-up-600 dark:text-up-400',
+  rejected: 'text-down-600 dark:text-down-400',
   pending: 'text-sky-600 dark:text-cyan-400',
 }
 </script>

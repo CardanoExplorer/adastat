@@ -34,15 +34,31 @@
         display: block;
       }
 
-      @media (prefers-color-scheme: dark) {
-        #app-loader {
-          background: oklch(21% 0.034 264.665);
-          color: oklch(96.7% 0.003 264.542);
-        }
+      .dark #app-loader {
+        background: oklch(21% 0.034 264.665);
+        color: oklch(96.7% 0.003 264.542);
       }
     </style>
     <script>
       {
+        // Match the saved appearance before loading the application modules.
+        let theme = 'dark'
+        try {
+          const darkMode = localStorage.getItem('darkmode')
+          theme =
+            darkMode === '0'
+              ? 'light'
+              : darkMode === null && localStorage.getItem('theme') === 'system'
+                ? 'system'
+                : 'dark'
+        } catch {
+          // Storage can be unavailable; use the application default.
+        }
+        document.documentElement.classList.toggle(
+          'dark',
+          theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        )
+
         const onModuleError = (event) => {
           if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
             document.documentElement.classList.add('app-error')

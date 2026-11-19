@@ -197,6 +197,7 @@ import {
   formatNumber,
   formatPrice,
   formatRatioPercent,
+  formatToken,
 } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'
 
@@ -232,5 +233,5 @@ const cols = (Object.keys(epochSortKeyMap) as (keyof typeof epochSortKeyMap)[]).
   sort: true,
 }))
 const formatInteger = (value: EpochInteger) => formatNumber(value === null ? null : BigInt(value))
-const formatAmount = (value: `${number}` | null) => (value === null ? '–' : formatMarketCap(value, 1) + '\u00a0₳')
+const formatAmount = (value: `${number}` | null) => (value === null ? '–' : formatToken(formatMarketCap(value, 1)))
 </script>

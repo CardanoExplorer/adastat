@@ -1,23 +1,30 @@
-import { displayedLocale, t } from '@/i18n'
+import { computed } from 'vue'
+
+import { type I18nKey, t } from '@/i18n'
 import currencies from '@/i18n/currencies'
 import type { Currency } from '@/i18n/currency'
+import {
+  type CurrencyFormat,
+  type DateFormat,
+  type TimeFormat,
+  currencyFormat,
+  dateFormat,
+  getLocalCurrencyFormat,
+  getNumberFormat,
+  localCurrencyFormat,
+  localUnitFormat,
+  numberFormat,
+  timeFormat,
+  timeZone,
+  unitFormat,
+} from '@/i18n/formats'
 
-const numberFormats = new Map<number, Intl.NumberFormat>()
-const integerFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn', maximumFractionDigits: 0 })
-const decimalSeparator = new Intl.NumberFormat(undefined, { numberingSystem: 'latn' })
-  .formatToParts(1.1)
-  .find(({ type }) => type === 'decimal')!.value
-const percentPattern = new Intl.NumberFormat(undefined, { style: 'percent', numberingSystem: 'latn' })
-  .formatToParts(1)
-  .map(({ type, value }) => (type === 'integer' ? '#' : value))
-  .join('')
-const unitSeparator = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'kilobyte', unitDisplay: 'narrow' })
-  .formatToParts(9)
-  .some(({ type }) => type === 'literal')
-  ? '\u00a0'
-  : ''
-const currencyPatterns = new Map<Currency, string>()
-const byteFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn', maximumFractionDigits: 1 })
+const decimalSeparator = computed(
+  () =>
+    getNumberFormat(1)
+      .formatToParts(1.1)
+      .find(({ type }) => type === 'decimal')!.value
+)
 const shortUnits = [
   ['trillion', 1_000_000_000_000n],
   ['billion', 1_000_000_000n],
@@ -25,8 +32,40 @@ const shortUnits = [
   ['thousand', 1_000n],
 ] as const
 
-export const formatNumber = (value: number | bigint | null) => {
-  return value === null ? '–' : integerFormat.format(value)
+export const formatNumber = (
+  value: number | bigint | null,
+  maximumFractionDigits = 0,
+  minimumFractionDigits = 0,
+  format = numberFormat.value
+) => {
+  return value === null ? '–' : getNumberFormat(maximumFractionDigits, minimumFractionDigits, format).format(value)
+}
+
+const formatDecimal = (value: bigint, digits: number) => {
+  const amount = value < 0n ? -value : value
+  const scale = 10n ** BigInt(digits)
+  const fraction = (amount % scale).toString().padStart(digits, '0').replace(/0+$/, '')
+  return (value < 0n ? '-' : '') + formatNumber(amount / scale) + (fraction ? decimalSeparator.value + fraction : '')
+}
+
+export const formatUnit = (amount: string | number, unit: string, format = unitFormat.value || localUnitFormat) => {
+  return amount + (format === '9U' ? '' : '\u00a0') + unit
+}
+
+export const formatToken = (
+  amount: string | number,
+  symbol = '₳',
+  format: CurrencyFormat = currencyFormat.value || localCurrencyFormat.value
+) => {
+  const value = String(amount)
+  const negative = value.startsWith('-')
+  return (
+    (negative ? '-' : '') +
+    format
+      .replace(' ', '\u00a0')
+      .replace('A', symbol)
+      .replace('9', negative ? value.slice(1) : value)
+  )
 }
 
 export const formatBytes = (value: number | bigint) => {
@@ -39,78 +78,89 @@ export const formatBytes = (value: number | bigint) => {
       index++
     }
     const tenths = (value * 10n + divisor / 2n) / divisor
-    const fraction = tenths % 10n
-    return (
-      integerFormat.format(tenths / 10n) +
-      (fraction ? decimalSeparator + fraction : '') +
-      unitSeparator +
-      t(`abbr.data.${units[index]!}`)
-    )
+    return formatUnit(formatDecimal(tenths, 1), t(`abbr.data.${units[index]!}`))
   }
   while (value >= 1024 && index < units.length - 1) {
     value /= 1024
     index++
   }
-  return byteFormat.format(value) + unitSeparator + t(`abbr.data.${units[index]!}`)
+  return formatUnit(formatNumber(value, 1), t(`abbr.data.${units[index]!}`))
 }
 
 export const formatAda = (value: string | null) => {
   if (value === null) {
     return '–'
   }
-  const lovelace = BigInt(value)
-  const fraction = (lovelace % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '')
-  return integerFormat.format(lovelace / 1_000_000n) + (fraction ? decimalSeparator + fraction : '') + '\u00a0₳'
+  return formatToken(formatDecimal(BigInt(value), 6))
 }
 
 export const formatRatioPercent = (value: bigint, total: bigint, digits: number) => {
   const scale = 10n ** BigInt(digits)
   const scaled = total > 0n ? (value * 100n * scale + total / 2n) / total : 0n
-  const fraction = (scaled % scale).toString().padStart(digits, '0').replace(/0+$/, '')
-  const amount = integerFormat.format(scaled / scale) + (fraction ? decimalSeparator + fraction : '')
-  return percentPattern.replace('#', amount)
+  return formatUnit(formatDecimal(scaled, digits), '%')
 }
 
-export const formatDateTime = (timestamp: number, locale = displayedLocale.value.code) => {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(timestamp * 1000)
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
+const getDateTimeFormat = (mode: 'date' | 'time' | 'datetime' | 'parts', format = timeFormat.value) => {
+  const key = `${mode}_${timeZone.value ?? ''}_${format}`
+  let formatter = dateTimeFormats.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(mode === 'parts' ? 'en-GB' : undefined, {
+      numberingSystem: 'latn',
+      timeZone: timeZone.value,
+      ...(mode === 'parts' ? { calendar: 'gregory' } : {}),
+      ...(mode !== 'time' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : {}),
+      ...(mode === 'time' || mode === 'datetime'
+        ? {
+            hour: 'numeric',
+            minute: 'numeric',
+            second: 'numeric',
+            hour12: format ? format === '12h' : undefined,
+          }
+        : {}),
+    })
+    dateTimeFormats.set(key, formatter)
+  }
+  return formatter
+}
+
+export const formatDate = (timestamp: number, format: DateFormat = dateFormat.value) => {
+  if (format) {
+    // Resolve each timestamp in its time zone, including the offset at that date.
+    const parts = Object.fromEntries(
+      getDateTimeFormat('parts')
+        .formatToParts(timestamp * 1000)
+        .map(({ type, value }) => [type, value])
+    )
+    const values = {
+      YYYY: parts.year!,
+      MM: parts.month!,
+      DD: parts.day!,
+      MMM: format.includes('MMM') ? t(`abbr.month.${Number(parts.month) - 1}` as I18nKey) : '',
+    }
+    return format.replace(/YYYY|MMM|MM|DD/g, (part) => values[part as keyof typeof values]).replaceAll(' ', '\u00a0')
+  }
+  return getDateTimeFormat('date').format(timestamp * 1000)
+}
+
+export const formatTime = (timestamp: number, format: TimeFormat = timeFormat.value) => {
+  return getDateTimeFormat('time', format).format(timestamp * 1000)
+}
+
+export const formatDateTime = (timestamp: number) => {
+  return dateFormat.value
+    ? formatDate(timestamp) + (dateFormat.value.startsWith('Y') ? ' ' : ', ') + formatTime(timestamp)
+    : getDateTimeFormat('datetime').format(timestamp * 1000)
 }
 
 export const formatCurrency = (amount: string, currency: Currency) => {
-  let pattern = currencyPatterns.get(currency)
-  if (!pattern) {
-    pattern = new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      numberingSystem: 'latn',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    })
-      .formatToParts(9)
-      .map(({ type }) => (type === 'currency' ? 'A' : type === 'integer' ? '9' : type === 'literal' ? ' ' : ''))
-      .join('')
-      .trim()
-    if (!['A9', 'A 9', '9A', '9 A'].includes(pattern)) {
-      pattern = pattern.startsWith('9') ? '9 A' : 'A 9'
-    }
-    currencyPatterns.set(currency, pattern)
-  }
-
   const symbol = currencies.find(({ code }) => code.toLowerCase() === currency)!.sign
-  return pattern.replace(' ', '\u00a0').replace('A', symbol).replace('9', amount)
+  return formatToken(amount, symbol, currencyFormat.value || getLocalCurrencyFormat(currency))
 }
 
 export const formatPrice = (price: number) => {
   const digits = price < 1 ? 4 : price < 10 ? 3 : price < 100 ? 2 : price < 1000 ? 1 : 0
-  let formatter = numberFormats.get(digits)
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(undefined, {
-      numberingSystem: 'latn',
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    })
-    numberFormats.set(digits, formatter)
-  }
-  return formatter.format(price)
+  return formatNumber(price, digits, digits)
 }
 
 export const formatMarketCap = (supply: `${number}`, rate: number) => {
@@ -130,7 +180,6 @@ export const formatMarketCap = (supply: `${number}`, rate: number) => {
   const unit = shortUnits.find(([, divisor]) => numerator * 1_000_000n >= denominator * divisor * 999_995n)
   denominator *= unit?.[1] ?? 1n
   const hundredths = (numerator * 100n + denominator / 2n) / denominator
-  const fraction = (hundredths % 100n).toString().padStart(2, '0').replace(/0+$/, '')
-  const amount = integerFormat.format(hundredths / 100n) + (fraction ? decimalSeparator + fraction : '')
-  return amount + (unit ? unitSeparator + t(`abbr.number.${unit[0]}`) : '')
+  const amount = formatDecimal(hundredths, 2)
+  return unit ? formatUnit(amount, t(`abbr.number.${unit[0]}`)) : amount
 }

@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 
+import { getNumberFormat } from './formats'
 import locales from './locales'
 import type dictionary from './locales/en'
 
@@ -31,7 +32,6 @@ const language = shallowRef<PreparedLanguage>()
 // Keep formatting and locale labels aligned with the displayed dictionary during preparation.
 export const displayedLocale = computed(() => language.value?.locale ?? locales[0])
 const dictionaries = new Map<Locale['code'], Promise<PreparedLanguage>>()
-const numberFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn' })
 
 export const initializeLanguage = (urlLanguage: unknown) => {
   let savedLanguage: string | null = null
@@ -108,6 +108,6 @@ export function t(key: I18nKey | PluralKey, countOrPlaceholders?: number | Place
 
   return (value ?? key).replace(/\{([^{}]+)\}/g, (match, name: string) => {
     const replacement = placeholders?.[name]
-    return typeof replacement === 'number' ? numberFormat.format(replacement) : (replacement ?? match)
+    return typeof replacement === 'number' ? getNumberFormat(3).format(replacement) : (replacement ?? match)
   })
 }
