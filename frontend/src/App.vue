@@ -96,7 +96,7 @@
               type="button"
               :aria-label="t('appearance.theme')"
               class="mx-2 hidden size-12 rounded-lg p-3 hover:*:opacity-100 motion-safe:hover:*:scale-115 motion-safe:hover:*:-rotate-360 lg:block">
-              <ThemeSwitcherIcon class="opacity-80 transition-all motion-reduce:transition-none" />
+              <ThemeSwitcherIcon class="opacity-80 transition-[opacity,scale,rotate]" />
             </button>
 
             <button type="button" :aria-label="t('watchlist')">
@@ -104,7 +104,7 @@
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                class="size-11 opacity-80 transition-opacity hover:opacity-100 motion-safe:hover:*:last:scale-110 motion-reduce:transition-none md:size-12"
+                class="size-11 opacity-80 transition-opacity hover:opacity-100 motion-safe:hover:*:last:scale-110 md:size-12"
                 stroke-width="0.5"
                 stroke="url(#gradient-orange)">
                 <path d="M12 1C1 1 1 1 1 12S1 23 12 23s11 0 11-11S23 1 12 1" />
@@ -117,7 +117,7 @@
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                class="size-11 opacity-80 transition-opacity hover:opacity-100 motion-safe:hover:*:last:scale-110 motion-reduce:transition-none md:size-12"
+                class="size-11 opacity-80 transition-opacity hover:opacity-100 motion-safe:hover:*:last:scale-110 md:size-12"
                 stroke-width="0.5"
                 stroke="url(#gradient-sky)">
                 <path d="M12 1C1 1 1 1 1 12S1 23 12 23s11 0 11-11S23 1 12 1" />
@@ -199,7 +199,7 @@
     role="status"
     class="fixed inset-0 z-90 overflow-hidden bg-sky-50/50 dark:bg-gray-900/60">
     <div
-      class="absolute top-0 left-0 h-0.5 w-full animate-loadbar-indicator bg-sky-500 motion-reduce:animate-none"
+      class="absolute top-0 left-0 h-0.5 w-full bg-sky-500 motion-safe:animate-loadbar-indicator"
       aria-hidden="true" />
     <span class="sr-only">{{ activeLocale.loading }}</span>
   </div>

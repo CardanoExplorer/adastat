@@ -9,11 +9,8 @@
         :aria-busy="isLoadingMore"
         class="group flex h-10 items-center gap-3 rounded-md border border-transparent bg-sky-50 bg-clip-padding px-3 text-blue-500 disabled:cursor-wait dark:bg-gray-900 dark:text-cyan-400"
         @click="emit('more')">
-        <SpinnerIcon
-          v-if="isLoadingMore"
-          class="size-4 animate-spin stroke-2 motion-reduce:animate-none"
-          aria-hidden="true" />
-        <ShowMoreIcon v-else class="size-4 group-hover:animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+        <SpinnerIcon v-if="isLoadingMore" class="size-4 stroke-2 motion-safe:animate-spin" aria-hidden="true" />
+        <ShowMoreIcon v-else class="size-4 motion-safe:group-hover:animate-pulse" aria-hidden="true" />
         {{ t('show.more') }}
       </button>
     </div>

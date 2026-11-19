@@ -21,7 +21,7 @@
           <div
             v-if="item.isActive"
             aria-hidden="true"
-            class="absolute inset-x-0 top-0 h-11 animate-navbar-indicator rounded-[1.25rem] bg-white/70 motion-reduce:animate-none dark:bg-gray-800/70"
+            class="absolute inset-x-0 top-0 h-11 rounded-[1.25rem] bg-white/70 motion-safe:animate-navbar-indicator dark:bg-gray-800/70"
             :style="navbarIndicatorStyle"
             @animationend="navbarIndicatorStyle = undefined" />
           <component :is="item.icon" class="z-1 size-5 text-sky-500 dark:text-cyan-400" />
@@ -57,9 +57,7 @@
               : 'mt-1.5 size-7 text-blue-500 lg:p-px dark:text-sky-500'
           " />
         <span>{{ t(item.name) }}</span>
-        <Transition
-          enter-from-class="scale-0 motion-reduce:scale-100"
-          enter-active-class="transition duration-300 motion-reduce:transition-none">
+        <Transition enter-from-class="scale-0" enter-active-class="ease-in-out motion-safe:duration-300">
           <div
             v-if="item.isActive"
             aria-hidden="true"
