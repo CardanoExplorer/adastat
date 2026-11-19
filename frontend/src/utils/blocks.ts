@@ -2,7 +2,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import { ApiError } from '@/utils/api'
 import type { ApiResponse } from '@/utils/api'
-import type { PageVisit } from '@/utils/page'
+import { type PageVisit, numberedPage } from '@/utils/page'
 
 export type BlockData = {
   block_height: number
@@ -40,15 +40,6 @@ export const blockSortKeyMap = {
   tx_amount: 'tx_amount',
   tx_out_sum: 'tx_out_sum',
   tx_fee: 'tx_fee',
-}
-
-export const numberedPage = (value: RouteLocationNormalizedLoaded['query']['page'] | undefined) => {
-  if (value === undefined) {
-    return 1
-  }
-  if (typeof value === 'string' && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value))) {
-    return Number(value)
-  }
 }
 
 const validateBlocks = (response: ApiResponse, withRows: boolean) => {

@@ -1,16 +1,32 @@
 import { shallowReactive } from 'vue'
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import { activeCurrency } from '@/i18n/currency'
 import { ApiError, requestApi } from '@/utils/api'
 import type { ApiCursor, ApiResponse } from '@/utils/api'
-import { activeLimit, getActiveSorting, limitList, restoreSorting, selectSorting } from '@/utils/settings'
-import type { Limit, SortSettings, Sorting } from '@/utils/settings'
+import {
+  type FilterSettings,
+  type Filters,
+  type Limit,
+  type SortSettings,
+  type Sorting,
+  activeLimit,
+  getActiveFilters,
+  getActiveSorting,
+  limitList,
+  normalizeFilters,
+  restoreFilters,
+  restoreSorting,
+  selectFilters,
+  selectSorting,
+} from '@/utils/settings'
 import { acceptHttpTip } from '@/utils/socket'
 import { recordSync } from '@/utils/sync'
 
 export type PageState<Data = unknown, Row = unknown> = {
   limit: Limit
   sorting?: Sorting
+  filters?: Filters
   data?: Data
   rows?: Row[]
   cursor?: ApiCursor
@@ -18,11 +34,21 @@ export type PageState<Data = unknown, Row = unknown> = {
   isLoadingMore?: boolean
   isLoadingRows?: boolean
   sortHandling?: string
+  filterHandling?: string
   errorCode?: number
   rowErrorCode?: number
 }
 
-export type PageSelection = { limit: Limit } | { sorting: Sorting }
+export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
+
+export const numberedPage = (value: RouteLocationNormalizedLoaded['query']['page'] | undefined) => {
+  if (value === undefined) {
+    return 1
+  }
+  if (typeof value === 'string' && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value))) {
+    return Number(value)
+  }
+}
 
 type Part = 'main' | 'rows'
 
@@ -70,12 +96,17 @@ type ListRequest = {
   point: string
   query: Record<string, string | number>
   sorting?: SortSettings
+  filters?: FilterSettings
   validate: (response: ApiResponse, withRows: boolean) => void
 }
 
 export type PageVisit = ReturnType<typeof createPageVisit>
 let currentVisit: PageVisit | undefined
-type VisitParameters = { limit?: Limit; sorting?: Sorting & { scope: string } }
+type VisitParameters = {
+  limit?: Limit
+  sorting?: Sorting & { scope: string }
+  filters?: { scope: string; values: Filters }
+}
 const visitParameters = new Map<string, VisitParameters>()
 
 const saveVisitParameters = (id: string, parameters: VisitParameters) => {
@@ -110,6 +141,24 @@ const restoreVisitParameters = (id: string) => {
             parameters.sorting = { scope: sorting.scope, key: sorting.key, dir: sorting.dir }
           }
         }
+        if ('filters' in saved && typeof saved.filters === 'object' && saved.filters !== null) {
+          const filters = saved.filters
+          if (
+            'scope' in filters &&
+            typeof filters.scope === 'string' &&
+            'values' in filters &&
+            typeof filters.values === 'object' &&
+            filters.values !== null &&
+            !Array.isArray(filters.values)
+          ) {
+            parameters.filters = {
+              scope: filters.scope,
+              values: Object.fromEntries(
+                Object.entries(filters.values).filter((entry) => typeof entry[1] === 'string')
+              ),
+            }
+          }
+        }
       }
     } catch {
       // Missing or invalid visit parameters use the active application setting.
@@ -139,6 +188,7 @@ const createPageVisit = (id: string, usesApi: boolean) => {
     const sorting = listRequest?.sorting
     return {
       ...query,
+      ...state.filters,
       limit: state.limit,
       ...(sorting && state.sorting ? { sort: sorting.keyMap[state.sorting.key]!, dir: state.sorting.dir } : {}),
     }
@@ -147,14 +197,15 @@ const createPageVisit = (id: string, usesApi: boolean) => {
   const loadList = async (
     { point, query, validate }: ListRequest,
     mode: 'initial' | 'replace' | 'append' = 'initial',
-    sortHandling?: string
+    selection?: PageSelection
   ) => {
     const operation = requests.start(['main', 'rows'])
     const currency = activeCurrency.value
     const append = mode === 'append'
     state.isLoadingMore = append
     state.isLoadingRows = mode === 'replace'
-    state.sortHandling = sortHandling
+    state.sortHandling = selection && 'sorting' in selection ? selection.sorting.key : undefined
+    state.filterHandling = selection && 'filters' in selection ? selection.filterHandling : undefined
 
     const accept = (response: ApiResponse, withRows: boolean) => {
       let accepted = false
@@ -240,6 +291,7 @@ const createPageVisit = (id: string, usesApi: boolean) => {
         state.isLoadingMore = false
         state.isLoadingRows = false
         state.sortHandling = undefined
+        state.filterHandling = undefined
       }
       operation.finish()
     }
@@ -265,10 +317,18 @@ const createPageVisit = (id: string, usesApi: boolean) => {
           state.sorting = sorting
           restoreSorting(scope, sorting)
           parameters.sorting = { scope, ...sorting }
-          saveVisitParameters(id, parameters)
         }
-        listRequest = { ...request, query: selectionQuery(request.query) }
-        initialPreparation = loadList(listRequest)
+        if (request.filters) {
+          const { scope } = request.filters
+          const saved = parameters.filters
+          const filters =
+            saved?.scope === scope ? normalizeFilters(request.filters, saved.values) : getActiveFilters(request.filters)
+          state.filters = filters
+          restoreFilters(scope, filters)
+          parameters.filters = { scope, values: filters }
+        }
+        saveVisitParameters(id, parameters)
+        initialPreparation = loadList({ ...request, query: selectionQuery(request.query) })
       }
       return initialPreparation
     },
@@ -283,19 +343,47 @@ const createPageVisit = (id: string, usesApi: boolean) => {
         return sorting
       }
     },
+    selectFilter(key: string, value: string) {
+      const settings = listRequest?.filters
+      if (
+        active &&
+        settings &&
+        state.filters &&
+        (key === '' ||
+          (Object.hasOwn(settings.options, key) && (value === '' || settings.options[key]!.includes(value))))
+      ) {
+        const filters: Filters = key === '' ? {} : { ...state.filters }
+        if (key && value) {
+          filters[key] = value
+        } else {
+          delete filters[key]
+        }
+        // Persist even a repeated explicit choice, without issuing a redundant request.
+        selectFilters(settings.scope, filters)
+        if (
+          Object.keys(filters).length !== Object.keys(state.filters).length ||
+          Object.entries(filters).some(([name, selected]) => state.filters?.[name] !== selected)
+        ) {
+          return filters
+        }
+      }
+    },
     async changeSelection(selection: PageSelection) {
       if (active && listRequest) {
         if ('limit' in selection) {
           state.limit = selection.limit
           parameters.limit = selection.limit
-        } else if (listRequest.sorting) {
+        } else if ('sorting' in selection && listRequest.sorting) {
           state.sorting = selection.sorting
           parameters.sorting = { scope: listRequest.sorting.scope, ...selection.sorting }
+        } else if ('filters' in selection && listRequest.filters) {
+          state.filters = selection.filters
+          parameters.filters = { scope: listRequest.filters.scope, values: selection.filters }
         }
         saveVisitParameters(id, parameters)
-        listRequest = { ...listRequest, query: selectionQuery({ ...listRequest.query, page: 1 }) }
+        listRequest = { ...listRequest, query: { ...listRequest.query, page: 1 } }
         // Every sort activation replaces the list, including columns sharing an API key.
-        await loadList(listRequest, 'replace', 'sorting' in selection ? selection.sorting.key : undefined)
+        await loadList({ ...listRequest, query: selectionQuery(listRequest.query) }, 'replace', selection)
       }
     },
     async loadMore() {
@@ -309,7 +397,10 @@ const createPageVisit = (id: string, usesApi: boolean) => {
         !state.isLoadingRows &&
         listRequest
       ) {
-        const query: Record<string, string | number> = { ...listRequest.query, after: state.cursor.after }
+        const query: Record<string, string | number> = {
+          ...selectionQuery(listRequest.query),
+          after: state.cursor.after,
+        }
         // Continuation belongs to the displayed rows, independently of the URL's page number.
         delete query.page
         await loadList({ ...listRequest, query }, 'append')
@@ -344,6 +435,12 @@ export const loadMoreRows = async (state: PageState) => {
 export const selectPageSort = (state: PageState, key: string) => {
   if (currentVisit?.state === state) {
     return currentVisit.selectSort(key)
+  }
+}
+
+export const selectPageFilter = (state: PageState, key: string, value: string) => {
+  if (currentVisit?.state === state) {
+    return currentVisit.selectFilter(key, value)
   }
 }
 

@@ -132,10 +132,10 @@ import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t } from '@/i18n'
 import { changeLimit, changeSort } from '@/router'
-import { blockSortKeyMap, numberedPage } from '@/utils/blocks'
+import { blockSortKeyMap } from '@/utils/blocks'
 import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'
-import { loadMoreRows } from '@/utils/page'
+import { loadMoreRows, numberedPage } from '@/utils/page'
 import type { PageState } from '@/utils/page'
 
 import DataList from '@/components/DataList.vue'

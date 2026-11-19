@@ -7,7 +7,8 @@ import { onRouteRendered } from 'vue-router/experimental'
 import { activeLocale, selectLanguage } from '@/i18n'
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
-import { changePageSelection, selectPageSort } from '@/utils/page'
+import { prepareGovActions } from '@/utils/gov-actions'
+import { changePageSelection, selectPageFilter, selectPageSort } from '@/utils/page'
 import type { PageSelection, PageState } from '@/utils/page'
 import { limitList, selectLimit } from '@/utils/settings'
 
@@ -82,6 +83,11 @@ const router = createRouter({
         { path: '', name: 'HomePage', ...lazyPage(() => import('@/views/HomePage.vue')) },
         { path: 'about', name: 'AboutUs', ...lazyPage(() => import('@/views/AboutUs.vue')) },
         { path: 'blocks', name: 'blocks', ...lazyPage(() => import('@/views/BlockList.vue'), prepareBlocks) },
+        {
+          path: 'governances',
+          name: 'gov_actions',
+          ...lazyPage(() => import('@/views/GovActionList.vue'), prepareGovActions),
+        },
       ],
     },
     // Keep the existing empty layout for routes awaiting migration.
@@ -192,6 +198,15 @@ export const changeSort = async (state: PageState, key: string) => {
     const sorting = selectPageSort(state, key)
     if (sorting) {
       await changeSelection(state, { sorting })
+    }
+  }
+}
+
+export const changeFilter = async (state: PageState, key: string, value: string) => {
+  if (canChangeSelection(state)) {
+    const filters = selectPageFilter(state, key, value)
+    if (filters) {
+      await changeSelection(state, { filters, filterHandling: key || 'all' })
     }
   }
 }

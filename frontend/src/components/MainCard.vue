@@ -5,6 +5,7 @@
       <div class="ml-auto leading-4 text-slate-500 capitalize dark:text-gray-400">{{ t(title) }}</div>
     </div>
     <div class="flex min-h-7 flex-wrap items-end gap-x-2">
+      <slot name="desc" />
       <div class="ml-auto text-right text-xl leading-5 font-semibold">{{ value }}</div>
     </div>
   </VCard>

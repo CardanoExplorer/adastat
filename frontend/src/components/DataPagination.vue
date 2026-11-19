@@ -110,7 +110,9 @@ const {
 }>()
 const emit = defineEmits<{ more: []; limit: [value: number] }>()
 const route = useRoute()
-const totalPages = computed(() => Math.max(1, Math.ceil(total / limit)))
+const totalPages = computed<number>((previous) =>
+  isLoadingRows && previous !== undefined ? previous : Math.max(1, Math.ceil(total / limit))
+)
 const lastPage = computed(() => page + pageCount - 1)
 
 const routeTo = (page: number) => {

@@ -7,6 +7,10 @@ const integerFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn'
 const decimalSeparator = new Intl.NumberFormat(undefined, { numberingSystem: 'latn' })
   .formatToParts(1.1)
   .find(({ type }) => type === 'decimal')!.value
+const percentPattern = new Intl.NumberFormat(undefined, { style: 'percent', numberingSystem: 'latn' })
+  .formatToParts(1)
+  .map(({ type, value }) => (type === 'integer' ? '#' : value))
+  .join('')
 const unitSeparator = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'kilobyte', unitDisplay: 'narrow' })
   .formatToParts(9)
   .some(({ type }) => type === 'literal')
@@ -42,6 +46,14 @@ export const formatAda = (value: string | null) => {
   const lovelace = BigInt(value)
   const fraction = (lovelace % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '')
   return integerFormat.format(lovelace / 1_000_000n) + (fraction ? decimalSeparator + fraction : '') + '\u00a0₳'
+}
+
+export const formatRatioPercent = (value: bigint, total: bigint, digits: number) => {
+  const scale = 10n ** BigInt(digits)
+  const scaled = total > 0n ? (value * 100n * scale + total / 2n) / total : 0n
+  const fraction = (scaled % scale).toString().padStart(digits, '0').replace(/0+$/, '')
+  const amount = integerFormat.format(scaled / scale) + (fraction ? decimalSeparator + fraction : '')
+  return percentPattern.replace('#', amount)
 }
 
 export const formatDateTime = (timestamp: number, locale: string) => {
