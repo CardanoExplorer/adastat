@@ -2,7 +2,7 @@
   <div v-if="tabs.length" class="min-w-0">
     <component
       :is="activeTab.icon"
-      v-if="activeTab?.icon"
+      v-if="activeTab?.icon && tab !== loadingTab"
       aria-hidden="true"
       class="pointer-events-none fixed top-1/4 right-4 z-10 h-1/2 stroke-[1.4] text-slate-700 opacity-1 sm:right-8 md:right-10 lg:right-[max(5rem,50%-55rem)] dark:text-gray-400" />
     <div
@@ -55,10 +55,10 @@
         :hidden="item.id !== tab"
         tabindex="0"
         :class="item.contentClass">
-        <slot v-if="item.id === tab" :name="item.id" />
+        <slot v-if="item.id === tab && item.id !== loadingTab" :name="item.id" />
       </div>
       <div
-        v-if="loadingTab !== undefined"
+        v-if="loadingTab !== undefined && loadingTab !== tab"
         aria-hidden="true"
         data-tab-overlay
         class="absolute inset-0 z-10 rounded-md bg-slate-950/20 dark:bg-gray-950/40" />

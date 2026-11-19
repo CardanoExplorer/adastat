@@ -677,7 +677,10 @@ export const changeFilter = async (state: PageState, key: string, value: string)
 const route = computed(() => displayedRoute.value)
 const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const tab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.tab : undefined))
-const loadingTab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.loadingTab : undefined))
+const loadingTab = computed(() => {
+  const state = route.value.meta.tabs ? displayedPageState.value : undefined
+  return state?.loadingTab ?? (state?.isLoadingRows && state.rows === undefined ? state.tab : undefined)
+})
 const tabOrder = computed(() => (route.value.meta.tabs ? getActiveTabOrder(route.value.meta.tabs) : []))
 const preparing = computed(() => isPreparing.value)
 
