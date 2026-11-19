@@ -11,12 +11,12 @@ import ThemeSwitcherIcon from '@/assets/icons/theme_switcher.svg?component'
 import logoDark from '@/assets/images/adastat.dark.svg?url'
 import logoLight from '@/assets/images/adastat.light.svg?url'
 
-import { activeLocale, t } from '@/i18n'
+import { activeLocale, hasExplicitLanguage, t } from '@/i18n'
 import type { I18nKey } from '@/i18n'
 import currencies from '@/i18n/currencies'
 import { activeCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
-import router from '@/router'
+import router, { changeLanguage } from '@/router'
 import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { socketTip } from '@/utils/socket'
@@ -168,12 +168,16 @@ watch(
             </div>
 
             <div
-              class="relative hidden h-8 items-center rounded-md border border-sky-100 bg-white px-3 outline-0 outline-offset-4 outline-sky-500 outline-dashed has-focus-visible:not-has-open:outline-2 lg:flex dark:border-gray-800 dark:bg-gray-800">
+              class="relative hidden h-8 items-center rounded-md border border-sky-100 bg-white px-3 whitespace-nowrap outline-0 outline-offset-4 outline-sky-500 outline-dashed has-focus-visible:not-has-open:outline-2 lg:flex dark:border-gray-800 dark:bg-gray-800">
               <select
-                :value="currentLocale.code"
+                :value="hasExplicitLanguage ? currentLocale.code : ''"
                 :aria-label="t('language')"
-                class="absolute inset-0 w-full appearance-none opacity-0">
-                <option v-for="locale of locales" :key="locale.code" :value="locale.code">{{ locale.title }}</option>
+                class="absolute inset-0 w-full appearance-none opacity-0"
+                @change="changeLanguage(($event.target as HTMLSelectElement).value)">
+                <option v-if="!hasExplicitLanguage" value="" disabled>{{ currentLocale.language }}</option>
+                <option v-for="locale of locales" :key="locale.code" :value="locale.code" :lang="locale.code">
+                  {{ locale.title }}
+                </option>
               </select>
               {{ currentLocale.title }}
             </div>

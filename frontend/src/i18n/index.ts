@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 
 import locales from './locales'
 import type dictionary from './locales/en'
@@ -24,6 +24,7 @@ type Placeholders = Record<string, string | number>
 export type Locale = (typeof locales)[number]
 
 export const activeLocale = shallowRef<Locale>(locales[0])
+export const hasExplicitLanguage = ref(false)
 
 const language = shallowRef<PreparedLanguage>()
 const dictionaries = new Map<Locale['code'], Promise<PreparedLanguage>>()
@@ -37,12 +38,14 @@ export function initializeLanguage(urlLanguage: unknown) {
     // Storage can be unavailable; URL and default selection still work.
   }
 
-  activeLocale.value =
-    locales.find(({ code }) => code === savedLanguage) ?? locales.find(({ code }) => code === urlLanguage) ?? locales[0]
+  const savedLocale = locales.find(({ code }) => code === savedLanguage)
+  activeLocale.value = savedLocale ?? locales.find(({ code }) => code === urlLanguage) ?? locales[0]
+  hasExplicitLanguage.value = savedLocale !== undefined
 }
 
 export function selectLanguage(locale: Locale) {
   activeLocale.value = locale
+  hasExplicitLanguage.value = true
   try {
     localStorage.setItem('lang', locale.code)
   } catch {
