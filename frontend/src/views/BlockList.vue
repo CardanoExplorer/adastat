@@ -54,7 +54,15 @@
         class="pointer-events-none fixed top-1/4 right-4 z-10 h-1/2 text-sky-800 opacity-1 sm:right-8 md:right-10 lg:right-[max(5rem,50%-55rem)] dark:text-gray-400" />
     </div>
 
-    <DataList :cols="cols" caption="blocks" :rows="state.rows ?? []" :unique-key="(row) => row.hash">
+    <DataList
+      :cols="cols"
+      caption="blocks"
+      :rows="state.rows ?? []"
+      :unique-key="(row) => row.hash"
+      :sort-key="state.sorting?.key"
+      :sort-dir="state.sorting?.dir"
+      :sort-handling="state.sortHandling"
+      @sort="changeSort(state, $event)">
       <template #block="{ row }">
         <div class="w-40 max-w-[30vw] font-sans font-medium">
           <div class="mb-1 truncate" :title="row.hash">{{ row.hash }}</div>
@@ -106,6 +114,7 @@
       :has-more="state.cursor?.next"
       :is-loading-more="state.isLoadingMore"
       :is-loading-rows="state.isLoadingRows"
+      :is-loading-limit="state.isLoadingRows && !state.sortHandling"
       @limit="changeLimit(state, $event)"
       @more="loadMoreRows(state)" />
   </template>
@@ -122,8 +131,8 @@ import BackgroundIcon from '@/assets/icons/menu_blocks.svg?component'
 import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t } from '@/i18n'
-import { changeLimit } from '@/router'
-import { numberedPage } from '@/utils/blocks'
+import { changeLimit, changeSort } from '@/router'
+import { blockSortKeyMap, numberedPage } from '@/utils/blocks'
 import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'
 import { loadMoreRows } from '@/utils/page'
@@ -152,5 +161,9 @@ const columnIds = [
   'tx_fee',
   'proto_ver',
 ] as const
-const cols = columnIds.map((id) => ({ id, name: `table_cols.blocks.${id}` as const }))
+const cols = columnIds.map((id) => ({
+  id,
+  name: `table_cols.blocks.${id}` as const,
+  sort: Object.hasOwn(blockSortKeyMap, id),
+}))
 </script>

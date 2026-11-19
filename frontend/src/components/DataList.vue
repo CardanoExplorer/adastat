@@ -16,15 +16,35 @@
             v-for="(col, index) of cols"
             :key="col.id"
             scope="col"
-            class="bg-sky-50 font-normal text-slate-600 dark:bg-gray-900 dark:text-gray-300"
-            :class="index === 0 ? 'sticky left-0 z-4' : 'relative'">
+            :aria-sort="col.id === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined"
+            class="bg-sky-50 dark:bg-gray-900"
+            :class="[
+              col.id === sortKey ? 'font-semibold' : 'font-normal text-slate-600 dark:text-gray-300',
+              index === 0 ? 'sticky left-0 z-4' : 'relative',
+            ]">
             <div
               class="flex h-14 items-center bg-white p-2 text-left font-sans text-xs capitalize sm:p-3 md:h-16 md:p-4 dark:bg-gray-800"
               :class="{
                 'rounded-l-md md:rounded-l-lg': index === 0,
                 'rounded-r-md md:rounded-r-lg': index === cols.length - 1,
               }">
-              {{ t(col.name) }}
+              <button
+                v-if="col.sort"
+                type="button"
+                :aria-busy="col.id === sortHandling"
+                class="flex items-center rounded-sm capitalize hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:hover:text-gray-100 dark:focus-visible:outline-cyan-400"
+                @click="emit('sort', col.id)">
+                {{ t(col.name) }}
+                <span class="ml-1 size-3" aria-hidden="true">
+                  <SpinnerIcon v-if="col.id === sortHandling" stroke-width="1.5" class="motion-safe:animate-spin" />
+                  <SortInactiveIcon
+                    v-else-if="col.id !== sortKey"
+                    stroke-width="1.5"
+                    class="text-slate-500 dark:text-gray-500" />
+                  <SortIcon v-else stroke-width="1.5" :class="{ '-scale-y-100': sortDir === 'asc' }" />
+                </span>
+              </button>
+              <template v-else>{{ t(col.name) }}</template>
             </div>
           </th>
         </tr>
@@ -52,13 +72,22 @@
 </template>
 
 <script setup lang="ts" generic="Row">
+import SortIcon from '@/assets/icons/sort.svg?component'
+import SortInactiveIcon from '@/assets/icons/sort_inactive.svg?component'
+import SpinnerIcon from '@/assets/icons/spinner.svg?component'
+
 import { t } from '@/i18n'
 import type { I18nKey } from '@/i18n'
+import type { SortDir } from '@/utils/settings'
 
 defineProps<{
   caption: I18nKey
-  cols: { id: string; name: I18nKey }[]
+  cols: { id: string; name: I18nKey; sort?: boolean }[]
   rows: Row[]
   uniqueKey: (row: Row) => string
+  sortKey?: string
+  sortDir?: SortDir
+  sortHandling?: string
 }>()
+const emit = defineEmits<{ sort: [key: string] }>()
 </script>

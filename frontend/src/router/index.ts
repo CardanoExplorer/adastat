@@ -7,8 +7,8 @@ import { onRouteRendered } from 'vue-router/experimental'
 import { activeLocale, selectLanguage } from '@/i18n'
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
-import { changePageLimit } from '@/utils/page'
-import type { PageState } from '@/utils/page'
+import { changePageSelection, selectPageSort } from '@/utils/page'
+import type { PageSelection, PageState } from '@/utils/page'
 import { limitList, selectLimit } from '@/utils/settings'
 
 import PageLoadError from '@/components/PageLoadError.vue'
@@ -157,24 +157,41 @@ export async function changeLanguage(code: string) {
   }
 }
 
+function canChangeSelection(state: PageState) {
+  return displayedPageState.value === state && !isPreparing.value && !loadError.value
+}
+
+async function changeSelection(state: PageState, selection: PageSelection) {
+  const route = displayedRoute.value
+  if (Number(route.query.page ?? 1) > 1) {
+    // The reset creates a new visit; the source retains its previous selection.
+    await router.push({
+      name: route.name!,
+      params: route.params,
+      query: { ...route.query, page: undefined },
+      hash: route.hash,
+      state: { navigation: captureNavigation('selection', history) },
+    })
+  } else {
+    await prepareSelection(state, () => changePageSelection(state, selection))
+  }
+}
+
 export async function changeLimit(state: PageState, value: number) {
   const limit = limitList.find((limit) => limit === value)
-  if (limit !== undefined && displayedPageState.value === state && !isPreparing.value && !loadError.value) {
+  if (limit !== undefined && canChangeSelection(state)) {
     selectLimit(limit)
     if (limit !== state.limit) {
-      const route = displayedRoute.value
-      if (Number(route.query.page ?? 1) > 1) {
-        // The reset creates a new visit; the source retains its previous limit.
-        await router.push({
-          name: route.name!,
-          params: route.params,
-          query: { ...route.query, page: undefined },
-          hash: route.hash,
-          state: { navigation: captureNavigation('selection', history) },
-        })
-      } else {
-        await prepareSelection(state, () => changePageLimit(state, limit))
-      }
+      await changeSelection(state, { limit })
+    }
+  }
+}
+
+export async function changeSort(state: PageState, key: string) {
+  if (canChangeSelection(state)) {
+    const sorting = selectPageSort(state, key)
+    if (sorting) {
+      await changeSelection(state, { sorting })
     }
   }
 }

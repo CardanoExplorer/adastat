@@ -3,22 +3,26 @@ import { shallowReactive } from 'vue'
 import { activeCurrency } from '@/i18n/currency'
 import { ApiError, requestApi } from '@/utils/api'
 import type { ApiCursor, ApiResponse } from '@/utils/api'
-import { activeLimit, limitList } from '@/utils/settings'
-import type { Limit } from '@/utils/settings'
+import { activeLimit, getActiveSorting, limitList, restoreSorting, selectSorting } from '@/utils/settings'
+import type { Limit, SortSettings, Sorting } from '@/utils/settings'
 import { acceptHttpTip } from '@/utils/socket'
 import { recordSync } from '@/utils/sync'
 
 export type PageState<Data = unknown, Row = unknown> = {
   limit: Limit
+  sorting?: Sorting
   data?: Data
   rows?: Row[]
   cursor?: ApiCursor
   pageCount?: number
   isLoadingMore?: boolean
   isLoadingRows?: boolean
+  sortHandling?: string
   errorCode?: number
   rowErrorCode?: number
 }
+
+export type PageSelection = { limit: Limit } | { sorting: Sorting }
 
 type Part = 'main' | 'rows'
 
@@ -65,43 +69,62 @@ function createRequestOwners() {
 type ListRequest = {
   point: string
   query: Record<string, string | number>
+  sorting?: SortSettings
   validate: (response: ApiResponse, withRows: boolean) => void
 }
 
 export type PageVisit = ReturnType<typeof createPageVisit>
 let currentVisit: PageVisit | undefined
-const visitLimits = new Map<string, Limit>()
+type VisitParameters = { limit?: Limit; sorting?: Sorting & { scope: string } }
+const visitParameters = new Map<string, VisitParameters>()
 
-function saveVisitLimit(id: string, limit: Limit) {
-  visitLimits.set(id, limit)
+function saveVisitParameters(id: string, parameters: VisitParameters) {
+  visitParameters.set(id, parameters)
   try {
-    sessionStorage.setItem(`navigation.visit.${id}`, JSON.stringify({ limit }))
+    sessionStorage.setItem(`navigation.visit.${id}`, JSON.stringify(parameters))
   } catch {
     // Visit parameters remain restorable in this document even if storage fails.
   }
 }
 
-function restoreVisitLimit(id: string) {
-  let limit = visitLimits.get(id)
-  if (limit === undefined) {
+function restoreVisitParameters(id: string) {
+  let parameters = visitParameters.get(id)
+  if (parameters === undefined) {
+    parameters = {}
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(`navigation.visit.${id}`) ?? 'null')
-      if (typeof saved === 'object' && saved !== null && 'limit' in saved) {
-        limit = limitList.find((limit) => limit === saved.limit)
+      if (typeof saved === 'object' && saved !== null) {
+        if ('limit' in saved) {
+          parameters.limit = limitList.find((limit) => limit === saved.limit)
+        }
+        if ('sorting' in saved && typeof saved.sorting === 'object' && saved.sorting !== null) {
+          const sorting = saved.sorting
+          if (
+            'scope' in sorting &&
+            typeof sorting.scope === 'string' &&
+            'key' in sorting &&
+            typeof sorting.key === 'string' &&
+            'dir' in sorting &&
+            (sorting.dir === 'asc' || sorting.dir === 'desc')
+          ) {
+            parameters.sorting = { scope: sorting.scope, key: sorting.key, dir: sorting.dir }
+          }
+        }
       }
     } catch {
       // Missing or invalid visit parameters use the active application setting.
     }
-    limit ??= activeLimit.value
-    saveVisitLimit(id, limit)
   }
-  activeLimit.value = limit
-  return limit
+  parameters.limit ??= activeLimit.value
+  activeLimit.value = parameters.limit
+  saveVisitParameters(id, parameters)
+  return parameters
 }
 
 function createPageVisit(id: string, usesApi: boolean) {
+  const parameters: VisitParameters = usesApi ? restoreVisitParameters(id) : {}
   const state = shallowReactive<PageState>({
-    limit: usesApi ? restoreVisitLimit(id) : activeLimit.value,
+    limit: parameters.limit ?? activeLimit.value,
     pageCount: 1,
     isLoadingMore: false,
   })
@@ -112,12 +135,26 @@ function createPageVisit(id: string, usesApi: boolean) {
   let listRequest: ListRequest | undefined
   let active = true
 
-  async function loadList({ point, query, validate }: ListRequest, mode: 'initial' | 'replace' | 'append' = 'initial') {
+  function selectionQuery(query: ListRequest['query']) {
+    const sorting = listRequest?.sorting
+    return {
+      ...query,
+      limit: state.limit,
+      ...(sorting && state.sorting ? { sort: sorting.keyMap[state.sorting.key]!, dir: state.sorting.dir } : {}),
+    }
+  }
+
+  async function loadList(
+    { point, query, validate }: ListRequest,
+    mode: 'initial' | 'replace' | 'append' = 'initial',
+    sortHandling?: string
+  ) {
     const operation = requests.start(['main', 'rows'])
     const currency = activeCurrency.value
     const append = mode === 'append'
     state.isLoadingMore = append
     state.isLoadingRows = mode === 'replace'
+    state.sortHandling = sortHandling
 
     function accept(response: ApiResponse, withRows: boolean) {
       let accepted = false
@@ -202,6 +239,7 @@ function createPageVisit(id: string, usesApi: boolean) {
       if (operation.owns('rows')) {
         state.isLoadingMore = false
         state.isLoadingRows = false
+        state.sortHandling = undefined
       }
       operation.finish()
     }
@@ -217,16 +255,47 @@ function createPageVisit(id: string, usesApi: boolean) {
       }
       if (initialPreparation === undefined) {
         listRequest = request
-        initialPreparation = loadList(request)
+        if (request.sorting) {
+          const { scope, keyMap } = request.sorting
+          const saved = parameters.sorting
+          const sorting =
+            saved?.scope === scope && Object.hasOwn(keyMap, saved.key)
+              ? { key: saved.key, dir: saved.dir }
+              : getActiveSorting(request.sorting)
+          state.sorting = sorting
+          restoreSorting(scope, sorting)
+          parameters.sorting = { scope, ...sorting }
+          saveVisitParameters(id, parameters)
+        }
+        listRequest = { ...request, query: selectionQuery(request.query) }
+        initialPreparation = loadList(listRequest)
       }
       return initialPreparation
     },
-    async changeLimit(limit: Limit) {
+    selectSort(key: string) {
+      if (active && listRequest?.sorting && state.sorting && Object.hasOwn(listRequest.sorting.keyMap, key)) {
+        const sorting: Sorting = {
+          key,
+          dir: key === state.sorting.key ? (state.sorting.dir === 'asc' ? 'desc' : 'asc') : state.sorting.dir,
+        }
+        // Save the explicit choice before a possible page reset creates a new visit.
+        selectSorting(listRequest.sorting.scope, sorting)
+        return sorting
+      }
+    },
+    async changeSelection(selection: PageSelection) {
       if (active && listRequest) {
-        state.limit = limit
-        saveVisitLimit(id, limit)
-        listRequest = { ...listRequest, query: { ...listRequest.query, limit, page: 1 } }
-        await loadList(listRequest, 'replace')
+        if ('limit' in selection) {
+          state.limit = selection.limit
+          parameters.limit = selection.limit
+        } else if (listRequest.sorting) {
+          state.sorting = selection.sorting
+          parameters.sorting = { scope: listRequest.sorting.scope, ...selection.sorting }
+        }
+        saveVisitParameters(id, parameters)
+        listRequest = { ...listRequest, query: selectionQuery({ ...listRequest.query, page: 1 }) }
+        // Every sort activation replaces the list, including columns sharing an API key.
+        await loadList(listRequest, 'replace', 'sorting' in selection ? selection.sorting.key : undefined)
       }
     },
     async loadMore() {
@@ -272,9 +341,15 @@ export async function loadMoreRows(state: PageState) {
   }
 }
 
-export async function changePageLimit(state: PageState, limit: Limit) {
+export function selectPageSort(state: PageState, key: string) {
   if (currentVisit?.state === state) {
-    await currentVisit.changeLimit(limit)
+    return currentVisit.selectSort(key)
+  }
+}
+
+export async function changePageSelection(state: PageState, selection: PageSelection) {
+  if (currentVisit?.state === state) {
+    await currentVisit.changeSelection(selection)
   }
 }
 

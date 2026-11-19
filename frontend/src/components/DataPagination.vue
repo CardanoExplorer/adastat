@@ -28,7 +28,7 @@
             <option v-for="value in limitList" :key="value" :value="value">{{ formatNumber(value) }}</option>
           </select>
           <SpinnerIcon
-            v-if="isLoadingRows"
+            v-if="isLoadingLimit"
             class="pointer-events-none absolute top-3 right-2 size-3 stroke-2 motion-safe:animate-spin"
             aria-hidden="true" />
           <ChevronIcon
@@ -89,6 +89,7 @@ const {
   hasMore = false,
   isLoadingMore = false,
   isLoadingRows = false,
+  isLoadingLimit = false,
 } = defineProps<{
   page: number
   pageCount?: number
@@ -97,6 +98,7 @@ const {
   hasMore?: boolean
   isLoadingMore?: boolean
   isLoadingRows?: boolean
+  isLoadingLimit?: boolean
 }>()
 const emit = defineEmits<{ more: []; limit: [value: number] }>()
 const route = useRoute()

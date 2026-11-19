@@ -30,6 +30,18 @@ export type BlockRow = {
   pool_bech32: string | null
 }
 
+export const blockSortKeyMap = {
+  block: 'no',
+  time: 'no',
+  tx: 'tx',
+  size: 'size',
+  slot_no: 'no',
+  epoch_slot: 'no',
+  tx_amount: 'tx_amount',
+  tx_out_sum: 'tx_out_sum',
+  tx_fee: 'tx_fee',
+}
+
 export function numberedPage(value: RouteLocationNormalizedLoaded['query']['page'] | undefined) {
   if (value === undefined) {
     return 1
@@ -81,7 +93,8 @@ export function prepareBlocks(visit: PageVisit, route: RouteLocationNormalizedLo
     ? visit.notFound()
     : visit.prepareList({
         point: 'blocks',
-        query: { rows: 'blocks', sort: 'no', dir: 'desc', limit: visit.state.limit, page },
+        query: { rows: 'blocks', page },
+        sorting: { scope: 'blocks', keyMap: blockSortKeyMap },
         validate: validateBlocks,
       })
 }
