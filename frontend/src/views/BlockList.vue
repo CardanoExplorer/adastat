@@ -121,8 +121,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import BlocksIcon from '@/assets/icons/blocks.svg?component'
 import DataCloudIcon from '@/assets/icons/data_cloud.svg?component'
 import LoupeIcon from '@/assets/icons/loupe.svg?component'
@@ -134,8 +132,7 @@ import { useNavigation } from '@/router/useNavigation'
 import { blockSortKeyMap } from '@/utils/blocks'
 import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'
-import { loadMoreRows, numberedPage } from '@/utils/page'
-import type { PageState } from '@/utils/page'
+import { loadMoreRows, type PageState } from '@/utils/page'
 
 import DataList from '@/components/DataList.vue'
 import DataPagination from '@/components/DataPagination.vue'
@@ -144,8 +141,7 @@ import NetworkError from '@/components/NetworkError.vue'
 import VCard from '@/components/VCard.vue'
 
 defineProps<{ state: PageState<BlockData, BlockRow> }>()
-const { route, changeLimit, changeSort } = useNavigation()
-const page = computed(() => numberedPage(route.value.query.page) ?? 1)
+const { page, changeLimit, changeSort } = useNavigation()
 const columnIds = [
   'block',
   'time',

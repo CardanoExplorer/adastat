@@ -145,7 +145,7 @@ import {
   type GovActionRow,
   type GovActionType,
 } from '@/utils/gov-actions'
-import { loadMoreRows, numberedPage, type PageState } from '@/utils/page'
+import { loadMoreRows, type PageState } from '@/utils/page'
 
 import DataList from '@/components/DataList.vue'
 import DataPagination from '@/components/DataPagination.vue'
@@ -153,8 +153,7 @@ import MainCard from '@/components/MainCard.vue'
 import NetworkError from '@/components/NetworkError.vue'
 
 const { state } = defineProps<{ state: PageState<GovActionData, GovActionRow> }>()
-const { route, changeFilter, changeLimit, changeSort } = useNavigation()
-const page = computed(() => numberedPage(route.value.query.page) ?? 1)
+const { page, changeFilter, changeLimit, changeSort } = useNavigation()
 const total = computed(() => {
   const type = state.filters?.rows as GovActionType | undefined
   return type ? (state.data?.type_totals[type] ?? 0) : (state.data?.total ?? 0)
