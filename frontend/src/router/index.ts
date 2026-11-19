@@ -3,6 +3,7 @@ import { type RouteMeta, START_LOCATION, createRouter } from 'vue-router'
 import { onRouteRendered } from 'vue-router/experimental'
 
 import locales from '@/i18n/locales'
+import { accountTabs, prepareAccount } from '@/utils/accounts'
 import { prepareBlocks } from '@/utils/blocks'
 import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
 import { govActionTabs, prepareGovAction, prepareGovActions } from '@/utils/gov-actions'
@@ -76,6 +77,11 @@ const router = createRouter({
         { path: '', name: 'HomePage', ...lazyPage('HomePage') },
         { path: 'about', name: 'AboutUs', ...lazyPage('AboutUs') },
         { path: 'blocks', name: 'blocks', ...lazyPage('BlockList', { prepareData: prepareBlocks }) },
+        {
+          path: 'accounts/:id(stake[a-z0-9]{54}|stake_test[a-z0-9]{54}|[ef][01][a-fA-F0-9]{56}|[a-fA-F0-9]{56})',
+          name: 'account',
+          ...lazyPage('AccountItem', { menuSection: 'accounts', prepareData: prepareAccount, tabs: accountTabs }),
+        },
         { path: 'epochs', name: 'epochs', ...lazyPage('EpochList', { prepareData: prepareEpochs }) },
         {
           path: 'epochs/:id(0|[1-9]\\d*)',
