@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Initial application loading and typed English text translations are implemented on Home and About. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading, typed text translations, and initial language selection with dictionary-load recovery are implemented on Home and About. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1062,21 +1062,31 @@ Status: cleanup completed and checked on 2026-11-03.
 
 Agreed behavior: on initial entry and reload, show an opaque overlay before application scripts and styles finish loading, and retain it until the prepared page or an error is visible. Follow the system color scheme. Keep the overlay static; animation is deferred. If the entry JavaScript cannot load, show a message advising the user to reload, without a button. Ordinary SPA transitions do not show this initial overlay again.
 
-Status: implemented and checked on Home and About. Language handling, navigation overlays, and the remaining S01 behavior require separate agreement before implementation.
+Status: implemented and checked on Home and About. Navigation overlays and the remaining S01 behavior require separate agreement before implementation.
 
 Check `/` and `/about` with the browser cache disabled, in development and production, on mobile and desktop, and in both color schemes. Delay the entry JavaScript or application CSS: only the static overlay should be visible until loading finishes. Block the entry JavaScript and reload: the overlay should show the reload advice without a button. Remove the block and reload to recover.
 
 ### Text translation calls
 
-Agreed behavior: `t(key)` accepts typed text keys compatible with the existing Ally configuration. Nested paths retain their meaning; an object's `_` text is addressed by its parent key, such as `t('about')`. A key missing at runtime is returned unchanged. Parameters and plural forms are deferred; the application still uses English.
+Agreed behavior: `t(key)` accepts typed text keys compatible with the existing Ally configuration. Nested paths retain their meaning; an object's `_` text is addressed by its parent key, such as `t('about')`. A key missing at runtime is returned unchanged. Parameters and plural forms are deferred.
 
 Status: implemented and checked on Home and About.
 
 Check that headings, navigation labels, and accessible labels remain unchanged. Verify nested and default text keys, rejection of invalid or plural keys by TypeScript, and the missing-key fallback.
 
+### Initial language and dictionary recovery
+
+Agreed behavior: on entry and reload, choose the valid saved language, then the supported URL language, then English. Normalize the URL before loading the selected dictionary; English has no prefix. Preserve the destination, query, fragment, and existing history state without adding a Back step or saving an inferred preference. Home and About links and history traversal retain the tab's active language. Keep the initial overlay until translations or the language-load error are ready.
+
+The language-load error uses the selected language's bundled text, a reload button, and a native selector with the supported languages' native names. Selecting another language saves the explicit choice immediately and replaces the language prefix for the same destination. Repeated failures retain both recovery actions. Storage failures do not prevent selection or recovery. The entry-JavaScript error remains the static reload advice without a button.
+
+Status: implemented and checked on Home and About. The ordinary language selector and navigation overlay are deferred; this step only exposes language selection through dictionary-error recovery. Page-state records, other routes, API data, and the complete S01 acceptance scenarios remain unverified.
+
+Check all supported languages, saved/URL/default precedence, unavailable storage, and the absence of automatic preference writes or extra history entries. Delay and fail dictionaries: verify early URL normalization, the initial overlay, native recovery controls, repeated failures, and recovery to another language. Change the recovery selection while another dictionary is pending and verify that its late result cannot replace the latest selection. Check Back/Forward during loading and after reload, and language independence between running tabs. Repeat in production, on mobile, with keyboard navigation, and in both color schemes.
+
 ### Slice verification
 
-The initial application-loading and text-translation steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading, text-translation, and initial-language steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 
