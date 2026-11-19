@@ -26,6 +26,7 @@ export const displayedPageStateId = ref<string>()
 export const displayedPageState = shallowRef<PageState>()
 export const loadError = shallowRef<LoadError>()
 export const isPreparing = ref(false)
+export const isScrollLocked = ref(false)
 export const hasPrepared = ref(false)
 
 let generation = 0
@@ -116,6 +117,8 @@ export const captureNavigation = (intent: NavigationIntent, history: RouterHisto
 
 export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
   if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
+    // Restore the scrollbar's layout before scrolling, while the overlay still blocks the page.
+    isScrollLocked.value = false
     displayedPosition = pending.position
     // API errors use the transition's scroll target. Module and dictionary errors
     // temporarily show at the top, retaining that target for recovery.
@@ -170,6 +173,7 @@ export const prepareNavigation = async (
   const controller = new AbortController()
   preparation = controller
   isPreparing.value = true
+  isScrollLocked.value = true
   const locale = activeLocale.value
   const navigation = {
     ...context,

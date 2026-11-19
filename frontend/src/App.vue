@@ -224,7 +224,7 @@ import currencies from '@/i18n/currencies'
 import { activeCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
 import router, { changeLanguage, openPage, resolvePage } from '@/router'
-import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
+import { displayedRoute, hasPrepared, isPreparing, isScrollLocked, loadError } from '@/router/navigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { indicatorTip } from '@/utils/socket'
 
@@ -276,9 +276,9 @@ provide(routerKey, {
 })
 
 watch(
-  () => hasPrepared.value && isPreparing.value,
-  (preparing, _previous, onCleanup) => {
-    if (preparing) {
+  () => hasPrepared.value && isScrollLocked.value,
+  (locked, _previous, onCleanup) => {
+    if (locked) {
       const body = document.body
       const { overflow, paddingRight } = body.style
       const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
