@@ -148,14 +148,13 @@ const { route, isPreparing } = useNavigation()
 const { modal, openModal, closeModal } = useModals()
 
 const withActiveState = (items: MenuItem[]) => {
-  return computed(() =>
-    items.map((item) => ({
+  return computed(() => {
+    const modalItem = items.find((item) => item.modal !== undefined && item.modal === modal.value)
+    return items.map((item) => ({
       ...item,
-      isActive: item.modal
-        ? item.modal === modal.value
-        : modal.value === undefined && item.route !== undefined && item.route === route.value.name,
+      isActive: modalItem ? item === modalItem : item.route !== undefined && item.route === route.value.name,
     }))
-  )
+  })
 }
 
 // A route is added when its view is connected to the new navigation lifecycle.
@@ -190,8 +189,8 @@ watchPostEffect(() => {
     if (!isPreparing.value && moreMenu.value && !moreMenu.value.contains(document.activeElement)) {
       closeMore.value?.focus({ preventScroll: true })
     }
-  } else {
-    if (modal.value === undefined && modalPageStateId === displayedPageStateId.value && !isPreparing.value) {
+  } else if (!isPreparing.value) {
+    if (modal.value === undefined && modalPageStateId === displayedPageStateId.value) {
       const trigger = navbar.value?.querySelector<HTMLElement>('[data-modal-trigger="more"]')
       if (trigger?.getClientRects().length) {
         trigger.focus({ preventScroll: true })
