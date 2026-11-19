@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowReactive, watch } from 'vue'
 
 export const readPreference = (key: string) => {
   try {
@@ -96,7 +96,7 @@ export type FilterSettings = { scope: string; options: Record<string, readonly s
 const activeFilters = new Map<string, Filters>()
 
 export type TabSettings = { scope: string; ids: readonly string[] }
-const activeTabOrders = new Map<string, string[]>()
+const activeTabOrders = shallowReactive(new Map<string, string[]>())
 
 export const getActiveTabOrder = ({ scope, ids }: TabSettings) => {
   let order = activeTabOrders.get(scope)
@@ -112,6 +112,22 @@ export const getActiveTabOrder = ({ scope, ids }: TabSettings) => {
   }
   // Retain unavailable IDs in memory so a later view can use the same saved order.
   return [...new Set([...order.filter((id) => ids.includes(id)), ...ids])]
+}
+
+export const reorderTabs = (settings: TabSettings, from: string, to: string) => {
+  const available = getActiveTabOrder(settings)
+  if (from !== to && available.includes(from) && available.includes(to)) {
+    const target = available.indexOf(to)
+    available.splice(available.indexOf(from), 1)
+    available.splice(target, 0, from)
+
+    // Keep unavailable tabs in their saved slots; reorder only the visible ones.
+    const previous = [...new Set([...activeTabOrders.get(settings.scope)!, ...settings.ids])]
+    let index = 0
+    const order = previous.map((id) => (settings.ids.includes(id) ? available[index++]! : id))
+    activeTabOrders.set(settings.scope, order)
+    writePreference(`${settings.scope}.tabs`, JSON.stringify(order))
+  }
 }
 
 export const normalizeFilters = ({ options }: FilterSettings, value: unknown): Filters => {

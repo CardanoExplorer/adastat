@@ -14,6 +14,7 @@
       :tab="tab"
       :loading-tab="loadingTab"
       :label="`${t('epoch')} ${formatNumber(state.data.no)}`"
+      @reorder="changeTabOrder"
       @select="changeTab($event).catch(console.error)">
       <template #blocks>
         <BlockTable
@@ -86,7 +87,7 @@ type EpochPageState =
   | (PageState<EpochItemData, never> & { tab?: undefined })
 
 const { state } = defineProps<{ state: EpochPageState }>()
-const { tab, loadingTab, tabOrder, changeTab, changeSort } = useNavigation()
+const { tab, loadingTab, tabOrder, changeTab, changeTabOrder, changeSort } = useNavigation()
 const dataCurrency = computed(() => state.dataCurrency ?? activeCurrency.value)
 const tabs = [
   { id: 'blocks', name: 'blocks', icon: MenuBlocksIcon },

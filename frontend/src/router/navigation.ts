@@ -30,7 +30,7 @@ import {
   selectPageSort,
   selectPageTab,
 } from '@/utils/page'
-import { type TabSettings, getActiveTabOrder, limitList, selectLimit } from '@/utils/settings'
+import { type TabSettings, getActiveTabOrder, limitList, reorderTabs, selectLimit } from '@/utils/settings'
 import { displayPreparedTip, prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
@@ -451,6 +451,13 @@ export const changeTab = async (id: string): Promise<NavigationResult> => {
   return 'cancelled'
 }
 
+export const changeTabOrder = (from: string, to: string) => {
+  const settings = displayedRoute.value.meta.tabs
+  if (settings && !isPreparing.value && !loadError.value) {
+    reorderTabs(settings, from, to)
+  }
+}
+
 const canChangeSelection = (state: PageState) => {
   return displayedPageState.value === state && !isPreparing.value && !loadError.value && state.loadingTab === undefined
 }
@@ -522,6 +529,7 @@ export const useNavigation = () => ({
   changeLanguage,
   changeCurrency,
   changeTab,
+  changeTabOrder,
   changeLimit,
   changeSort,
   changeFilter,
