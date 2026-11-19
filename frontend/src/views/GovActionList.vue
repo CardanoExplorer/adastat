@@ -44,11 +44,12 @@
       @sort="changeSort(state, $event)"
       @filter="(key, value) => changeFilter(state, key, value)">
       <template #gov_action="{ row }">
-        <div
-          class="w-64 max-w-[30vw] truncate font-sans font-medium"
+        <PageLink
+          :to="{ name: 'gov_action', params: { id: row.tx_hash + row.index.toString(16).padStart(2, '0') } }"
+          class="block w-64 max-w-[30vw] truncate font-sans font-medium text-sky-500 underline dark:text-cyan-400"
           :title="row.title ?? row.tx_hash + '#' + row.index">
           {{ row.title || row.tx_hash + '#' + row.index }}
-        </div>
+        </PageLink>
       </template>
       <template #type="{ row }">
         {{ t(`gov_action.type.${row.type}`) }}

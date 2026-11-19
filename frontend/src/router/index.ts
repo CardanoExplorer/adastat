@@ -5,7 +5,7 @@ import { onRouteRendered } from 'vue-router/experimental'
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
 import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
-import { prepareGovActions } from '@/utils/gov-actions'
+import { govActionTabs, prepareGovAction, prepareGovActions } from '@/utils/gov-actions'
 
 import PageLoadError from '@/components/PageLoadError.vue'
 
@@ -86,6 +86,15 @@ const router = createRouter({
           path: 'governances',
           name: 'gov_actions',
           ...lazyPage('GovActionList', { prepareData: prepareGovActions }),
+        },
+        {
+          path: 'governances/:id(gov_action[a-z0-9]{60}|[a-fA-F0-9]{66})',
+          name: 'gov_action',
+          ...lazyPage('GovActionItem', {
+            menuSection: 'gov_actions',
+            prepareData: prepareGovAction,
+            tabs: govActionTabs,
+          }),
         },
       ],
     },

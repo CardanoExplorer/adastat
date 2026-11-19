@@ -93,7 +93,11 @@ export type SortSettings = { scope: string; keyMap: Record<string, string> }
 const activeSorting = new Map<string, Sorting>()
 
 export type Filters = Record<string, string>
-export type FilterSettings = { scope: string; options: Record<string, readonly string[]> }
+export type FilterSettings = {
+  scope: string
+  options: Record<string, readonly string[]>
+  storage?: 'local' | 'session'
+}
 const activeFilters = new Map<string, Filters>()
 
 export type TabSettings = { scope: string; ids: readonly string[] }
@@ -148,7 +152,8 @@ export const getActiveFilters = (settings: FilterSettings): Filters => {
   if (filters === undefined) {
     let saved: unknown
     try {
-      saved = JSON.parse(localStorage.getItem(`${settings.scope}.filters`) ?? 'null')
+      const storage = settings.storage === 'session' ? sessionStorage : localStorage
+      saved = JSON.parse(storage.getItem(`${settings.scope}.filters`) ?? 'null')
     } catch {
       // An absent or invalid preference starts this scope without filters.
     }
@@ -162,10 +167,11 @@ export const restoreFilters = (scope: string, filters: Filters) => {
   activeFilters.set(scope, filters)
 }
 
-export const selectFilters = (scope: string, filters: Filters) => {
-  restoreFilters(scope, filters)
+export const selectFilters = (settings: FilterSettings, filters: Filters) => {
+  restoreFilters(settings.scope, filters)
   try {
-    localStorage.setItem(`${scope}.filters`, JSON.stringify(filters))
+    const storage = settings.storage === 'session' ? sessionStorage : localStorage
+    storage.setItem(`${settings.scope}.filters`, JSON.stringify(filters))
   } catch {
     // Keep this tab's explicit choice even when preference storage fails.
   }

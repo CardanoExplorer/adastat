@@ -105,10 +105,18 @@ const createRequestOwners = () => {
   }
 }
 
+type ItemFilterSettings = Omit<FilterSettings, 'storage'>
 type MainRequest = {
   point: string
   currency: boolean
-  tabs?: Record<string, { currency: boolean; sorting?: SortSettings }>
+  tabs?: Record<
+    string,
+    {
+      currency: boolean
+      sorting?: SortSettings
+      filters?: ItemFilterSettings | ((data: unknown) => ItemFilterSettings)
+    }
+  >
 }
 
 type ListRequest = {
@@ -265,11 +273,18 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       const tab = parameters.tab
       const settings = mainRequest.tabs?.[tab ?? '']
       if (tab && settings) {
+        const filters =
+          typeof settings.filters === 'function'
+            ? state.data === undefined
+              ? undefined
+              : settings.filters(state.data)
+            : settings.filters
         return {
           point: mainRequest.point,
           query: { rows: tab },
           currency: { main: mainRequest.currency, rows: settings.currency },
           sorting: settings.sorting,
+          filters: filters ? { ...filters, storage: 'session' } : undefined,
         }
       }
     } else {
@@ -291,12 +306,24 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     }
   }
 
+  const prepareFilters = (settings: FilterSettings | undefined) => {
+    if (settings) {
+      const { scope } = settings
+      const saved = parameters.filters
+      const filters = saved?.scope === scope ? normalizeFilters(settings, saved.values) : getActiveFilters(settings)
+      restoreFilters(scope, filters)
+      parameters.filters = { scope, values: filters }
+      return filters
+    }
+  }
+
   const selectionQuery = (query: ListRequest['query']) => {
-    const sorting = getRowsRequest()?.sorting
+    const request = getRowsRequest()
+    const sorting = request?.sorting
     const selected = parameters.sorting
     const selectedQuery: ListRequest['query'] = {
       ...query,
-      ...state.filters,
+      ...(request?.filters?.scope === parameters.filters?.scope ? parameters.filters?.values : undefined),
       limit: state.limit,
       ...(sorting && selected?.scope === sorting.scope
         ? { sort: sorting.keyMap[selected.key]!, dir: selected.dir }
@@ -309,7 +336,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   }
 
   const loadList = async (
-    { point, query, currency: dependencies, sorting }: ListRequest,
+    { point, query, currency: dependencies, sorting, filters }: ListRequest,
     mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' | 'tab' = 'initial',
     selection?: PageSelection
   ) => {
@@ -328,6 +355,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       sorting && parameters.sorting?.scope === sorting.scope
         ? { key: parameters.sorting.key, dir: parameters.sorting.dir }
         : undefined
+    const targetFilters = filters?.scope === parameters.filters?.scope ? parameters.filters?.values : undefined
     if (withRows) {
       rowRequest = { ...operation, isCurrent: () => owns('rows') }
       state.isLoadingMore = append
@@ -424,6 +452,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         if (mode === 'tab') {
           state.tab = targetTab
           state.sorting = targetSorting
+          state.filters = targetFilters
           state.loadingTab = undefined
         }
         state.isLoadingMore = false
@@ -525,6 +554,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         state.isLoadingRows = false
         state.isLoadingMore = false
         state.sortHandling = undefined
+        state.filterHandling = undefined
         parameters.tab = tab
         saveVisitParameters(id, parameters)
       }
@@ -563,14 +593,21 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       if (initialPreparation === undefined) {
         // Restore the visit's scope even if its page module or dictionary fails.
         state.sorting = prepareSorting(getRowsRequest()?.sorting)
+        state.filters = prepareFilters(getRowsRequest()?.filters)
         saveVisitParameters(id, parameters)
       }
       if (initialPreparation === undefined || (request.currency && preparedCurrency !== activeCurrency.value)) {
+        const initial = initialPreparation === undefined
         preparedCurrency = activeCurrency.value
         initialPreparation = loadList(
           { point: request.point, query: {}, currency: { main: request.currency, rows: false } },
           'main'
         ).then((state) => {
+          if (initial && active) {
+            // Some item scopes need the API's canonical ID, shared by its URL aliases.
+            state.filters = prepareFilters(getRowsRequest()?.filters)
+            saveVisitParameters(id, parameters)
+          }
           mainPrepared = true
           return state
         })
@@ -581,8 +618,10 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       const request = getRowsRequest()
       if (active && mainRequest && tabPreparation === undefined) {
         const sorting = prepareSorting(request?.sorting)
+        const filters = prepareFilters(request?.filters)
         if (state.loadingTab === undefined) {
           state.sorting = sorting
+          state.filters = filters
         }
         saveVisitParameters(id, parameters)
       }
@@ -619,6 +658,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         replaceRows({})
         state.tab = parameters.tab
         state.sorting = undefined
+        state.filters = undefined
         state.loadingTab = undefined
       }
       return Promise.resolve(state)
@@ -632,15 +672,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         if (request.sorting) {
           state.sorting = prepareSorting(request.sorting)
         }
-        if (request.filters) {
-          const { scope } = request.filters
-          const saved = parameters.filters
-          const filters =
-            saved?.scope === scope ? normalizeFilters(request.filters, saved.values) : getActiveFilters(request.filters)
-          state.filters = filters
-          restoreFilters(scope, filters)
-          parameters.filters = { scope, values: filters }
-        }
+        state.filters = prepareFilters(request.filters)
         saveVisitParameters(id, parameters)
       }
       if (initialPreparation === undefined || preparedCurrency !== activeCurrency.value) {
@@ -688,7 +720,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
     },
     selectFilter(key: string, value: string) {
-      const settings = listRequest?.filters
+      const settings = getRowsRequest()?.filters
       if (
         active &&
         settings &&
@@ -703,7 +735,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
           delete filters[key]
         }
         // Persist even a repeated explicit choice, without issuing a redundant request.
-        selectFilters(settings.scope, filters)
+        selectFilters(settings, filters)
         if (
           Object.keys(filters).length !== Object.keys(state.filters).length ||
           Object.entries(filters).some(([name, selected]) => state.filters?.[name] !== selected)

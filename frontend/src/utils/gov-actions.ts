@@ -46,7 +46,38 @@ export type GovActionRow = {
   pool_threshold?: number
 }
 
+export type GovActionItemData = Pick<
+  GovActionRow,
+  | 'tx_hash'
+  | 'index'
+  | 'title'
+  | 'type'
+  | 'expiry_epoch'
+  | 'ratified_epoch'
+  | 'enacted_epoch'
+  | 'dropped_epoch'
+  | 'expired_epoch'
+> & { bech32: string }
+
+export type GovActionVoterRow = {
+  role: 'drep' | 'spo'
+  name: string | null
+  ticker?: string | null
+  bech32: string
+  voting_power: string
+  vote: 'yes' | 'no' | 'abstain' | null
+  tx_hash: string | null
+  tx_time: number | null
+  meta_url: string | null
+  meta_hash: string | null
+}
+
+export const govActionTabs = { scope: 'gov_action', ids: ['voters'] } as const
 export const govActionSortKeyMap = { submission_time: 'submission_time', expiry_epoch: 'expiry_epoch' }
+export const govActionVoterFilters = {
+  role: ['spo', 'drep'],
+  vote: ['yes', 'no', 'abstain', 'not_voted'],
+} as const
 
 export const prepareGovActions = (visit: PageVisit, route: RouteLocationNormalizedLoaded) => {
   const page = numberedPage(route.query.page)
@@ -60,6 +91,21 @@ export const prepareGovActions = (visit: PageVisit, route: RouteLocationNormaliz
         filters: { scope: 'governances', options: { rows: govActionTypes } },
       })
 }
+
+export const prepareGovAction = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
+  visit.prepareMain({
+    point: `gov_actions/${route.params.id}`,
+    currency: false,
+    tabs: {
+      voters: {
+        currency: false,
+        filters: (data) => ({
+          scope: `governances.${(data as GovActionItemData).bech32}.voters`,
+          options: govActionVoterFilters,
+        }),
+      },
+    },
+  })
 
 export type GovActionStatus =
   'active' | 'ratified' | 'enacted' | 'expired' | 'failed' | 'closed' | 'completed' | 'invalidated'
