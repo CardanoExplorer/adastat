@@ -1,12 +1,3 @@
-<script setup lang="ts">
-import { activeLocale, hasExplicitLanguage } from '@/i18n'
-import locales from '@/i18n/locales'
-import type { LoadError } from '@/router/navigation'
-
-defineProps<{ error: LoadError }>()
-defineEmits<{ changeLanguage: [code: string] }>()
-</script>
-
 <template>
   <p role="alert">{{ error.locale.error }}</p>
   <label v-if="error.kind === 'language'" class="flex flex-col gap-2">
@@ -22,3 +13,12 @@ defineEmits<{ changeLanguage: [code: string] }>()
     </select>
   </label>
 </template>
+
+<script setup lang="ts">
+import { activeLocale, hasExplicitLanguage } from '@/i18n'
+import locales from '@/i18n/locales'
+import type { LoadError } from '@/router/navigation'
+
+defineProps<{ error: LoadError }>()
+defineEmits<{ changeLanguage: [code: string] }>()
+</script>

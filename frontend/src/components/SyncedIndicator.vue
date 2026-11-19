@@ -1,3 +1,25 @@
+<template>
+  <div class="flex gap-2">
+    <DoneIcon class="hidden size-4 sm:block" />
+    <div class="mt-0.5 text-right text-2xs tabular-nums">
+      <span class="sm:sr-only md:not-sr-only">{{ t('synced') + ' ' }}</span
+      ><span class="whitespace-nowrap"
+        >{{ synced.before
+        }}<b
+          class="font-medium"
+          :class="{
+            'text-shadow-stroke text-shadow-white dark:text-shadow-none': syncTimer !== undefined,
+            'text-cyan-600 dark:text-cyan-500': syncTimer === 0,
+            'text-green-600 hue-rotate-(--rotate) dark:text-green-500': syncTimer !== undefined && syncTimer > 0,
+          }"
+          :style="{ '--rotate': `${syncHue}deg` }"
+          >{{ synced.time }}</b
+        >{{ synced.after }}</span
+      >
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
@@ -44,25 +66,3 @@ const syncHue = computed(() => {
   return -150
 })
 </script>
-
-<template>
-  <div class="flex gap-2">
-    <DoneIcon class="hidden size-4 sm:block" />
-    <div class="mt-0.5 text-right text-2xs tabular-nums">
-      <span class="sm:sr-only md:not-sr-only">{{ t('synced') + ' ' }}</span
-      ><span class="whitespace-nowrap"
-        >{{ synced.before
-        }}<b
-          class="font-medium"
-          :class="{
-            'text-shadow-stroke text-shadow-white dark:text-shadow-none': syncTimer !== undefined,
-            'text-cyan-600 dark:text-cyan-500': syncTimer === 0,
-            'text-green-600 hue-rotate-(--rotate) dark:text-green-500': syncTimer !== undefined && syncTimer > 0,
-          }"
-          :style="{ '--rotate': `${syncHue}deg` }"
-          >{{ synced.time }}</b
-        >{{ synced.after }}</span
-      >
-    </div>
-  </div>
-</template>

@@ -1,81 +1,3 @@
-<script setup lang="ts">
-import { computed, provide, shallowReactive, watch } from 'vue'
-import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
-import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
-
-import InfoIcon from '@/assets/icons/info.svg?component'
-import SearchIcon from '@/assets/icons/search.svg?component'
-import SettingsIcon from '@/assets/icons/settings.svg?component'
-import ThemeSwitcherIcon from '@/assets/icons/theme_switcher.svg?component'
-import logoDark from '@/assets/images/adastat.dark.svg?url'
-import logoLight from '@/assets/images/adastat.light.svg?url'
-
-import { activeLocale, hasExplicitLanguage, t } from '@/i18n'
-import type { I18nKey } from '@/i18n'
-import currencies from '@/i18n/currencies'
-import { activeCurrency } from '@/i18n/currency'
-import locales from '@/i18n/locales'
-import router, { changeLanguage } from '@/router'
-import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
-import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
-import { socketTip } from '@/utils/socket'
-
-import MenuNavbar from '@/components/MenuNavbar.vue'
-import SyncedIndicator from '@/components/SyncedIndicator.vue'
-
-const currentLocale = computed(
-  () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
-)
-const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
-const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-const networkId = import.meta.env.VITE_NETWORK_ID
-
-const tip = computed(() => (socketTip.value?.currency === activeCurrency.value ? socketTip.value.data : undefined))
-const adaPrice = computed(() => {
-  const rate = tip.value?.exchange_rate
-  return rate === undefined ? undefined : formatCurrency(formatPrice(rate), activeCurrency.value)
-})
-const marketCap = computed(() => {
-  const data = tip.value
-  return data?.exchange_rate === undefined || data.circulating_supply === undefined
-    ? undefined
-    : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
-})
-// Retain text only for the blurred skeleton; unavailable values stay hidden from assistive technology.
-const adaPriceText = computed<string>((previous) => adaPrice.value ?? previous ?? '000000')
-const marketCapText = computed<string>((previous) => marketCap.value ?? previous ?? '000000')
-
-// Retained views and links must resolve against the displayed route while the URL moves ahead.
-const route = {} as RouteLocationNormalizedLoaded
-for (const key of Object.keys(displayedRoute.value) as (keyof RouteLocationNormalizedLoaded)[]) {
-  Object.defineProperty(route, key, { get: () => displayedRoute.value[key], enumerable: true })
-}
-provide(routeLocationKey, shallowReactive(route))
-provide(routerKey, {
-  ...router,
-  currentRoute: displayedRoute,
-  resolve: (to: RouteLocationRaw, currentLocation = displayedRoute.value) => router.resolve(to, currentLocation),
-})
-
-watch(
-  () => hasPrepared.value && isPreparing.value,
-  (preparing, _previous, onCleanup) => {
-    if (preparing) {
-      const body = document.body
-      const { overflow, paddingRight } = body.style
-      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
-      body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight) + scrollbarWidth}px`
-      body.style.overflow = 'hidden'
-      onCleanup(() => {
-        body.style.overflow = overflow
-        body.style.paddingRight = paddingRight
-      })
-    }
-  },
-  { flush: 'sync', immediate: true }
-)
-</script>
-
 <template>
   <div
     v-if="hasPrepared"
@@ -282,3 +204,81 @@ watch(
     <span class="sr-only">{{ activeLocale.loading }}</span>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, provide, shallowReactive, watch } from 'vue'
+import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
+import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
+
+import InfoIcon from '@/assets/icons/info.svg?component'
+import SearchIcon from '@/assets/icons/search.svg?component'
+import SettingsIcon from '@/assets/icons/settings.svg?component'
+import ThemeSwitcherIcon from '@/assets/icons/theme_switcher.svg?component'
+import logoDark from '@/assets/images/adastat.dark.svg?url'
+import logoLight from '@/assets/images/adastat.light.svg?url'
+
+import { activeLocale, hasExplicitLanguage, t } from '@/i18n'
+import type { I18nKey } from '@/i18n'
+import currencies from '@/i18n/currencies'
+import { activeCurrency } from '@/i18n/currency'
+import locales from '@/i18n/locales'
+import router, { changeLanguage } from '@/router'
+import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
+import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
+import { socketTip } from '@/utils/socket'
+
+import MenuNavbar from '@/components/MenuNavbar.vue'
+import SyncedIndicator from '@/components/SyncedIndicator.vue'
+
+const currentLocale = computed(
+  () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
+)
+const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
+const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+const networkId = import.meta.env.VITE_NETWORK_ID
+
+const tip = computed(() => (socketTip.value?.currency === activeCurrency.value ? socketTip.value.data : undefined))
+const adaPrice = computed(() => {
+  const rate = tip.value?.exchange_rate
+  return rate === undefined ? undefined : formatCurrency(formatPrice(rate), activeCurrency.value)
+})
+const marketCap = computed(() => {
+  const data = tip.value
+  return data?.exchange_rate === undefined || data.circulating_supply === undefined
+    ? undefined
+    : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
+})
+// Retain text only for the blurred skeleton; unavailable values stay hidden from assistive technology.
+const adaPriceText = computed<string>((previous) => adaPrice.value ?? previous ?? '000000')
+const marketCapText = computed<string>((previous) => marketCap.value ?? previous ?? '000000')
+
+// Retained views and links must resolve against the displayed route while the URL moves ahead.
+const route = {} as RouteLocationNormalizedLoaded
+for (const key of Object.keys(displayedRoute.value) as (keyof RouteLocationNormalizedLoaded)[]) {
+  Object.defineProperty(route, key, { get: () => displayedRoute.value[key], enumerable: true })
+}
+provide(routeLocationKey, shallowReactive(route))
+provide(routerKey, {
+  ...router,
+  currentRoute: displayedRoute,
+  resolve: (to: RouteLocationRaw, currentLocation = displayedRoute.value) => router.resolve(to, currentLocation),
+})
+
+watch(
+  () => hasPrepared.value && isPreparing.value,
+  (preparing, _previous, onCleanup) => {
+    if (preparing) {
+      const body = document.body
+      const { overflow, paddingRight } = body.style
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+      body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight) + scrollbarWidth}px`
+      body.style.overflow = 'hidden'
+      onCleanup(() => {
+        body.style.overflow = overflow
+        body.style.paddingRight = paddingRight
+      })
+    }
+  },
+  { flush: 'sync', immediate: true }
+)
+</script>
