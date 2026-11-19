@@ -99,8 +99,12 @@ function restoreVisitLimit(id: string) {
   return limit
 }
 
-function createPageVisit(id: string) {
-  const state = shallowReactive<PageState>({ limit: restoreVisitLimit(id), pageCount: 1, isLoadingMore: false })
+function createPageVisit(id: string, usesApi: boolean) {
+  const state = shallowReactive<PageState>({
+    limit: usesApi ? restoreVisitLimit(id) : activeLimit.value,
+    pageCount: 1,
+    isLoadingMore: false,
+  })
   const requests = createRequestOwners()
   // Only initial data preparation gates the visit's display. Later table operations
   // keep their own loading state and request ownership without extending this promise.
@@ -253,10 +257,10 @@ function createPageVisit(id: string) {
   }
 }
 
-export function preparePageVisit(id: string, refresh: boolean) {
+export function preparePageVisit(id: string, refresh: boolean, usesApi: boolean) {
   if (currentVisit?.id !== id || refresh) {
     currentVisit?.cancel()
-    currentVisit = createPageVisit(id)
+    currentVisit = createPageVisit(id, usesApi)
   }
   return currentVisit
 }

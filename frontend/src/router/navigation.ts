@@ -177,7 +177,11 @@ export async function prepareNavigation(
     pageStateId: history.state.pageStateId as string,
     position: history.state.position as number,
   }
-  const visit = preparePageVisit(navigation.pageStateId, navigation.intent === 'refresh')
+  const visit = preparePageVisit(
+    navigation.pageStateId,
+    navigation.intent === 'refresh',
+    to.meta.prepareData !== undefined
+  )
   if (pendingSelection?.state !== visit.state) {
     pendingSelection = undefined
   }
