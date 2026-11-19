@@ -1,6 +1,6 @@
 <template>
   <p role="alert">{{ error.locale.error }}</p>
-  <label v-if="error.kind === 'language'" class="flex flex-col gap-2">
+  <label v-if="error.kind === 'language'" class="flex items-center gap-2">
     <span>{{ error.locale.language }}</span>
     <select
       :value="hasExplicitLanguage ? activeLocale.code : ''"

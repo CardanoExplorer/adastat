@@ -163,12 +163,13 @@
       </footer>
     </div>
 
-    <div
-      v-if="!loadError"
-      aria-hidden="true"
-      class="pointer-events-none fixed top-20 bottom-0 -ml-60 hidden w-124 bg-radial-[farthest-side_at_50%_100%] from-fuchsia-100/90 lg:block dark:from-sky-700/10" />
+    <template v-if="!loadError">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none fixed top-20 bottom-0 -ml-60 hidden w-124 bg-radial-[farthest-side_at_50%_100%] from-fuchsia-100/90 lg:block dark:from-sky-700/10" />
 
-    <MenuNavbar v-if="!loadError || modal" />
+      <MenuNavbar />
+    </template>
 
     <svg aria-hidden="true" class="pointer-events-none invisible fixed top-0 left-0 size-0">
       <defs>

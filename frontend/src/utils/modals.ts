@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 
 import router from '@/router'
-import { captureNavigation, isPreparing, trackNavigation } from '@/router/navigation'
+import { captureNavigation, isPreparing, loadError, trackNavigation } from '@/router/navigation'
 
 export type Modal = 'more'
 
@@ -54,6 +54,7 @@ export const initializeModals = () => {
   }
 }
 
-const modal = computed(() => displayedModal.value)
+// Frontend load errors suspend modal presentation while retaining its navigation state.
+const modal = computed(() => (loadError.value ? undefined : displayedModal.value))
 
 export const useModals = () => ({ modal, isModalOpen, openModal, closeModal })
