@@ -277,6 +277,11 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     state.pageCount = 1
     state.rowErrorCode = undefined
     pendingRows = undefined
+    // An initial panel becomes ready when its successful portion is displayed,
+    // including a portion that was previously pending.
+    if (mainRequest && state.tab === undefined && portion.rows !== undefined) {
+      state.tab = parameters.tab
+    }
   }
 
   const getRowsRequest = (): ListRequest | undefined => {
@@ -489,7 +494,6 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     const recovering = state.errorCode !== undefined
     const targetTab = parameters.tab
     let loadingMissingRows = false
-    let rowsRequested = false
 
     const load = async ({ point, query, currency: dependencies }: ListRequest, withRows: boolean) => {
       const currency = activeCurrency.value
@@ -551,7 +555,6 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
           }
           // Main and rows share one owner and automatic-update pause boundary.
           if ((await beforeRows(operation.signal)) && operation.owns('rows')) {
-            rowsRequested = true
             await load(rowsRequest, true)
           }
         }
@@ -561,15 +564,13 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       // Only a required first portion has a visible row-loading/error state.
       if (loadingMissingRows && operation.owns('rows')) {
         state.rowErrorCode = error instanceof ApiError ? error.code : 500
+        if (mainRequest && state.tab === undefined) {
+          state.tab = targetTab
+        }
       }
     } finally {
       if (loadingMissingRows && operation.owns('rows')) {
-        if (mainRequest && state.loadingTab !== undefined) {
-          if (rowsRequested) {
-            state.tab = targetTab
-          }
-          state.loadingTab = undefined
-        }
+        state.loadingTab = undefined
         state.isLoadingRows = false
       }
       operation.finish()
