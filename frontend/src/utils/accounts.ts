@@ -4,7 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import type { ApiCursor } from '@/utils/api'
 import { type PageState, type PageVisit, updatePageRow } from '@/utils/page'
 
-export const accountTabs = { scope: 'account', ids: ['activity', 'nfts', 'fts'] } as const
+export const accountTabs = { scope: 'account', ids: ['activity', 'nfts', 'fts', 'staking'] } as const
 
 export type AccountData = {
   bech32: string
@@ -66,11 +66,30 @@ export type AccountTokenRow = {
   decimals: number
 }
 
+export type AccountStakingRow = {
+  earned_epoch_no: number
+  stake: string | null
+  amount: string | null
+  type?: 'member' | 'leader' | 'orphan' | 'none' | 'zero' | null
+  time: number | null
+  pool_hash: string | null
+  pool_bech32: string | null
+  pool_name: string | null
+  pool_ticker: string | null
+}
+
+export const accountStakingSortKeyMap = { epoch: 'epoch', stake: 'stake' }
+
 export const prepareAccount = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
   visit.prepareMain({
     point: `accounts/${route.params.id}`,
     currency: false,
-    tabs: { activity: { currency: false }, nfts: { currency: false }, fts: { currency: false } },
+    tabs: {
+      activity: { currency: false },
+      nfts: { currency: false },
+      fts: { currency: false },
+      staking: { currency: false, sorting: { scope: 'accounts.staking', keyMap: accountStakingSortKeyMap } },
+    },
   })
 
 export const getAccountActivityType = (row: AccountActivityRow) => {
