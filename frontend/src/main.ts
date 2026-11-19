@@ -6,6 +6,7 @@ import { initializeCurrency } from '@/i18n/currency'
 import router from '@/router'
 import { stopNavigation, whenNavigationReady } from '@/router/navigation'
 import { initializeActivity } from '@/utils/activity'
+import { initializeModals } from '@/utils/modals'
 import { stopPageRequests } from '@/utils/page'
 import { initializePageUpdates } from '@/utils/page-updates'
 import { initializeLimit } from '@/utils/settings'
@@ -24,11 +25,13 @@ initializeCurrency()
 initializeLimit()
 
 const stopActivity = initializeActivity()
+const stopModals = initializeModals()
 const stopSocket = initializeSocket()
 const stopPageUpdates = initializePageUpdates()
 const stop = () => {
   stopPageUpdates()
   stopNavigation()
+  stopModals()
   stopPageRequests()
   stopSocket()
   stopActivity()

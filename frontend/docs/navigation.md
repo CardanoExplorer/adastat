@@ -1416,6 +1416,12 @@ Check: Compare open → Back → Forward with open → close → Forward. For pa
 
 Acceptance: NAV-A41–NAV-A43, NAV-A46–NAV-A52, NAV-A55, NAV-A84, NAV-A132, NAV-A149, NAV-A234–NAV-A235, NAV-A245–NAV-A247, NAV-A266–NAV-A269, NAV-A315. Complete the item result in NAV-A269 when its view is migrated in S11–S18.
 
+Current increment: More only, with the necessary S09 pause behavior below. Settings, Search, transitions between different modals, and their preference/detail controls remain deferred.
+
+Status: The mobile More button opens the established full-screen menu through `useModals().openModal('more')`. Modal state, open/close commands, and lifecycle cleanup live in `utils/modals.ts`; components use its API independently of `useNavigation()`. The router coordinates committed history and prepared display. The modal entry keeps the URL and shares the visit identifier. The close button and Escape perform one Back step; Forward and reload restore More. The menu uses the existing migrated Blocks, governance, and About links. Other menu items retain the existing placeholder behavior. The dialog traps keyboard focus, makes the covered page inert, locks document scrolling, and remains closable when restored or resized at desktop widths. Page preparation covers both the retained page and More with the navigation overlay.
+
+Same-visit modal traversal updates the current preparation's destination without restarting its module, dictionary, WS wait, or manual API operations. It preserves current page state and scroll even when the historical entry predates a selection or Show more. Links from More, including a matching Blocks URL, create a separate visit and preserve the source modal entry. Closing More before following that matching link instead retains the existing same-URL refresh and Forward behavior.
+
 ### NAV-S09: Modal pause and page preservation
 
 Depends on: S07, S08. Pilot: Settings/Search over `BlockList`.
@@ -1427,6 +1433,14 @@ Check: Receive several blocks under a modal and switch directly to another modal
 Change only language while a portion, including an empty one, accepted before opening Settings remains pending. Dictionary loading preserves it under NAV-013, and closing still does not apply it or reset the displayed rows, expansion, cursor, scroll, or empty-list indexing state. Preference changes that start a page-data request instead discard pending results under NAV-005.
 
 Acceptance: NAV-A157–NAV-A159, NAV-A161–NAV-A162, NAV-A166, NAV-A190, NAV-A49, NAV-A314, NAV-A323.
+
+Status for the More increment: Opening More cancels only the visit's automatic cycle, including main-error recovery and missing-row loading. Accepted pending portions remain separate from displayed rows. Manual selection and Show more requests continue with their original deadlines and apply success, error, or timeout beneath More. Automatic requests stay paused while either the committed or retained displayed entry contains More. Closing starts no request and applies no pending portion; subsequent visibility events can apply retained portions. Rechecking those portions on a new block belongs to the independent S07 follow-up.
+
+Global indicators now keep their displayed tip separate from accepted sources. WS processing, source priority, height tracking, and qualifying Synced events continue under More. Closing and language-only changes do not copy buffered tips into the indicators; a later accepted tip after closing can update them. Foreground page preparation reveals the accepted tip using current-currency source priority, including when navigating from More or restoring another visit with More. This reveal remains part of the same preparation through language changes and dictionary/module error recovery. An explicit currency change allows its first tip. Missing displayed values alone never bypass the modal freeze after preparation has finished.
+
+Verification of the More increment: twenty controlled Chromium scenario groups with intercepted API/WS cover opening/closing and Back/Forward, same-URL links and independent visits, shared selection/expansion/scroll, reload and copied URLs, traversal during delayed HTTP/module/dictionary preparation, original manual deadlines and failures, automatic cancellation and recovery, pending nonempty/empty portions, WS/HTTP priority and frozen indicators, focus, cleanup, resizing, and mobile light/dark/reduced-motion presentation. Fifty existing S06/S07 history and background-update scenario groups also pass. Frontend type checking, non-mutating lint, scoped Prettier checks, and the mainnet production build pass. Settings/Search, item and currency-dependent page variants remain deferred. Live backend integration and other browsers remain unverified.
+
+Follow-up verification: the More scenarios pass with `useModals()`. Ten additional controlled Chromium groups cover foreground HTTP indicators when leaving More without WS, empty-indicator freezing after failed initial loads, WS priority during delayed module loading, non-API navigation, language-only freezing, language changes during foreground preparation, reload and modal traversal, explicit currency preparation, superseded responses, and dictionary-error recovery. The independent pending-row fix is verified separately for nonempty/empty portions whose visibility changes under More and whose next background request fails; it is excluded from this modal increment.
 
 ### NAV-S10: Currency-dependent list rows
 

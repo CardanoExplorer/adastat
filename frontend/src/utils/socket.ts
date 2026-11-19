@@ -2,6 +2,7 @@ import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
 import { type Currency, activeCurrency } from '@/i18n/currency'
 import { isActive } from '@/utils/activity'
+import { isModalOpen } from '@/utils/modals'
 import { lastSyncTime, recordSync } from '@/utils/sync'
 
 export type SocketData = {
@@ -18,19 +19,42 @@ export type SocketData = {
 
 const currentTip = shallowRef<{ currency: Currency; data: SocketData }>()
 const httpTip = shallowRef<{ currency: Currency; data: SocketData }>()
+const displayedTip = shallowRef<{ currency: Currency; data: SocketData }>()
 const connectionState = ref<'inactive' | 'connecting' | 'open' | 'retrying'>('inactive')
 const newBlockListeners = new Set<(data: SocketData) => void>()
 const initialTipTimeout = 5000
 const reconnectInterval = 5000
 
 let greatestHeight: number | undefined
+let preparingCurrency = false
 let stopLifecycle: (() => void) | undefined
 
 export const socketTip = readonly(currentTip)
-export const indicatorTip = computed(() => {
+const acceptedTip = computed(() => {
   const tip = currentTip.value?.currency === activeCurrency.value ? currentTip.value : httpTip.value
   return tip?.currency === activeCurrency.value ? tip.data : undefined
 })
+export const indicatorTip = computed(() =>
+  displayedTip.value?.currency === activeCurrency.value ? displayedTip.value.data : undefined
+)
+
+const displayTip = (currency: Currency, data: SocketData, foreground = false) => {
+  // Only foreground preparation and an explicit currency change bypass the modal
+  // freeze. Missing values alone do not make a later background tip foreground work.
+  if (foreground || !isModalOpen.value || preparingCurrency) {
+    displayedTip.value = { currency, data }
+    preparingCurrency = false
+  }
+}
+
+export const displayPreparedTip = () => {
+  const data = acceptedTip.value
+  if (data) {
+    // The prepared destination uses current source priority, even when its source
+    // modal remains displayed underneath the navigation overlay until this reveal.
+    displayTip(activeCurrency.value, data, true)
+  }
+}
 
 const parseTip = (value: unknown): SocketData | undefined => {
   if (typeof value === 'object' && value !== null) {
@@ -69,6 +93,7 @@ export const acceptHttpTip = (value: unknown, currency: Currency) => {
     const data = parseTip(value)
     if (data) {
       httpTip.value = { currency, data }
+      displayTip(currency, data)
     }
   }
 }
@@ -158,6 +183,7 @@ export const initializeSocket = () => {
             clearTimeout(firstTipTimer)
             firstTipTimer = undefined
             currentTip.value = { currency, data }
+            displayTip(currency, data)
 
             const isNewBlock = greatestHeight !== undefined && data.block_no > greatestHeight
             if (greatestHeight === undefined || isNewBlock) {
@@ -196,6 +222,8 @@ export const initializeSocket = () => {
     () => {
       currentTip.value = undefined
       httpTip.value = undefined
+      displayedTip.value = undefined
+      preparingCurrency = true
       clearTimeout(reconnectTimer)
       disconnect()
       connect()
@@ -210,6 +238,7 @@ export const initializeSocket = () => {
       return
     }
     stopped = true
+    preparingCurrency = false
     stopActivity()
     stopCurrency()
     clearTimeout(reconnectTimer)
@@ -223,7 +252,7 @@ export const initializeSocket = () => {
 
 export const prepareSocketTip = (signal: AbortSignal): Promise<void> => {
   const finished = () =>
-    indicatorTip.value !== undefined || connectionState.value === 'retrying' || connectionState.value === 'inactive'
+    acceptedTip.value !== undefined || connectionState.value === 'retrying' || connectionState.value === 'inactive'
 
   if (finished() || signal.aborted) {
     return Promise.resolve()
@@ -238,7 +267,7 @@ export const prepareSocketTip = (signal: AbortSignal): Promise<void> => {
     }
     const timer = window.setTimeout(finish, initialTipTimeout)
     const stop = watch(
-      [indicatorTip, connectionState],
+      [acceptedTip, connectionState],
       () => {
         if (finished()) {
           finish()

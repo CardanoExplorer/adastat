@@ -415,6 +415,15 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     id,
     state,
     refresh,
+    pauseUpdates() {
+      if (automaticRequest) {
+        if (automaticRequest.owns('rows')) {
+          state.isLoadingRows = false
+        }
+        automaticRequest.cancel()
+        automaticRequest = undefined
+      }
+    },
     applyPendingRows(canReplaceRows: () => boolean) {
       if (active && pendingRows && !state.errorCode && canReplaceRows()) {
         replaceRows(pendingRows)
@@ -595,6 +604,10 @@ export const applyPendingPageRows = (state: PageState, canReplaceRows: () => boo
   if (currentVisit?.state === state) {
     currentVisit.applyPendingRows(canReplaceRows)
   }
+}
+
+export const pausePageUpdates = () => {
+  currentVisit?.pauseUpdates()
 }
 
 export const stopPageRequests = () => {

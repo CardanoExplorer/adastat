@@ -17,7 +17,12 @@
           :key="item.name"
           :to="item.route ? { name: item.route } : undefined"
           :type="item.route ? undefined : 'button'"
-          class="relative z-1 flex flex-col items-center pt-1 text-center leading-5">
+          :data-modal-trigger="item.modal"
+          :aria-haspopup="item.modal ? 'dialog' : undefined"
+          :aria-expanded="item.modal ? modal === item.modal : undefined"
+          :aria-controls="item.modal ? 'more-menu' : undefined"
+          class="relative z-1 flex flex-col items-center pt-1 text-center leading-5"
+          @click="item.modal && openModal(item.modal).catch(console.error)">
           <div
             v-if="item.isActive"
             aria-hidden="true"
@@ -66,13 +71,59 @@
       </component>
     </nav>
   </aside>
+
+  <Teleport to="body">
+    <div
+      v-if="modal === 'more'"
+      id="more-menu"
+      ref="moreMenu"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('more')"
+      :inert="isPreparing"
+      class="fixed inset-0 z-80 grid auto-rows-max grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2 overflow-auto overscroll-none bg-sky-50/90 px-2 pb-6 text-xs backdrop-blur-xs dark:bg-gray-900/90"
+      @keydown="handleMoreKeydown">
+      <div
+        class="sticky top-0 z-1 col-span-full -mx-2 mb-4 bg-sky-50 pt-6 shadow-blur shadow-sky-50 dark:bg-gray-900 dark:shadow-gray-900">
+        <div
+          aria-hidden="true"
+          class="absolute top-0 left-0 h-11 w-full bg-linear-to-b from-fuchsia-100/80 to-sky-50 dark:from-sky-950/80 dark:to-gray-900" />
+        <div class="relative mx-6 flex items-center">
+          <button
+            ref="closeMore"
+            type="button"
+            :aria-label="t('close')"
+            class="size-10 rotate-180 rounded-md bg-sky-100 p-3 text-slate-700 dark:bg-gray-800/50 dark:text-gray-300"
+            @click="closeModal">
+            <ChevronIcon aria-hidden="true" />
+          </button>
+          <div class="ml-auto flex items-center gap-2 text-slate-600 dark:text-gray-400">
+            <InfoIcon aria-hidden="true" class="size-4" stroke-width="1.5" />
+            <PageLink :to="{ name: 'AboutUs' }" class="underline">{{ t('about.adastat') }}</PageLink>
+          </div>
+        </div>
+      </div>
+
+      <component
+        :is="item.route ? 'PageLink' : 'button'"
+        v-for="item of moreItems"
+        :key="item.name"
+        :to="item.route ? { name: item.route } : undefined"
+        :type="item.route ? undefined : 'button'"
+        class="overflow-hidden rounded-xl border border-sky-100 bg-white py-5 text-center whitespace-nowrap dark:border-gray-800 dark:bg-gray-800">
+        <component :is="item.icon" aria-hidden="true" class="mx-auto mb-1 size-8 text-blue-500 dark:text-sky-500" />
+        {{ t(item.name) }}
+      </component>
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import type { Component } from 'vue'
+import { computed, ref, useTemplateRef, watch, watchPostEffect, type Component } from 'vue'
 
+import ChevronIcon from '@/assets/icons/chevron.svg?component'
 import HomeIcon from '@/assets/icons/home.svg?component'
+import InfoIcon from '@/assets/icons/info.svg?component'
 import MenuGovActionsIcon from '@/assets/icons/menu_actions.svg?component'
 import MenuBlocksIcon from '@/assets/icons/menu_blocks.svg?component'
 import MenuDashboardIcon from '@/assets/icons/menu_dashboard.svg?component'
@@ -88,17 +139,22 @@ import WatchlistIcon from '@/assets/icons/watchlist.svg?component'
 
 import { t } from '@/i18n'
 import type { I18nKey } from '@/i18n'
+import { displayedPageStateId } from '@/router/navigation'
 import { useNavigation } from '@/router/useNavigation'
+import { type Modal, useModals } from '@/utils/modals'
 
-type MenuItem = { name: I18nKey; icon: Component; route?: string }
+type MenuItem = { name: I18nKey; icon: Component; route?: string; modal?: Modal }
 
-const { route } = useNavigation()
+const { route, isPreparing } = useNavigation()
+const { modal, openModal, closeModal } = useModals()
 
 const withActiveState = (items: MenuItem[]) => {
   return computed(() =>
     items.map((item) => ({
       ...item,
-      isActive: item.route !== undefined && item.route === route.value.name,
+      isActive: item.modal
+        ? item.modal === modal.value
+        : modal.value === undefined && item.route !== undefined && item.route === route.value.name,
     }))
   )
 }
@@ -120,10 +176,50 @@ const navbarItems = withActiveState([
   { name: 'home', icon: HomeIcon, route: 'HomePage' },
   { name: 'watchlist', icon: WatchlistIcon },
   { name: 'search', icon: SearchIcon },
-  { name: 'more', icon: MoreIcon },
+  { name: 'more', icon: MoreIcon, modal: 'more' },
 ])
 
+const moreItems = computed(() => menuItems.value.filter((item) => item.route !== 'HomePage'))
 const navbar = useTemplateRef('navbar')
+const moreMenu = useTemplateRef('moreMenu')
+const closeMore = useTemplateRef('closeMore')
+let modalPageStateId: string | undefined
+
+watchPostEffect(() => {
+  if (modal.value === 'more') {
+    modalPageStateId = displayedPageStateId.value
+    if (!isPreparing.value && moreMenu.value && !moreMenu.value.contains(document.activeElement)) {
+      closeMore.value?.focus({ preventScroll: true })
+    }
+  } else {
+    if (modalPageStateId === displayedPageStateId.value && !isPreparing.value) {
+      const trigger = navbar.value?.querySelector<HTMLElement>('[data-modal-trigger="more"]')
+      if (trigger?.getClientRects().length) {
+        trigger.focus({ preventScroll: true })
+      }
+    }
+    modalPageStateId = undefined
+  }
+})
+
+const handleMoreKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeModal()
+  } else if (event.key === 'Tab' && moreMenu.value) {
+    const controls = moreMenu.value.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+    const first = controls[0],
+      last = controls[controls.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first?.focus()
+    }
+  }
+}
+
 const navbarIndicatorStyle = ref<{
   '--from-left': string
   '--from-right': string

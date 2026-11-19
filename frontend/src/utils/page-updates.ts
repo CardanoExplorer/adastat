@@ -2,11 +2,12 @@ import { nextTick, watch } from 'vue'
 
 import { displayedPageState, isPreparing, loadError } from '@/router/navigation'
 import { isActive } from '@/utils/activity'
-import { type PageState, applyPendingPageRows, refreshPage } from '@/utils/page'
+import { isModalOpen } from '@/utils/modals'
+import { type PageState, applyPendingPageRows, pausePageUpdates, refreshPage } from '@/utils/page'
 import { onNewBlock } from '@/utils/socket'
 
 const canUpdate = (state: PageState) =>
-  isActive.value && !isPreparing.value && !loadError.value && displayedPageState.value === state
+  isActive.value && !isModalOpen.value && !isPreparing.value && !loadError.value && displayedPageState.value === state
 
 const canReplaceRows = (state: PageState) => {
   if (!canUpdate(state)) {
@@ -72,10 +73,24 @@ export const initializePageUpdates = () => {
     }
   }
   const scheduleVisibilityCheck = () => {
-    if (frame === undefined) {
+    if (!isModalOpen.value && frame === undefined) {
       frame = requestAnimationFrame(applyPending)
     }
   }
+  const stopModal = watch(
+    isModalOpen,
+    (open) => {
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame)
+        frame = undefined
+      }
+      if (open) {
+        pausePageUpdates()
+      }
+      // Closing alone neither requests data nor applies a previously pending portion.
+    },
+    { flush: 'sync' }
+  )
   const resizeObserver = new ResizeObserver(scheduleVisibilityCheck)
   const stopWatch = watch(
     [
@@ -110,6 +125,7 @@ export const initializePageUpdates = () => {
 
   return () => {
     stopBlocks()
+    stopModal()
     stopWatch()
     resizeObserver.disconnect()
     if (frame !== undefined) {

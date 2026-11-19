@@ -2,7 +2,7 @@
   <div
     v-if="hasPrepared"
     id="page"
-    :inert="isPreparing"
+    :inert="isPreparing || modal !== undefined"
     :aria-busy="isPreparing"
     class="mx-auto flex min-h-dvh max-w-480 flex-col"
     :class="{ 'pb-20 lg:pb-0': !loadError, '**:outline-none': pointerFocus }"
@@ -168,7 +168,7 @@
       aria-hidden="true"
       class="pointer-events-none fixed top-20 bottom-0 -ml-60 hidden w-124 bg-radial-[farthest-side_at_50%_100%] from-fuchsia-100/90 lg:block dark:from-sky-700/10" />
 
-    <MenuNavbar v-if="!loadError" />
+    <MenuNavbar v-if="!loadError || modal" />
 
     <svg aria-hidden="true" class="pointer-events-none invisible fixed top-0 left-0 size-0">
       <defs>
@@ -224,12 +224,14 @@ import locales from '@/i18n/locales'
 import { hasPrepared, isScrollLocked, loadError } from '@/router/navigation'
 import { useNavigation } from '@/router/useNavigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
+import { useModals } from '@/utils/modals'
 import { indicatorTip } from '@/utils/socket'
 
 import MenuNavbar from '@/components/MenuNavbar.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
 const { route, isPreparing, changeLanguage } = useNavigation()
+const { modal } = useModals()
 const pointerFocus = ref(false)
 
 const clearPointerFocus = () => {
@@ -259,7 +261,7 @@ const adaPriceText = computed<string>((previous) => adaPrice.value ?? previous ?
 const marketCapText = computed<string>((previous) => marketCap.value ?? previous ?? '000000')
 
 watch(
-  () => hasPrepared.value && isScrollLocked.value,
+  () => hasPrepared.value && (isScrollLocked.value || modal.value !== undefined),
   (locked, _previous, onCleanup) => {
     if (locked) {
       const body = document.body
