@@ -629,7 +629,7 @@ const canChangeSelection = (state: PageState) => {
 
 const changeSelection = async (state: PageState, selection: PageSelection) => {
   const route = displayedRoute.value
-  if (Number(route.query.page ?? 1) > 1) {
+  if (!route.meta.tabs && Number(route.query.page ?? 1) > 1) {
     // The reset creates a new visit; the source retains its previous selection.
     const history = router.options.history
     await trackNavigation((operationId) =>
@@ -679,7 +679,13 @@ const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const tab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.tab : undefined))
 const loadingTab = computed(() => {
   const state = route.value.meta.tabs ? displayedPageState.value : undefined
-  return state?.loadingTab ?? (state?.isLoadingRows && state.rows === undefined ? state.tab : undefined)
+  const isLoadingInitial =
+    state?.isLoadingRows &&
+    state.rows === undefined &&
+    state.sortHandling === undefined &&
+    state.filterHandling === undefined &&
+    !state.isLoadingLimit
+  return state?.loadingTab ?? (isLoadingInitial ? state.tab : undefined)
 })
 const tabOrder = computed(() => (route.value.meta.tabs ? getActiveTabOrder(route.value.meta.tabs) : []))
 const preparing = computed(() => isPreparing.value)

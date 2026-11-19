@@ -6,6 +6,7 @@ import GoguenImage from '@/assets/images/goguen.webp'
 import ShelleyImage from '@/assets/images/shelley.webp'
 import VoltaireImage from '@/assets/images/voltaire.webp'
 
+import { blockSortKeyMap } from '@/utils/blocks'
 import { type PageVisit, numberedPage } from '@/utils/page'
 
 export const epochTabs = { scope: 'epoch', ids: ['blocks', 'transactions'] } as const
@@ -90,7 +91,11 @@ export const prepareEpochs = (visit: PageVisit, route: RouteLocationNormalizedLo
 }
 
 export const prepareEpoch = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
-  visit.prepareMain({ point: `epochs/${route.params.id}`, currency: true, tabs: { blocks: { currency: false } } })
+  visit.prepareMain({
+    point: `epochs/${route.params.id}`,
+    currency: true,
+    tabs: { blocks: { currency: false, sorting: { scope: 'epochs.blocks', keyMap: blockSortKeyMap } } },
+  })
 
 const epochImages = {
   byron: ByronImage,

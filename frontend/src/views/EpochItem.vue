@@ -16,7 +16,13 @@
       :label="`${t('epoch')} ${formatNumber(state.data.no)}`"
       @select="changeTab($event).catch(console.error)">
       <template #blocks>
-        <BlockTable :rows="state.rows ?? []" :loading="state.isLoadingRows && state.rows === undefined" />
+        <BlockTable
+          :rows="state.rows ?? []"
+          :loading="state.isLoadingRows && state.rows === undefined"
+          :sorting="state.sorting"
+          :sort-handling="state.sortHandling"
+          sortable
+          @sort="changeSort(state, $event).catch(console.error)" />
         <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
         <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
           {{ t('search.not_found') }}
@@ -48,7 +54,7 @@ import NetworkError from '@/components/NetworkError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
 const { state } = defineProps<{ state: PageState<EpochItemData, BlockRow> }>()
-const { tab, loadingTab, tabOrder, changeTab } = useNavigation()
+const { tab, loadingTab, tabOrder, changeTab, changeSort } = useNavigation()
 const dataCurrency = computed(() => state.dataCurrency ?? activeCurrency.value)
 const tabs = [
   { id: 'blocks', name: 'blocks', icon: MenuBlocksIcon },

@@ -102,7 +102,11 @@ const createRequestOwners = () => {
   }
 }
 
-type MainRequest = { point: string; currency: boolean; tabs?: Record<string, { currency: boolean }> }
+type MainRequest = {
+  point: string
+  currency: boolean
+  tabs?: Record<string, { currency: boolean; sorting?: SortSettings }>
+}
 
 type ListRequest = {
   point: string
@@ -251,13 +255,47 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     pendingRows = undefined
   }
 
+  const getRowsRequest = (): ListRequest | undefined => {
+    if (mainRequest) {
+      const tab = parameters.tab
+      const settings = mainRequest.tabs?.[tab ?? '']
+      if (tab && settings) {
+        return {
+          point: mainRequest.point,
+          query: { rows: tab },
+          currency: { main: mainRequest.currency, rows: settings.currency },
+          sorting: settings.sorting,
+        }
+      }
+    } else {
+      return listRequest
+    }
+  }
+
+  const prepareSorting = (settings: SortSettings | undefined) => {
+    if (settings) {
+      const { scope, keyMap } = settings
+      const saved = parameters.sorting
+      const sorting =
+        saved?.scope === scope && Object.hasOwn(keyMap, saved.key)
+          ? { key: saved.key, dir: saved.dir }
+          : getActiveSorting(settings)
+      restoreSorting(scope, sorting)
+      parameters.sorting = { scope, ...sorting }
+      return sorting
+    }
+  }
+
   const selectionQuery = (query: ListRequest['query']) => {
-    const sorting = listRequest?.sorting
+    const sorting = getRowsRequest()?.sorting
+    const selected = parameters.sorting
     const selectedQuery: ListRequest['query'] = {
       ...query,
       ...state.filters,
       limit: state.limit,
-      ...(sorting && state.sorting ? { sort: sorting.keyMap[state.sorting.key]!, dir: state.sorting.dir } : {}),
+      ...(sorting && selected?.scope === sorting.scope
+        ? { sort: sorting.keyMap[selected.key]!, dir: selected.dir }
+        : {}),
     }
     if (selectedQuery.page === 1) {
       delete selectedQuery.page
@@ -266,7 +304,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   }
 
   const loadList = async (
-    { point, query, currency: dependencies }: ListRequest,
+    { point, query, currency: dependencies, sorting }: ListRequest,
     mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' | 'tab' = 'initial',
     selection?: PageSelection
   ) => {
@@ -281,6 +319,10 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
     const append = mode === 'append'
     const targetTab = state.loadingTab
+    const targetSorting =
+      sorting && parameters.sorting?.scope === sorting.scope
+        ? { key: parameters.sorting.key, dir: parameters.sorting.dir }
+        : undefined
     if (withRows) {
       rowRequest = operation
       state.isLoadingMore = append
@@ -376,6 +418,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       if (operation.owns('rows')) {
         if (mode === 'tab') {
           state.tab = targetTab
+          state.sorting = targetSorting
           state.loadingTab = undefined
         }
         state.isLoadingMore = false
@@ -479,6 +522,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         }
         state.isLoadingRows = false
         state.isLoadingMore = false
+        state.sortHandling = undefined
         parameters.tab = tab
         saveVisitParameters(id, parameters)
       }
@@ -514,6 +558,11 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         return Promise.reject(new DOMException('Visit superseded', 'AbortError'))
       }
       mainRequest = request
+      if (initialPreparation === undefined) {
+        // Restore the visit's scope even if its page module or dictionary fails.
+        state.sorting = prepareSorting(getRowsRequest()?.sorting)
+        saveVisitParameters(id, parameters)
+      }
       if (initialPreparation === undefined || (request.currency && preparedCurrency !== activeCurrency.value)) {
         preparedCurrency = activeCurrency.value
         initialPreparation = loadList(
@@ -527,10 +576,16 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       return initialPreparation
     },
     prepareRows() {
-      const tab = parameters.tab
-      const settings = mainRequest?.tabs?.[tab ?? '']
-      if (active && mainRequest && mainPrepared && state.data && !state.errorCode && tab && settings) {
-        if (settings.currency && preparedRowsCurrency !== activeCurrency.value) {
+      const request = getRowsRequest()
+      if (active && mainRequest && tabPreparation === undefined) {
+        const sorting = prepareSorting(request?.sorting)
+        if (state.loadingTab === undefined) {
+          state.sorting = sorting
+        }
+        saveVisitParameters(id, parameters)
+      }
+      if (active && mainRequest && mainPrepared && state.data && !state.errorCode && request) {
+        if (request.currency.rows && preparedRowsCurrency !== activeCurrency.value) {
           tabPreparation = undefined
           if (state.loadingTab === undefined && state.rowsCurrency !== activeCurrency.value) {
             replaceRows({})
@@ -545,9 +600,8 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
             state.loadingTab !== undefined || state.rows === undefined
               ? loadList(
                   {
-                    point: mainRequest.point,
-                    query: { rows: tab, limit: state.limit },
-                    currency: { main: mainRequest.currency, rows: settings.currency },
+                    ...request,
+                    query: selectionQuery(request.query),
                   },
                   state.loadingTab === undefined ? 'rows' : 'tab'
                 )
@@ -555,9 +609,10 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         }
         return tabPreparation
       }
-      if (active && state.loadingTab !== undefined && !settings) {
+      if (active && state.loadingTab !== undefined && !request) {
         replaceRows({})
-        state.tab = tab
+        state.tab = parameters.tab
+        state.sorting = undefined
         state.loadingTab = undefined
       }
       return Promise.resolve(state)
@@ -569,15 +624,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       if (initialPreparation === undefined) {
         listRequest = request
         if (request.sorting) {
-          const { scope, keyMap } = request.sorting
-          const saved = parameters.sorting
-          const sorting =
-            saved?.scope === scope && Object.hasOwn(keyMap, saved.key)
-              ? { key: saved.key, dir: saved.dir }
-              : getActiveSorting(request.sorting)
-          state.sorting = sorting
-          restoreSorting(scope, sorting)
-          parameters.sorting = { scope, ...sorting }
+          state.sorting = prepareSorting(request.sorting)
         }
         if (request.filters) {
           const { scope } = request.filters
@@ -623,13 +670,14 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       return initialPreparation!
     },
     selectSort(key: string) {
-      if (active && listRequest?.sorting && state.sorting && Object.hasOwn(listRequest.sorting.keyMap, key)) {
+      const settings = getRowsRequest()?.sorting
+      if (active && settings && state.sorting && Object.hasOwn(settings.keyMap, key)) {
         const sorting: Sorting = {
           key,
           dir: key === state.sorting.key ? (state.sorting.dir === 'asc' ? 'desc' : 'asc') : state.sorting.dir,
         }
         // Save the explicit choice before a possible page reset creates a new visit.
-        selectSorting(listRequest.sorting.scope, sorting)
+        selectSorting(settings.scope, sorting)
         return sorting
       }
     },
@@ -659,21 +707,24 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
     },
     async changeSelection(selection: PageSelection) {
-      if (active && listRequest) {
+      const request = getRowsRequest()
+      if (active && request) {
         if ('limit' in selection) {
           state.limit = selection.limit
           parameters.limit = selection.limit
-        } else if ('sorting' in selection && listRequest.sorting) {
+        } else if ('sorting' in selection && request.sorting) {
           state.sorting = selection.sorting
-          parameters.sorting = { scope: listRequest.sorting.scope, ...selection.sorting }
-        } else if ('filters' in selection && listRequest.filters) {
+          parameters.sorting = { scope: request.sorting.scope, ...selection.sorting }
+        } else if ('filters' in selection && request.filters) {
           state.filters = selection.filters
-          parameters.filters = { scope: listRequest.filters.scope, values: selection.filters }
+          parameters.filters = { scope: request.filters.scope, values: selection.filters }
         }
         saveVisitParameters(id, parameters)
-        listRequest = { ...listRequest, query: { ...listRequest.query, page: 1 } }
+        if (listRequest) {
+          listRequest = { ...listRequest, query: { ...listRequest.query, page: 1 } }
+        }
         // Every sort activation replaces the list, including columns sharing an API key.
-        await loadList({ ...listRequest, query: selectionQuery(listRequest.query) }, 'replace', selection)
+        await loadList({ ...request, query: selectionQuery(listRequest?.query ?? request.query) }, 'replace', selection)
       }
     },
     async loadMore() {
