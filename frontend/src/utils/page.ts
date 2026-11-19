@@ -23,6 +23,7 @@ import { acceptHttpTip } from '@/utils/socket'
 import { recordSync } from '@/utils/sync'
 
 export type PageState<Data = unknown, Row = unknown> = {
+  tab?: string
   limit: Limit
   sorting?: Sorting
   filters?: Filters
@@ -122,6 +123,7 @@ let currentVisit: PageVisit | undefined
 const pageSnapshots = new Map<string, PageState>()
 const snapshotLimit = 6
 type VisitParameters = {
+  tab?: string
   limit?: Limit
   sorting?: Sorting & { scope: string }
   filters?: { scope: string; values: Filters }
@@ -137,13 +139,16 @@ const saveVisitParameters = (id: string, parameters: VisitParameters) => {
   }
 }
 
-const restoreVisitParameters = (id: string, usesApi: boolean) => {
+const readVisitParameters = (id: string) => {
   let parameters = visitParameters.get(id)
   if (parameters === undefined) {
     parameters = {}
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(`navigation.visit.${id}`) ?? 'null')
       if (typeof saved === 'object' && saved !== null) {
+        if ('tab' in saved && typeof saved.tab === 'string') {
+          parameters.tab = saved.tab
+        }
         if ('limit' in saved) {
           parameters.limit = limitList.find((limit) => limit === saved.limit)
         }
@@ -182,7 +187,16 @@ const restoreVisitParameters = (id: string, usesApi: boolean) => {
     } catch {
       // Missing or invalid visit parameters use the active application setting.
     }
+    visitParameters.set(id, parameters)
   }
+  return parameters
+}
+
+export const readVisitTab = (id: unknown) =>
+  typeof id === 'string' && id.length > 0 ? readVisitParameters(id).tab : undefined
+
+const restoreVisitParameters = (id: string, usesApi: boolean) => {
+  const parameters = readVisitParameters(id)
   if (usesApi) {
     parameters.limit ??= activeLimit.value
     activeLimit.value = parameters.limit
@@ -197,6 +211,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   // An interrupted append, in contrast, keeps its already displayed portions.
   const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows
   const state = shallowReactive<PageState>({
+    tab: parameters.tab,
     data: snapshot?.data,
     dataCurrency: snapshot?.dataCurrency,
     errorCode: snapshot?.errorCode,
@@ -431,6 +446,13 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   return {
     id,
     state,
+    selectTab(tab: string | undefined) {
+      if (active && state.tab !== tab) {
+        state.tab = tab
+        parameters.tab = tab
+        saveVisitParameters(id, parameters)
+      }
+    },
     refresh,
     get currency() {
       return listRequest?.currency
@@ -622,6 +644,12 @@ export const retainPageVisit = (id: string) => {
 }
 
 export const getPageCurrencyDependencies = () => currentVisit?.currency
+
+export const selectPageTab = (state: PageState, tab: string | undefined) => {
+  if (currentVisit?.state === state) {
+    currentVisit.selectTab(tab)
+  }
+}
 
 export const loadMoreRows = async (state: PageState) => {
   // A retained view must never append to the newer visit, even at the same URL.

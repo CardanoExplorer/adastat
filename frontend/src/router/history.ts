@@ -14,7 +14,7 @@ const createPageStateId = () => {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16).padStart(8, '0')).join('')
 }
 
-export const createNavigationHistory = (base: string, normalize: (to: string) => string) => {
+export const createNavigationHistory = (base: string, normalize: (to: string, pageStateId?: string) => string) => {
   const history = createWebHistory(base)
   const { push, replace, listen } = history
   let initial = true
@@ -44,8 +44,8 @@ export const createNavigationHistory = (base: string, normalize: (to: string) =>
   history.listen = (listener) =>
     listen((to, from, info) => {
       const context = captureNavigation('history', history)
-      const destination = normalize(to)
       const pageStateId = readPageStateId(history.state.pageStateId)
+      const destination = normalize(to, pageStateId)
       if (destination !== to || pageStateId === undefined) {
         // Normalize this traversed entry before Router starts its navigation. This
         // remains the same history operation, with its captured restoration target.

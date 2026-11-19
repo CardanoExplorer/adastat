@@ -8,6 +8,8 @@ import VoltaireImage from '@/assets/images/voltaire.webp'
 
 import { type PageVisit, numberedPage } from '@/utils/page'
 
+export const epochTabs = { scope: 'epoch', ids: ['blocks', 'transactions'] } as const
+
 export type EpochData = { epoch_no: number; epoch_slot_no: number | null; slot_no: number }
 export const epochAmountFields = [
   'tx_amount',

@@ -95,6 +95,25 @@ export type Filters = Record<string, string>
 export type FilterSettings = { scope: string; options: Record<string, readonly string[]> }
 const activeFilters = new Map<string, Filters>()
 
+export type TabSettings = { scope: string; ids: readonly string[] }
+const activeTabOrders = new Map<string, string[]>()
+
+export const getActiveTabOrder = ({ scope, ids }: TabSettings) => {
+  let order = activeTabOrders.get(scope)
+  if (order === undefined) {
+    let saved: unknown
+    try {
+      saved = JSON.parse(readPreference(`${scope}.tabs`) ?? 'null')
+    } catch {
+      // An invalid preference leaves the view's default order available.
+    }
+    order = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+    activeTabOrders.set(scope, order)
+  }
+  // Retain unavailable IDs in memory so a later view can use the same saved order.
+  return [...new Set([...order.filter((id) => ids.includes(id)), ...ids])]
+}
+
 export const normalizeFilters = ({ options }: FilterSettings, value: unknown): Filters => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return {}

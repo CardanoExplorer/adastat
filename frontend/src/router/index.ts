@@ -1,10 +1,10 @@
 import { type Component, defineComponent, h } from 'vue'
-import { type RouteMeta, createRouter } from 'vue-router'
+import { type RouteMeta, START_LOCATION, createRouter } from 'vue-router'
 import { onRouteRendered } from 'vue-router/experimental'
 
 import locales from '@/i18n/locales'
 import { prepareBlocks } from '@/utils/blocks'
-import { prepareEpochs } from '@/utils/epochs'
+import { epochTabs, prepareEpochs } from '@/utils/epochs'
 import { prepareGovActions } from '@/utils/gov-actions'
 
 import PageLoadError from '@/components/PageLoadError.vue'
@@ -15,16 +15,15 @@ import {
   completeNavigation,
   displayedPageState,
   displayedPageStateId,
-  languageParams,
   loadError,
+  normalizePage,
   prepareNavigation,
-  resolvePage,
 } from './navigation'
 
 const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
-const lazyPage = (view?: string, prepareData?: RouteMeta['prepareData']) => {
+const lazyPage = (view?: string, prepareData?: RouteMeta['prepareData'], tabs?: RouteMeta['tabs']) => {
   let page: Component | undefined
 
   return {
@@ -45,6 +44,7 @@ const lazyPage = (view?: string, prepareData?: RouteMeta['prepareData']) => {
       },
     }),
     meta: {
+      tabs,
       prepareData,
       async preparePage() {
         if (view) {
@@ -59,10 +59,10 @@ if ('scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual'
 }
 
-const history = createNavigationHistory(import.meta.env.BASE_URL, (to) => {
-  const route = router.resolve(to)
-  return route.name && (route.params.lang ?? '') !== languageParams.value.lang ? resolvePage(to).fullPath : to
-})
+const history = createNavigationHistory(
+  import.meta.env.BASE_URL,
+  (to, pageStateId) => normalizePage(to, pageStateId).fullPath
+)
 const router = createRouter({
   history,
   routes: [
@@ -76,7 +76,7 @@ const router = createRouter({
         {
           path: 'epochs/:id(0|[1-9]\\d*)',
           name: 'epoch',
-          ...lazyPage('EpochItem'),
+          ...lazyPage('EpochItem', undefined, epochTabs),
         },
         {
           path: 'governances',
@@ -90,13 +90,13 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
-  if (to.name && (to.params.lang ?? '') !== languageParams.value.lang) {
+router.beforeEach((to, from) => {
+  const destination = normalizePage(to.fullPath, from === START_LOCATION ? history.state.pageStateId : undefined)
+  if (destination.fullPath !== to.fullPath) {
     return {
-      name: to.name,
-      params: { ...to.params, ...languageParams.value },
-      query: to.query,
-      hash: to.hash,
+      path: destination.path,
+      query: destination.query,
+      hash: destination.hash,
     }
   }
 })

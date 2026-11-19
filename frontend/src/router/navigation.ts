@@ -21,24 +21,27 @@ import {
   getPageCurrencyDependencies,
   numberedPage,
   preparePageVisit,
+  readVisitTab,
   retainPageVisit,
   selectPageFilter,
   selectPageSort,
+  selectPageTab,
 } from '@/utils/page'
-import { limitList, selectLimit } from '@/utils/settings'
+import { type TabSettings, getActiveTabOrder, limitList, selectLimit } from '@/utils/settings'
 import { displayPreparedTip, prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
   interface RouteMeta {
+    tabs?: TabSettings
     preparePage?: () => Promise<void>
     prepareData?: (visit: PageVisit, route: RouteLocationNormalizedLoaded) => Promise<PageState>
   }
 }
 
 type ScrollPosition = { left: number; top: number }
-type ScrollTarget = ScrollPosition & { tableHeaderTop?: number }
+type ScrollTarget = ScrollPosition & { tableHeaderTop?: number; tabBarTop?: number }
 export type NavigationIntent =
-  'initial' | 'page' | 'refresh' | 'language' | 'currency' | 'history' | 'selection' | 'modal'
+  'initial' | 'page' | 'refresh' | 'language' | 'currency' | 'history' | 'selection' | 'tab' | 'modal'
 export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget; operationId?: number }
 export type NavigationResult = 'ready' | 'cancelled'
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
@@ -117,11 +120,12 @@ const saveScrollPosition = (position: number, scroll: ScrollTarget) => {
 }
 
 const resolveScrollTarget = (target: ScrollTarget): ScrollPosition => {
-  const header = document.querySelector('main [data-table-header]')
+  const anchor = document.querySelector(
+    target.tabBarTop === undefined ? 'main [data-table-header]' : 'main [data-tab-bar]'
+  )
+  const anchorTop = target.tabBarTop ?? target.tableHeaderTop
   const top =
-    target.tableHeaderTop !== undefined && header
-      ? window.scrollY + header.getBoundingClientRect().top - target.tableHeaderTop
-      : target.top
+    anchorTop !== undefined && anchor ? window.scrollY + anchor.getBoundingClientRect().top - anchorTop : target.top
   return { left: target.left, top: Math.max(0, top) }
 }
 
@@ -132,6 +136,15 @@ const captureTableScroll = (): ScrollTarget => {
     const siteHeaderBottom = document.querySelector('#page > header')?.getBoundingClientRect().bottom ?? 0
     scroll.tableHeaderTop = Math.max(header.getBoundingClientRect().top, siteHeaderBottom)
     scroll.top = resolveScrollTarget(scroll).top
+  }
+  return scroll
+}
+
+const captureTabScroll = (): ScrollTarget => {
+  const scroll: ScrollTarget = { left: window.scrollX, top: window.scrollY }
+  const bar = document.querySelector('main [data-tab-bar]')
+  if (bar) {
+    scroll.tabBarTop = bar.getBoundingClientRect().top
   }
   return scroll
 }
@@ -161,6 +174,9 @@ const getScrollPosition = (position: number): ScrollTarget | undefined => {
         Number.isFinite(saved.tableHeaderTop)
       ) {
         scroll.tableHeaderTop = saved.tableHeaderTop
+      }
+      if ('tabBarTop' in saved && typeof saved.tabBarTop === 'number' && Number.isFinite(saved.tabBarTop)) {
+        scroll.tabBarTop = saved.tabBarTop
       }
       scrollPositions.set(position, scroll)
       return scroll
@@ -192,6 +208,8 @@ export const captureNavigation = (intent: NavigationIntent, history: RouterHisto
       canCaptureScroll && displayedPosition === history.state.position ? currentScroll : (pending?.scroll ?? scroll)
   } else if (intent === 'selection') {
     scroll = captureTableScroll()
+  } else if (intent === 'tab') {
+    scroll = captureTabScroll()
   }
   return { intent, scroll }
 }
@@ -261,6 +279,12 @@ export const prepareSelection = async (state: PageState, load: () => Promise<voi
   }
 }
 
+const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
+  const order = getActiveTabOrder(tabs)
+  const requested = savedTab ?? hash.slice(1)
+  return order.includes(requested) ? requested : order[0]
+}
+
 export const prepareNavigation = async (
   to: RouteLocationNormalizedLoaded,
   history: RouterHistory,
@@ -277,6 +301,27 @@ export const prepareNavigation = async (
   const position = history.state.position as number
   const modal = readModal(history.state.modal)
   activeModal.value = modal
+
+  if (context.intent === 'tab' && pending?.pageStateId === pageStateId && displayedPageState.value) {
+    const navigation = { ...pending, ...context, route: to, position, modal, operationId: context.operationId }
+    pending = navigation
+    selectPageTab(displayedPageState.value, to.hash.slice(1) || undefined)
+    displayedPosition = position
+    displayedRoute.value = to
+    displayedModal.value = modal
+    saveScrollPosition(position, navigation.scroll)
+    await nextTick()
+    if (pending === navigation && navigation.route === to) {
+      const scroll = resolveScrollTarget(navigation.scroll)
+      window.scrollTo({ ...scroll, behavior: 'instant' })
+      navigation.scroll = scroll
+      saveScrollPosition(position, scroll)
+      if (context.operationId !== undefined) {
+        navigationOperations.get(context.operationId)?.('ready')
+      }
+    }
+    return
+  }
 
   if (pending?.pageStateId === pageStateId && (context.intent === 'modal' || context.intent === 'history')) {
     // Modal history shares the live visit, including unfinished preparation and
@@ -331,6 +376,9 @@ export const prepareNavigation = async (
     navigation.intent === 'refresh',
     to.meta.prepareData !== undefined
   )
+  if (to.meta.tabs) {
+    visit.selectTab(resolveTab(to.meta.tabs, to.hash, visit.state.tab))
+  }
   if (context.intent === 'currency' || pendingSelection?.state !== visit.state) {
     pendingSelection = undefined
   }
@@ -366,7 +414,7 @@ export const prepareNavigation = async (
       applyLanguage(messages)
       loadError.value = undefined
       displayedPageStateId.value = navigation.pageStateId
-      displayedPageState.value = pageState
+      displayedPageState.value = pageState ?? (to.meta.tabs ? visit.state : undefined)
       displayedModal.value = navigation.modal
       displayedRoute.value = navigation.route
       hasPrepared.value = true
@@ -376,7 +424,7 @@ export const prepareNavigation = async (
       loadError.value = { kind: errorKind, locale }
       document.documentElement.lang = locale.code
       displayedPageStateId.value = navigation.pageStateId
-      displayedPageState.value = to.meta.prepareData ? visit.state : undefined
+      displayedPageState.value = to.meta.prepareData || to.meta.tabs ? visit.state : undefined
       displayedModal.value = navigation.modal
       displayedRoute.value = navigation.route
       hasPrepared.value = true
@@ -433,10 +481,19 @@ export const resolvePage = (to: PageLocation, currentLocation = displayedRoute.v
     : resolved
 }
 
+export const normalizePage = (to: string, pageStateId?: unknown) => {
+  const route = resolvePage(to)
+  if (route.meta.tabs && route.hash) {
+    const tab = resolveTab(route.meta.tabs, route.hash, readVisitTab(pageStateId))
+    return router.resolve({ path: route.path, query: route.query, hash: tab ? `#${tab}` : '' })
+  }
+  return route
+}
+
 export const openPage = async (to: PageLocation) => {
   const history = router.options.history
-  const destination = resolvePage(to)
-  const sameUrl = destination.fullPath === resolvePage(router.currentRoute.value.fullPath).fullPath
+  const destination = normalizePage(resolvePage(to).fullPath)
+  const sameUrl = destination.fullPath === normalizePage(router.currentRoute.value.fullPath).fullPath
   const refresh = sameUrl && !history.state.modal
   // force bypasses Router's duplicate suppression. replace preserves the visit
   // and Forward history; other page links start a distinct visit through push.
@@ -493,6 +550,30 @@ export const changeCurrency = async (code: string) => {
   }
 }
 
+export const changeTab = async (id: string): Promise<NavigationResult> => {
+  const route = displayedRoute.value
+  const state = displayedPageState.value
+  if (
+    state &&
+    route.meta.tabs &&
+    !isPreparing.value &&
+    !loadError.value &&
+    id !== state.tab &&
+    getActiveTabOrder(route.meta.tabs).includes(id)
+  ) {
+    const history = router.options.history
+    return trackNavigation((operationId) =>
+      router.replace({
+        path: route.path,
+        query: route.query,
+        hash: `#${id}`,
+        state: { navigation: { ...captureNavigation('tab', history), operationId } },
+      })
+    )
+  }
+  return 'cancelled'
+}
+
 const canChangeSelection = (state: PageState) => {
   return displayedPageState.value === state && !isPreparing.value && !loadError.value
 }
@@ -546,17 +627,22 @@ export const changeFilter = async (state: PageState, key: string, value: string)
 
 const route = computed(() => displayedRoute.value)
 const page = computed(() => numberedPage(route.value.query.page) ?? 1)
+const tab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.tab : undefined))
+const tabOrder = computed(() => (route.value.meta.tabs ? getActiveTabOrder(route.value.meta.tabs) : []))
 const preparing = computed(() => isPreparing.value)
 
 // UI reads the displayed page; Vue Router retains its own URL and navigation lifecycle.
 export const useNavigation = () => ({
   route,
   page,
+  tab,
+  tabOrder,
   isPreparing: preparing,
   resolve: (to: PageLocation) => resolvePage(to),
   openPage,
   changeLanguage,
   changeCurrency,
+  changeTab,
   changeLimit,
   changeSort,
   changeFilter,
