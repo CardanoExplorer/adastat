@@ -293,37 +293,31 @@ const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
   return order.includes(requested) ? requested : order[0]
 }
 
-const prepareRows = (state: PageState, context: NavigationContext) => {
-  const preparation = preparePageRows(state)
-  if (state.isLoadingRows && (context.intent === 'tab' || (context.intent === 'history' && state.rows === undefined))) {
-    const restoration = { state, scroll: context.scroll, ready: false }
-    pendingRowsScroll = restoration
+const prepareRows = async (state: PageState) => {
+  const restoration = pendingRowsScroll
+  await preparePageRows(state)
+  if (restoration?.state === state && pendingRowsScroll === restoration) {
     // Restore scroll only after the requested panel's rows or error are rendered.
     // Keep the original target through modal or language changes during loading.
-    return preparation.then(async () => {
-      if (pendingRowsScroll === restoration) {
-        restoration.ready = true
-        await nextTick()
-        if (
-          pendingRowsScroll === restoration &&
-          displayedPageState.value === state &&
-          !isPreparing.value &&
-          !loadError.value
-        ) {
-          const scroll = resolveScrollTarget(restoration.scroll)
-          window.scrollTo({ ...scroll, behavior: 'instant' })
-          if (displayedPosition !== undefined) {
-            saveScrollPosition(displayedPosition, scroll)
-          }
-          if (pending) {
-            pending.scroll = scroll
-          }
-          pendingRowsScroll = undefined
-        }
+    restoration.ready = true
+    await nextTick()
+    if (
+      pendingRowsScroll === restoration &&
+      displayedPageState.value === state &&
+      !isPreparing.value &&
+      !loadError.value
+    ) {
+      const scroll = resolveScrollTarget(restoration.scroll)
+      window.scrollTo({ ...scroll, behavior: 'instant' })
+      if (displayedPosition !== undefined) {
+        saveScrollPosition(displayedPosition, scroll)
       }
-    })
+      if (pending) {
+        pending.scroll = scroll
+      }
+      pendingRowsScroll = undefined
+    }
   }
-  return preparation
 }
 
 export const prepareNavigation = async (
@@ -346,26 +340,17 @@ export const prepareNavigation = async (
   if (context.intent === 'tab' && pending?.pageStateId === pageStateId && displayedPageState.value) {
     const navigation = { ...pending, ...context, route: to, position, modal, operationId: context.operationId }
     pending = navigation
-    pendingRowsScroll = undefined
+    pendingRowsScroll = { state: displayedPageState.value, scroll: context.scroll, ready: false }
     selectPageTab(displayedPageState.value, to.hash.slice(1) || undefined)
-    const rows = prepareRows(displayedPageState.value, context)
-    const loading = displayedPageState.value.isLoadingRows
+    const rows = prepareRows(displayedPageState.value)
     displayedPosition = position
     displayedRoute.value = to
     displayedModal.value = modal
     saveScrollPosition(position, navigation.scroll)
     await rows
     await nextTick()
-    if (pending === navigation) {
-      if (!loading) {
-        const scroll = resolveScrollTarget(navigation.scroll)
-        window.scrollTo({ ...scroll, behavior: 'instant' })
-        navigation.scroll = scroll
-        saveScrollPosition(navigation.position, scroll)
-      }
-      if (context.operationId !== undefined) {
-        navigationOperations.get(context.operationId)?.('ready')
-      }
+    if (pending === navigation && context.operationId !== undefined) {
+      navigationOperations.get(context.operationId)?.('ready')
     }
     return
   }
@@ -429,7 +414,11 @@ export const prepareNavigation = async (
   if (context.intent === 'currency' || pendingSelection?.state !== visit.state) {
     pendingSelection = undefined
   }
-  if (pendingRowsScroll?.state !== visit.state) {
+  if (context.intent === 'history' && to.meta.tabs) {
+    // Register restoration before modules, translations, or main data can fail.
+    // Recovery can start rows under another intent while keeping this visit's target.
+    pendingRowsScroll = { state: visit.state, scroll: context.scroll, ready: false }
+  } else if (pendingRowsScroll?.state !== visit.state) {
     pendingRowsScroll = undefined
   }
   if (context.intent === 'currency' && displayedPageState.value === visit.state) {
@@ -463,7 +452,7 @@ export const prepareNavigation = async (
     if (generation === currentGeneration) {
       applyLanguage(messages)
       loadError.value = undefined
-      void prepareRows(visit.state, context)
+      void prepareRows(visit.state)
       displayedPageStateId.value = navigation.pageStateId
       displayedPageState.value = pageState ?? (to.meta.tabs ? visit.state : undefined)
       displayedModal.value = navigation.modal
