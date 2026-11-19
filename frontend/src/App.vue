@@ -6,8 +6,7 @@
     :aria-busy="isPreparing"
     class="mx-auto flex min-h-dvh max-w-480 flex-col"
     :class="{ 'pb-20 lg:pb-0': !loadError, '**:outline-none': pointerFocus }"
-    @pointerdown.capture="pointerFocus = true"
-    @keydown.capture="pointerFocus = false">
+    @pointerdown.capture="pointerFocus = true">
     <header v-if="!loadError" class="sticky top-0 z-70 mb-1 lg:m-0">
       <div
         aria-hidden="true"
@@ -208,7 +207,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref, shallowReactive, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue'
 import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 
@@ -233,6 +232,15 @@ import MenuNavbar from '@/components/MenuNavbar.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
 const pointerFocus = ref(false)
+
+const clearPointerFocus = () => {
+  pointerFocus.value = false
+}
+
+// Navigation can leave focus on body, outside the page's event path.
+onMounted(() => document.addEventListener('keydown', clearPointerFocus, true))
+onUnmounted(() => document.removeEventListener('keydown', clearPointerFocus, true))
+
 const currentLocale = computed(
   () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
 )
