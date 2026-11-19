@@ -102,7 +102,9 @@ function restoreVisitLimit(id: string) {
 function createPageVisit(id: string) {
   const state = shallowReactive<PageState>({ limit: restoreVisitLimit(id), pageCount: 1, isLoadingMore: false })
   const requests = createRequestOwners()
-  let preparation: Promise<PageState> | undefined
+  // Only initial data preparation gates the visit's display. Later table operations
+  // keep their own loading state and request ownership without extending this promise.
+  let initialPreparation: Promise<PageState> | undefined
   let listRequest: ListRequest | undefined
   let active = true
 
@@ -209,19 +211,18 @@ function createPageVisit(id: string) {
       if (!active) {
         return Promise.reject(new DOMException('Visit superseded', 'AbortError'))
       }
-      if (preparation === undefined) {
+      if (initialPreparation === undefined) {
         listRequest = request
-        preparation = loadList(request)
+        initialPreparation = loadList(request)
       }
-      return preparation
+      return initialPreparation
     },
     async changeLimit(limit: Limit) {
       if (active && listRequest) {
         state.limit = limit
         saveVisitLimit(id, limit)
         listRequest = { ...listRequest, query: { ...listRequest.query, limit, page: 1 } }
-        preparation = loadList(listRequest, 'replace')
-        await preparation
+        await loadList(listRequest, 'replace')
       }
     },
     async loadMore() {
