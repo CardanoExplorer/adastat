@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { shallowRef } from 'vue'
 
 import locales from './locales'
 import type dictionary from './locales/en'
@@ -15,11 +15,9 @@ type TextKeys<T> = {
 
 export type I18nKey = TextKeys<typeof dictionary>
 type Dictionary = { [key: string]: string | string[] | Dictionary }
-type Locale = (typeof locales)[number]
+export type Locale = (typeof locales)[number]
 
 export const activeLocale = shallowRef<Locale>(locales[0])
-export const failedLocale = shallowRef<Locale>()
-export const isLoadingLocale = ref(false)
 
 const messages = shallowRef<Record<string, string>>(Object.create(null))
 const dictionaries = new Map<Locale['code'], Promise<Record<string, string>>>()
@@ -58,10 +56,7 @@ function flattenMessages(values: Dictionary, prefix = '', result: Record<string,
   return result
 }
 
-export async function prepareLanguage() {
-  const locale = activeLocale.value
-  isLoadingLocale.value = true
-
+export async function prepareLanguage(locale: Locale) {
   try {
     let pending = dictionaries.get(locale.code)
     if (!pending) {
@@ -69,24 +64,16 @@ export async function prepareLanguage() {
       dictionaries.set(locale.code, pending)
     }
 
-    const prepared = await pending
-    if (activeLocale.value === locale) {
-      messages.value = prepared
-      failedLocale.value = undefined
-      document.documentElement.lang = locale.code
-    }
+    return await pending
   } catch (error) {
     dictionaries.delete(locale.code)
-    if (activeLocale.value === locale) {
-      failedLocale.value = locale
-      document.documentElement.lang = locale.code
-      console.error(error)
-    }
-  } finally {
-    if (activeLocale.value === locale) {
-      isLoadingLocale.value = false
-    }
+    throw error
   }
+}
+
+export function applyLanguage(locale: Locale, prepared: Record<string, string>) {
+  messages.value = prepared
+  document.documentElement.lang = locale.code
 }
 
 export function t(key: I18nKey): string {

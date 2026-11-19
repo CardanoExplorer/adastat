@@ -1,11 +1,11 @@
-import { computed } from 'vue'
+import { computed, defineComponent, h } from 'vue'
+import type { Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
-import { activeLocale, prepareLanguage, selectLanguage } from '@/i18n'
+import { activeLocale, selectLanguage } from '@/i18n'
 import locales from '@/i18n/locales'
 
-import AboutUs from '@/views/AboutUs.vue'
-import HomePage from '@/views/HomePage.vue'
+import { captureNavigationScroll, prepareNavigation, setNavigationScroll, whenNavigationReady } from './navigation'
 
 const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 
@@ -13,21 +13,42 @@ const languageParams = computed(() => ({
   lang: activeLocale.value.code === 'en' ? '' : activeLocale.value.code,
 }))
 
+// Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
+function lazyPage(load: () => Promise<{ default: Component }>) {
+  let page: Component | undefined
+
+  return {
+    component: defineComponent({
+      name: 'RoutePage',
+      setup: () => () => (page ? h(page) : null),
+    }),
+    meta: {
+      async preparePage() {
+        page = (await load()).default
+      },
+    },
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: languagePrefix,
       children: [
-        { path: '', name: 'HomePage', component: HomePage },
-        { path: 'about', name: 'AboutUs', component: AboutUs },
+        { path: '', name: 'HomePage', ...lazyPage(() => import('@/views/HomePage.vue')) },
+        { path: 'about', name: 'AboutUs', ...lazyPage(() => import('@/views/AboutUs.vue')) },
       ],
     },
   ],
+  scrollBehavior(to, _from, savedPosition) {
+    setNavigationScroll(to, savedPosition)
+    return false
+  },
 })
 
-router.beforeEach((to) => {
-  if (to.name && to.params.lang !== languageParams.value.lang) {
+router.beforeEach((to, from) => {
+  if (to.name && (to.params.lang ?? '') !== languageParams.value.lang) {
     return {
       name: to.name,
       params: { ...to.params, ...languageParams.value },
@@ -36,6 +57,14 @@ router.beforeEach((to) => {
       // Back/Forward has already moved to this entry; correct it without adding a Back step.
       ...(router.options.history.location === to.fullPath ? { replace: true } : {}),
     }
+  } else {
+    captureNavigationScroll(to, from, router.options.history)
+  }
+})
+
+router.afterEach((to, _from, failure) => {
+  if (!failure) {
+    void prepareNavigation(to, router.options.history)
   }
 })
 
@@ -52,7 +81,7 @@ export async function changeLanguage(code: string) {
     })
 
     if (!failure && activeLocale.value === locale) {
-      await prepareLanguage()
+      await whenNavigationReady()
     }
   }
 }

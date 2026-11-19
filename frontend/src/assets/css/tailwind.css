@@ -2,4 +2,18 @@
 
 @theme {
   --font-sans: Montserrat, 'Noto Color Emoji', sans-serif;
+  --animate-loadbar-indicator: loadbarIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+
+  @keyframes loadbarIndicator {
+    0% {
+      transform: translateX(-100%);
+    }
+    50% {
+      transform: translateX(25%);
+    }
+    90%,
+    to {
+      transform: translateX(100%);
+    }
+  }
 }

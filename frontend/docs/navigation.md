@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Initial application loading, typed text translations, and initial language selection with dictionary-load recovery are implemented on Home and About. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading, typed text translations, language selection with dictionary-load recovery, and shared navigation preparation are implemented on Home and About. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1062,7 +1062,7 @@ Status: cleanup completed and checked on 2026-11-03.
 
 Agreed behavior: on initial entry and reload, show an opaque overlay before application scripts and styles finish loading, and retain it until the prepared page or an error is visible. Follow the system color scheme. Keep the overlay static; animation is deferred. If the entry JavaScript cannot load, show a message advising the user to reload, without a button. Ordinary SPA transitions do not show this initial overlay again.
 
-Status: implemented and checked on Home and About. Navigation overlays and the remaining S01 behavior require separate agreement before implementation.
+Status: implemented and checked on Home and About. Navigation overlays are covered by the shared-preparation step below; the initial overlay remains static.
 
 Check `/` and `/about` with the browser cache disabled, in development and production, on mobile and desktop, and in both color schemes. Delay the entry JavaScript or application CSS: only the static overlay should be visible until loading finishes. Block the entry JavaScript and reload: the overlay should show the reload advice without a button. Remove the block and reload to recover.
 
@@ -1080,13 +1080,23 @@ Agreed behavior: on entry and reload, choose the valid saved language, then the 
 
 The language-load error uses the selected language's bundled text, a reload button, and a native selector with the supported languages' native names. Selecting another language saves the explicit choice immediately and replaces the language prefix for the same destination. Repeated failures retain both recovery actions. Storage failures do not prevent selection or recovery. The entry-JavaScript error remains the static reload advice without a button.
 
-Status: implemented and checked on Home and About. The ordinary language selector and navigation overlay are deferred; this step only exposes language selection through dictionary-error recovery. Page-state records, other routes, API data, and the complete S01 acceptance scenarios remain unverified.
+Status: implemented and checked on Home and About. The ordinary language selector is deferred; language selection is exposed through dictionary-error recovery and can also be checked through the console in development. Page-state records, other routes, API data, and the complete S01 acceptance scenarios remain unverified.
 
-Check all supported languages, saved/URL/default precedence, unavailable storage, and the absence of automatic preference writes or extra history entries. Delay and fail dictionaries: verify early URL normalization, the initial overlay, native recovery controls, repeated failures, and recovery to another language. Change the recovery selection while another dictionary is pending and verify that its late result cannot replace the latest selection. Check Back/Forward during loading and after reload, and language independence between running tabs. Repeat in production, on mobile, with keyboard navigation, and in both color schemes.
+Check all supported languages, saved/URL/default precedence, unavailable storage, and the absence of automatic preference writes or extra history entries. Delay and fail dictionaries: verify early URL normalization, the initial overlay, native recovery controls, repeated failures, and recovery to another language. Programmatically change the recovery selection while another dictionary is pending and verify that its late result cannot replace the latest selection. Check Back/Forward during loading and after reload, and language independence between running tabs. Repeat in production, on mobile, with keyboard navigation, and in both color schemes.
+
+### Shared navigation preparation
+
+Agreed behavior: Home/About transitions, Back/Forward, and language changes share the preparation overlay. Update the URL before loading page modules and dictionaries. Keep the mounted interface, its route context, language, and scroll beneath the translucent overlay, with application controls blocked. Use the previous top loading bar from `main`; keep the initial opaque overlay static. Reveal the prepared destination or its load error without another history operation. A superseded preparation cannot change the display, scroll, or overlay. Cached transitions need no artificial delay.
+
+Page-module errors offer reload in the target language without depending on a dictionary; dictionary errors also offer another language. Language-only changes preserve the page instance and scroll. Ordinary page navigation reveals at the top, while Back/Forward restores the displayed entry's saved position; an interrupted destination must not capture the retained source page's scroll.
+
+Status: implemented and checked on Home and About in development and production. There are no API requests or application WebSockets. Visit records, page snapshots, matching-URL refresh, other routes, and the complete S01 acceptance scenarios remain deferred.
+
+Check delayed and failed page modules and dictionaries, including both completion orders, Back/Forward during preparation, reload at the pending destination, and late results from abandoned transitions. Verify early URL changes, retained headings and active links, blocked pointer/keyboard controls, scroll preservation/restoration, and the absence of extra history entries or preference writes. Check the top bar in both color schemes, on mobile and desktop, and with reduced motion. To inspect a normal transition manually, reload Home, enable network throttling, and follow About before its module has loaded in that document.
 
 ### Slice verification
 
-The initial application-loading, text-translation, and initial-language steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading, text-translation, initial-language, and shared-preparation steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 

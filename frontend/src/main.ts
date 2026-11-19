@@ -1,18 +1,19 @@
-import { createApp, nextTick } from 'vue'
+import { createApp } from 'vue'
 
 import App from '@/App.vue'
-import { initializeLanguage, prepareLanguage } from '@/i18n'
+import { initializeLanguage } from '@/i18n'
 import router from '@/router'
+import { whenNavigationReady } from '@/router/navigation'
 
 initializeLanguage(router.resolve(router.options.history.location).params.lang)
 
 const app = createApp(App).use(router)
 
 // Load application styles without blocking the HTML loader's first paint.
-Promise.all([router.isReady().then(prepareLanguage), import('@/main.css')])
+Promise.all([router.isReady(), import('@/main.css')])
   .then(async () => {
     app.mount('#app')
-    await nextTick()
+    await whenNavigationReady()
     document.getElementById('app-loader')?.remove()
   })
   .catch((error) => {
