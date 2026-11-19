@@ -28,6 +28,42 @@ let pending: { route: RouteLocationNormalized; position: number; scroll: ScrollP
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
 
+function saveScrollPosition(position: number, scroll: ScrollPosition) {
+  scrollPositions.set(position, scroll)
+  try {
+    sessionStorage.setItem(`navigation.scroll.${position}`, JSON.stringify(scroll))
+  } catch {
+    // A failed write must not discard this document's latest position.
+  }
+}
+
+function getScrollPosition(position: number): ScrollPosition | undefined {
+  const cached = scrollPositions.get(position)
+  if (cached) {
+    return cached
+  }
+
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(`navigation.scroll.${position}`) ?? 'null')
+    if (
+      typeof saved === 'object' &&
+      saved !== null &&
+      'left' in saved &&
+      typeof saved.left === 'number' &&
+      Number.isFinite(saved.left) &&
+      'top' in saved &&
+      typeof saved.top === 'number' &&
+      Number.isFinite(saved.top)
+    ) {
+      const scroll = { left: saved.left, top: saved.top }
+      scrollPositions.set(position, scroll)
+      return scroll
+    }
+  } catch {
+    // Unavailable storage or malformed data leaves the router's fallback usable.
+  }
+}
+
 export function captureNavigationScroll(
   to: RouteLocationNormalized,
   from: RouteLocationNormalizedLoaded,
@@ -37,7 +73,7 @@ export function captureNavigationScroll(
   // An error screen must not overwrite the page's restoration target.
   const canCaptureScroll = !isPreparing.value && !loadError.value
   if (canCaptureScroll && displayedPosition !== undefined) {
-    scrollPositions.set(displayedPosition, currentScroll)
+    saveScrollPosition(displayedPosition, currentScroll)
   }
 
   const languageOnly = to.name === from.name && to.params.lang !== from.params.lang
@@ -46,7 +82,7 @@ export function captureNavigationScroll(
   } else if (history.location === (to.redirectedFrom ?? to).fullPath) {
     // Preserve Vue Router's saved position before language normalization replaces this entry.
     const savedPosition = history.state.scroll as ScrollPosition | null | false
-    destinationScroll = scrollPositions.get(history.state.position as number) ?? (savedPosition || undefined)
+    destinationScroll = getScrollPosition(history.state.position as number) ?? (savedPosition || undefined)
   } else if (languageOnly) {
     destinationScroll = canCaptureScroll && from === displayedRoute.value ? currentScroll : pending?.scroll
   } else {
@@ -76,7 +112,7 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
     scroll: destinationScroll ?? { left: 0, top: 0 },
   }
   pending = navigation
-  scrollPositions.set(navigation.position, navigation.scroll)
+  saveScrollPosition(navigation.position, navigation.scroll)
   let errorKind: LoadError['kind'] = 'page'
 
   try {
