@@ -1,6 +1,5 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
-import { ApiError, type ApiResponse } from '@/utils/api'
 import { formatRatioPercent } from '@/utils/formatter'
 import { type PageVisit, numberedPage } from '@/utils/page'
 
@@ -49,59 +48,6 @@ export type GovActionRow = {
 
 export const govActionSortKeyMap = { submission_time: 'submission_time', expiry_epoch: 'expiry_epoch' }
 
-const validateGovActions = (response: ApiResponse, withRows: boolean) => {
-  const data = response.data as Record<string, unknown>
-  const isNumber = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-  const isAmount = (value: unknown) => typeof value === 'string' && /^\d+$/.test(value)
-  if (
-    !['total', 'active', 'ratified'].every((key) => isNumber(data[key])) ||
-    typeof data.type_totals !== 'object' ||
-    data.type_totals === null ||
-    Array.isArray(data.type_totals) ||
-    !Object.values(data.type_totals).every(isNumber)
-  ) {
-    throw new ApiError(500)
-  }
-  if (
-    withRows &&
-    (!Array.isArray(response.rows) ||
-      !response.rows.every((value) => {
-        if (typeof value !== 'object' || value === null) {
-          return false
-        }
-        const row = value as Record<string, unknown>
-        return (
-          typeof row.tx_hash === 'string' &&
-          (row.title === null || typeof row.title === 'string') &&
-          govActionTypes.some((type) => type === row.type) &&
-          ['index', 'expiry_epoch'].every((key) => isNumber(row[key])) &&
-          ['ratified_epoch', 'enacted_epoch', 'dropped_epoch', 'expired_epoch'].every(
-            (key) => row[key] === null || isNumber(row[key])
-          ) &&
-          ['submission_time', 'cc_active', 'cc_yes', 'cc_no', 'cc_quorum_numerator', 'cc_quorum_denominator'].every(
-            (key) => row[key] == null || isNumber(row[key])
-          ) &&
-          ['withdrawal_amount', 'drep_active_stake', 'drep_yes_stake', 'pool_active_stake', 'pool_yes_stake'].every(
-            (key) => row[key] == null || isAmount(row[key])
-          ) &&
-          ['drep_threshold', 'pool_threshold'].every(
-            (key) =>
-              row[key] == null ||
-              (typeof row[key] === 'number' && Number.isFinite(row[key]) && row[key] >= 0 && row[key] <= 1)
-          )
-        )
-      }) ||
-      (response.cursor !== undefined &&
-        (typeof response.cursor !== 'object' ||
-          response.cursor === null ||
-          typeof response.cursor.after !== 'string' ||
-          response.cursor.after.length === 0 ||
-          typeof response.cursor.next !== 'boolean')))
-  ) {
-    throw new ApiError(500)
-  }
-}
-
 export const prepareGovActions = (visit: PageVisit, route: RouteLocationNormalizedLoaded) => {
   const page = numberedPage(route.query.page)
   return page === undefined
@@ -112,7 +58,6 @@ export const prepareGovActions = (visit: PageVisit, route: RouteLocationNormaliz
         query: { rows: 'gov_actions', page },
         sorting: { scope: 'governances', keyMap: govActionSortKeyMap },
         filters: { scope: 'governances', options: { rows: govActionTypes } },
-        validate: validateGovActions,
       })
 }
 

@@ -106,7 +106,6 @@ type ListRequest = {
   currency: { main: boolean; rows: boolean }
   sorting?: SortSettings
   filters?: FilterSettings
-  validate?: (response: ApiResponse, withRows: boolean) => void
 }
 
 type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & { currency?: Currency }
@@ -245,7 +244,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   }
 
   const loadList = async (
-    { point, query, currency: dependencies, validate }: ListRequest,
+    { point, query, currency: dependencies }: ListRequest,
     mode: 'initial' | 'restore' | 'replace' | 'append' | 'rows' = 'initial',
     selection?: PageSelection
   ) => {
@@ -296,7 +295,6 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
     try {
       const response = await requestApi(point, query, currency, operation.signal)
-      validate?.(response, withRows)
       accept(response, withRows)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 500
@@ -331,7 +329,6 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
             try {
               const fallbackCurrency = activeCurrency.value
               const response = await requestApi(point, {}, fallbackCurrency, operation.signal)
-              validate?.(response, false)
               // The fallback may start after an independent currency change.
               if (operation.owns('main')) {
                 state.data = response.data
@@ -367,7 +364,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     if (!active || !listRequest || requests.isPending() || automaticRequest || state.errorCode === 404) {
       return
     }
-    const { point, query, currency: dependencies, validate } = listRequest
+    const { point, query, currency: dependencies } = listRequest
     const operation = requests.start(['main', 'rows'])
     automaticRequest = operation
     const recovering = state.errorCode !== undefined
@@ -377,7 +374,6 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       const currency = activeCurrency.value
       const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
       const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
-      validate?.(response, withRows)
       let accepted = false
       if (owns('main')) {
         state.data = response.data
