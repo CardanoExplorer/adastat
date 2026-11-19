@@ -42,7 +42,7 @@ let pendingSelection: { state: PageState; scroll: ScrollTarget; ready: boolean }
 let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
-const scrollPositions = new Map<number, ScrollPosition>()
+const scrollPositions = new Map<number, ScrollTarget>()
 
 export const trackNavigation = (
   start: (operationId: number) => Promise<NavigationFailure | void>
@@ -70,7 +70,7 @@ export const trackNavigation = (
   })
 }
 
-const saveScrollPosition = (position: number, scroll: ScrollPosition) => {
+const saveScrollPosition = (position: number, scroll: ScrollTarget) => {
   scrollPositions.set(position, scroll)
   try {
     sessionStorage.setItem(`navigation.scroll.${position}`, JSON.stringify(scroll))
@@ -99,7 +99,7 @@ const captureTableScroll = (): ScrollTarget => {
   return scroll
 }
 
-const getScrollPosition = (position: number): ScrollPosition | undefined => {
+const getScrollPosition = (position: number): ScrollTarget | undefined => {
   const cached = scrollPositions.get(position)
   if (cached) {
     return cached
@@ -117,7 +117,14 @@ const getScrollPosition = (position: number): ScrollPosition | undefined => {
       typeof saved.top === 'number' &&
       Number.isFinite(saved.top)
     ) {
-      const scroll = { left: saved.left, top: saved.top }
+      const scroll: ScrollTarget = { left: saved.left, top: saved.top }
+      if (
+        'tableHeaderTop' in saved &&
+        typeof saved.tableHeaderTop === 'number' &&
+        Number.isFinite(saved.tableHeaderTop)
+      ) {
+        scroll.tableHeaderTop = saved.tableHeaderTop
+      }
       scrollPositions.set(position, scroll)
       return scroll
     }
@@ -177,11 +184,20 @@ export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
 }
 
 export const prepareSelection = async (state: PageState, load: () => Promise<void>) => {
+  const position = displayedPosition
   const selection = { state, scroll: captureTableScroll(), ready: false }
   pendingSelection = selection
   await load()
   if (pendingSelection === selection) {
     selection.ready = true
+    // The result may settle behind a dictionary error. Retain its target before
+    // leaving this visit can discard the temporary selection operation.
+    if (position !== undefined) {
+      saveScrollPosition(position, selection.scroll)
+      if (pending?.position === position) {
+        pending.scroll = selection.scroll
+      }
+    }
     await nextTick()
     if (
       pendingSelection === selection &&
@@ -191,8 +207,8 @@ export const prepareSelection = async (state: PageState, load: () => Promise<voi
     ) {
       const scroll = resolveScrollTarget(selection.scroll)
       window.scrollTo({ ...scroll, behavior: 'instant' })
-      if (displayedPosition !== undefined) {
-        saveScrollPosition(displayedPosition, scroll)
+      if (position !== undefined) {
+        saveScrollPosition(position, scroll)
       }
       pendingSelection = undefined
     }
@@ -235,7 +251,7 @@ export const prepareNavigation = async (
     pendingSelection = undefined
   }
   pending = navigation
-  saveScrollPosition(navigation.position, { left: navigation.scroll.left, top: navigation.scroll.top })
+  saveScrollPosition(navigation.position, navigation.scroll)
   let errorKind: LoadError['kind'] = 'page'
 
   try {
