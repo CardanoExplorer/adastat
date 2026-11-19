@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Home and About have a static initial loading overlay and an entry-script failure message. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading and typed English text translations are implemented on Home and About. The rest of S01 and the later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1062,13 +1062,21 @@ Status: cleanup completed and checked on 2026-11-03.
 
 Agreed behavior: on initial entry and reload, show an opaque overlay before application scripts and styles finish loading, and retain it until the prepared page or an error is visible. Follow the system color scheme. Keep the overlay static; animation is deferred. If the entry JavaScript cannot load, show a message advising the user to reload, without a button. Ordinary SPA transitions do not show this initial overlay again.
 
-Status: implemented and checked on Home and About. Language handling, `t(...)`, navigation overlays, and the remaining S01 behavior require separate agreement before implementation.
+Status: implemented and checked on Home and About. Language handling, navigation overlays, and the remaining S01 behavior require separate agreement before implementation.
 
 Check `/` and `/about` with the browser cache disabled, in development and production, on mobile and desktop, and in both color schemes. Delay the entry JavaScript or application CSS: only the static overlay should be visible until loading finishes. Block the entry JavaScript and reload: the overlay should show the reload advice without a button. Remove the block and reload to recover.
 
+### Text translation calls
+
+Agreed behavior: `t(key)` accepts typed text keys compatible with the existing Ally configuration. Nested paths retain their meaning; an object's `_` text is addressed by its parent key, such as `t('about')`. A key missing at runtime is returned unchanged. Parameters and plural forms are deferred; the application still uses English.
+
+Status: implemented and checked on Home and About.
+
+Check that headings, navigation labels, and accessible labels remain unchanged. Verify nested and default text keys, rejection of invalid or plural keys by TypeScript, and the missing-key fallback.
+
 ### Slice verification
 
-Only the initial application-loading step above is implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading and text-translation steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 

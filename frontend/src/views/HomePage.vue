@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import messages from '@/i18n/locales/en'
+import { t } from '@/i18n'
 </script>
 
 <template>
-  <h1 class="text-2xl font-semibold">{{ messages.home }}</h1>
+  <h1 class="text-2xl font-semibold">{{ t('home') }}</h1>
 </template>
