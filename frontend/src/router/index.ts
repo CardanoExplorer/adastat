@@ -12,7 +12,7 @@ import PageLoadError from '@/components/PageLoadError.vue'
 
 import { createNavigationHistory } from './history'
 import {
-  captureNavigationScroll,
+  captureNavigation,
   completeNavigation,
   displayedPageState,
   displayedPageStateId,
@@ -63,7 +63,10 @@ if ('scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual'
 }
 
-const history = createNavigationHistory(import.meta.env.BASE_URL)
+const history = createNavigationHistory(import.meta.env.BASE_URL, (to) => {
+  const route = router.resolve(to)
+  return route.name && (route.params.lang ?? '') !== languageParams.value.lang ? resolvePage(to).fullPath : to
+})
 const router = createRouter({
   history,
   routes: [
@@ -80,27 +83,20 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, from) => {
+router.beforeEach((to) => {
   if (to.name && (to.params.lang ?? '') !== languageParams.value.lang) {
     return {
       name: to.name,
       params: { ...to.params, ...languageParams.value },
       query: to.query,
       hash: to.hash,
-      // Back/Forward has already moved to this entry; correct it without adding a Back step.
-      // Keep its saved scroll available after a later reload clears the in-memory positions.
-      ...(router.options.history.location === to.fullPath
-        ? { replace: true, state: { scroll: router.options.history.state.scroll } }
-        : {}),
     }
-  } else {
-    captureNavigationScroll(to, from, router.options.history)
   }
 })
 
 router.afterEach((to, _from, failure) => {
   if (!failure) {
-    void prepareNavigation(to, history, history.consumeRefresh())
+    void prepareNavigation(to, history, history.consumeNavigation())
   }
 })
 
@@ -128,7 +124,7 @@ export function openPage(to: RouteLocationRaw, currentLocation?: RouteLocationNo
     hash: destination.hash,
     replace: refresh,
     force: sameUrl,
-    state: { pageRefresh: refresh },
+    state: { navigation: captureNavigation(refresh ? 'refresh' : 'page', history) },
   })
 }
 
@@ -145,6 +141,7 @@ export async function changeLanguage(code: string) {
         params: { ...route.params, ...languageParams.value },
         query: route.query,
         hash: route.hash,
+        state: { navigation: captureNavigation('language', history) },
       })
 
       if (!failure && activeLocale.value === locale) {

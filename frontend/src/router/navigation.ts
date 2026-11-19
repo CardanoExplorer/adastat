@@ -16,6 +16,8 @@ declare module 'vue-router' {
 }
 
 type ScrollPosition = { left: number; top: number }
+export type NavigationIntent = 'initial' | 'page' | 'refresh' | 'language' | 'history'
+export type NavigationContext = { intent: NavigationIntent; scroll: ScrollPosition }
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
@@ -28,9 +30,7 @@ export const hasPrepared = ref(false)
 let generation = 0
 let preparation: AbortController | undefined
 let displayedPosition: number | undefined
-let destinationScroll: ScrollPosition | undefined
-let pending:
-  { route: RouteLocationNormalized; pageStateId: string; position: number; scroll: ScrollPosition } | undefined
+let pending: (NavigationContext & { route: RouteLocationNormalized; pageStateId: string; position: number }) | undefined
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
 
@@ -70,42 +70,42 @@ function getScrollPosition(position: number): ScrollPosition | undefined {
   }
 }
 
-export function captureNavigationScroll(
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalizedLoaded,
-  history: RouterHistory
-) {
+export function captureNavigation(intent: NavigationIntent, history: RouterHistory): NavigationContext {
   const currentScroll = { left: window.scrollX, top: window.scrollY }
-  // An error screen must not overwrite the page's restoration target.
+  // A module or dictionary error must not overwrite the page's restoration target.
   const canCaptureScroll = !isPreparing.value && !loadError.value
   if (canCaptureScroll && displayedPosition !== undefined) {
     saveScrollPosition(displayedPosition, currentScroll)
   }
 
-  const languageOnly = to.name === from.name && to.params.lang !== from.params.lang
-  if (from === START_LOCATION) {
-    destinationScroll = { left: 0, top: 0 }
-  } else if (history.location === (to.redirectedFrom ?? to).fullPath) {
-    // Preserve Vue Router's saved position before language normalization replaces this entry.
+  let scroll: ScrollPosition = { left: 0, top: 0 }
+  if (intent === 'history') {
+    // Capture the destination entry before normalization can replace its scroll fallback.
     const savedPosition = history.state.scroll as ScrollPosition | null | false
-    destinationScroll = getScrollPosition(history.state.position as number) ?? (savedPosition || undefined)
-  } else if (languageOnly) {
-    destinationScroll = canCaptureScroll && from === displayedRoute.value ? currentScroll : pending?.scroll
-  } else {
-    destinationScroll = { left: 0, top: 0 }
+    scroll = getScrollPosition(history.state.position as number) ?? (savedPosition || scroll)
+  } else if (intent === 'language') {
+    scroll =
+      canCaptureScroll && displayedPosition === history.state.position ? currentScroll : (pending?.scroll ?? scroll)
   }
+  return { intent, scroll }
 }
 
 export function completeNavigation(to: RouteLocationNormalizedLoaded) {
   if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
     displayedPosition = pending.position
-    const scroll = loadError.value || displayedPageState.value?.errorCode ? { left: 0, top: 0 } : pending.scroll
+    // API errors use the transition's scroll target. Module and dictionary errors
+    // temporarily show at the top, retaining that target for recovery.
+    const scroll = loadError.value ? { left: 0, top: 0 } : pending.scroll
     window.scrollTo({ ...scroll, behavior: 'instant' })
     isPreparing.value = false
   }
 }
 
-export async function prepareNavigation(to: RouteLocationNormalizedLoaded, history: RouterHistory, refresh = false) {
+export async function prepareNavigation(
+  to: RouteLocationNormalizedLoaded,
+  history: RouterHistory,
+  context: NavigationContext
+) {
   const currentGeneration = ++generation
   // Changing display preparation cancels only its WS wait. The visit owns API
   // requests, so language changes preserve their original operations and deadlines.
@@ -115,12 +115,12 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
   isPreparing.value = true
   const locale = activeLocale.value
   const navigation = {
+    ...context,
     route: to,
     pageStateId: history.state.pageStateId as string,
     position: history.state.position as number,
-    scroll: refresh ? { left: 0, top: 0 } : (destinationScroll ?? { left: 0, top: 0 }),
   }
-  const visit = preparePageVisit(navigation.pageStateId, refresh)
+  const visit = preparePageVisit(navigation.pageStateId, navigation.intent === 'refresh')
   pending = navigation
   saveScrollPosition(navigation.position, navigation.scroll)
   let errorKind: LoadError['kind'] = 'page'

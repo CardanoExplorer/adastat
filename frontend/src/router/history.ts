@@ -1,4 +1,10 @@
 import { createWebHistory } from 'vue-router'
+import type { HistoryState } from 'vue-router'
+
+import { captureNavigation } from './navigation'
+import type { NavigationContext } from './navigation'
+
+type NavigationState = HistoryState & { navigation?: NavigationContext }
 
 function readPageStateId(value: unknown) {
   return typeof value === 'string' && value.length > 0 ? value : undefined
@@ -8,44 +14,57 @@ function createPageStateId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16).padStart(8, '0')).join('')
 }
 
-export function createNavigationHistory(base: string) {
+export function createNavigationHistory(base: string, normalize: (to: string) => string) {
   const history = createWebHistory(base)
   const { push, replace, listen } = history
-  let refreshRequested = false
+  let initial = true
+  let navigation: NavigationContext | undefined
 
   // Assign visits when the router commits history, before destination preparation starts.
   history.push = (to, state) => {
-    const { pageRefresh, ...entryState } = state ?? {}
+    const { navigation: context, ...entryState } = (state ?? {}) as NavigationState
+    const nextNavigation = context ?? captureNavigation(initial ? 'initial' : 'page', history)
     push(to, { ...entryState, pageStateId: readPageStateId(entryState.pageStateId) ?? createPageStateId() })
-    refreshRequested = pageRefresh === true
+    navigation = nextNavigation
+    initial = false
   }
 
   history.replace = (to, state) => {
-    const { pageRefresh, ...entryState } = state ?? {}
+    const { navigation: context, ...entryState } = (state ?? {}) as NavigationState
+    const nextNavigation = context ?? captureNavigation(initial ? 'initial' : 'page', history)
     replace(to, {
       ...entryState,
       pageStateId:
         readPageStateId(entryState.pageStateId) ?? readPageStateId(history.state.pageStateId) ?? createPageStateId(),
     })
-    refreshRequested = pageRefresh === true
+    navigation = nextNavigation
+    initial = false
   }
 
   history.listen = (listener) =>
     listen((to, from, info) => {
-      if (readPageStateId(history.state.pageStateId) === undefined) {
-        // Older entries need an association without losing the router's scroll fallback.
-        history.replace(to, { scroll: history.state.scroll })
+      const context = captureNavigation('history', history)
+      const destination = normalize(to)
+      const pageStateId = readPageStateId(history.state.pageStateId)
+      if (destination !== to || pageStateId === undefined) {
+        // Normalize this traversed entry before Router starts its navigation. This
+        // remains the same history operation, with its captured restoration target.
+        replace(destination, { pageStateId: pageStateId ?? createPageStateId(), scroll: history.state.scroll })
       }
-      refreshRequested = false
-      listener(to, from, info)
+      navigation = context
+      listener(destination, from, info)
     })
 
   return Object.assign(history, {
-    // The intent belongs to this committed navigation, never to a stored entry.
-    consumeRefresh() {
-      const refresh = refreshRequested
-      refreshRequested = false
-      return refresh
+    // Router calls afterEach synchronously after a successful commit. Cancelled
+    // pushes never publish their context; the next history event supplies its own.
+    consumeNavigation() {
+      const context = navigation
+      navigation = undefined
+      if (context === undefined) {
+        throw new Error('Missing navigation context')
+      }
+      return context
     },
   })
 }
