@@ -70,7 +70,7 @@
         </div>
       </template>
       <template #time="{ row }">
-        <time :datetime="new Date(row.time * 1000).toISOString()">{{ formatDateTime(row.time, language) }}</time>
+        <time :datetime="new Date(row.time * 1000).toISOString()">{{ formatDateTime(row.time) }}</time>
       </template>
       <template #tx="{ row }">{{ formatNumber(row.tx) }}</template>
       <template #size="{ row }">
@@ -145,7 +145,6 @@ import VCard from '@/components/VCard.vue'
 
 defineProps<{ state: PageState<BlockData, BlockRow> }>()
 const { route, changeLimit, changeSort } = useNavigation()
-const language = computed(() => String(route.value.params.lang || 'en'))
 const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const columnIds = [
   'block',

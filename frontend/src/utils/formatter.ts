@@ -1,4 +1,4 @@
-import { t } from '@/i18n'
+import { displayedLocale, t } from '@/i18n'
 import currencies from '@/i18n/currencies'
 import type { Currency } from '@/i18n/currency'
 
@@ -56,7 +56,7 @@ export const formatRatioPercent = (value: bigint, total: bigint, digits: number)
   return percentPattern.replace('#', amount)
 }
 
-export const formatDateTime = (timestamp: number, locale: string) => {
+export const formatDateTime = (timestamp: number, locale = displayedLocale.value.code) => {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(timestamp * 1000)
 }
 

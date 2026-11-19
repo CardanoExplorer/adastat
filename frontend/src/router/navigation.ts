@@ -254,7 +254,7 @@ export const prepareNavigation = async (
     ])
 
     if (generation === currentGeneration) {
-      applyLanguage(locale, messages)
+      applyLanguage(messages)
       loadError.value = undefined
       displayedPageStateId.value = navigation.pageStateId
       displayedPageState.value = pageState

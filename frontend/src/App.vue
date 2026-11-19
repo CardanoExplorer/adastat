@@ -60,7 +60,7 @@
                       'blur-xs select-none motion-safe:animate-pulse': adaPrice === undefined,
                     }">
                     <span :aria-hidden="adaPrice === undefined">{{ adaPriceText }}</span>
-                    <span v-if="adaPrice === undefined" class="sr-only">{{ currentLocale.loading }}</span>
+                    <span v-if="adaPrice === undefined" class="sr-only">{{ displayedLocale.loading }}</span>
                   </b>
                 </div>
                 <div class="flex justify-between gap-3">
@@ -72,7 +72,7 @@
                       'blur-xs select-none motion-safe:animate-pulse': marketCap === undefined,
                     }">
                     <span :aria-hidden="marketCap === undefined">{{ marketCapText }}</span>
-                    <span v-if="marketCap === undefined" class="sr-only">{{ currentLocale.loading }}</span>
+                    <span v-if="marketCap === undefined" class="sr-only">{{ displayedLocale.loading }}</span>
                   </b>
                 </div>
               </div>
@@ -81,16 +81,16 @@
             <div
               class="relative hidden h-8 items-center rounded-md border border-sky-100 bg-white px-3 whitespace-nowrap outline-0 outline-offset-4 outline-sky-500 outline-dashed has-focus-visible:not-has-open:outline-2 lg:flex dark:border-gray-800 dark:bg-gray-800">
               <select
-                :value="hasExplicitLanguage ? currentLocale.code : ''"
+                :value="hasExplicitLanguage ? displayedLocale.code : ''"
                 :aria-label="t('language')"
                 class="absolute inset-0 w-full appearance-none opacity-0"
                 @change="changeLanguage(($event.target as HTMLSelectElement).value)">
-                <option v-if="!hasExplicitLanguage" value="" disabled>{{ currentLocale.language }}</option>
+                <option v-if="!hasExplicitLanguage" value="" disabled>{{ displayedLocale.language }}</option>
                 <option v-for="locale of locales" :key="locale.code" :value="locale.code" :lang="locale.code">
                   {{ locale.title }}
                 </option>
               </select>
-              {{ currentLocale.title }}
+              {{ displayedLocale.title }}
             </div>
 
             <button
@@ -217,8 +217,7 @@ import ThemeSwitcherIcon from '@/assets/icons/theme_switcher.svg?component'
 import logoDark from '@/assets/images/adastat.dark.svg?url'
 import logoLight from '@/assets/images/adastat.light.svg?url'
 
-import { activeLocale, hasExplicitLanguage, t } from '@/i18n'
-import type { I18nKey } from '@/i18n'
+import { activeLocale, displayedLocale, hasExplicitLanguage, t, type I18nKey } from '@/i18n'
 import currencies from '@/i18n/currencies'
 import { activeCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
@@ -242,9 +241,6 @@ const clearPointerFocus = () => {
 onMounted(() => document.addEventListener('keydown', clearPointerFocus, true))
 onUnmounted(() => document.removeEventListener('keydown', clearPointerFocus, true))
 
-const currentLocale = computed(
-  () => locales.find(({ code }) => code === (route.value.params.lang || 'en')) ?? locales[0]
-)
 const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
 const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const networkId = import.meta.env.VITE_NETWORK_ID

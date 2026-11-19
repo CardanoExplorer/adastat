@@ -91,7 +91,7 @@
       </template>
       <template #submission_time="{ row }">
         <time v-if="row.submission_time != null" :datetime="new Date(row.submission_time * 1000).toISOString()">{{
-          formatDateTime(row.submission_time, language)
+          formatDateTime(row.submission_time)
         }}</time>
         <template v-else>–</template>
       </template>
@@ -99,7 +99,7 @@
         <time
           class="text-amber-700 dark:text-orange-300"
           :datetime="new Date(row.deadline.time * 1000).toISOString()"
-          >{{ formatDateTime(row.deadline.time, language) }}</time
+          >{{ formatDateTime(row.deadline.time) }}</time
         >
         <div class="mt-1 text-xs">{{ t('epoch') }} {{ formatNumber(row.deadline.epoch) }}</div>
       </template>
@@ -154,7 +154,6 @@ import NetworkError from '@/components/NetworkError.vue'
 
 const { state } = defineProps<{ state: PageState<GovActionData, GovActionRow> }>()
 const { route, changeFilter, changeLimit, changeSort } = useNavigation()
-const language = computed(() => String(route.value.params.lang || 'en'))
 const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const total = computed(() => {
   const type = state.filters?.rows as GovActionType | undefined

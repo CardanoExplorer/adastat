@@ -16,6 +16,8 @@ Components use `useNavigation` from `@/router/useNavigation` and `PageLink` from
 
 The application shell still passes the displayed route to `RouterView`. Initial startup uses `whenNavigationReady` to wait for the current preparation; action-specific navigation uses its own completion result instead of that global wait.
 
+`displayedLocale` from `@/i18n` is a readonly computed ref to the locale of the applied dictionary. It changes together with translations after successful preparation; `activeLocale` already holds the selected language while preparation is pending. Components use `displayedLocale` for locale labels and `formatDateTime(timestamp)` for localized dates, without deriving their language from route params. The dictionary-independent error screen uses its own target locale.
+
 ## Requirements
 
 ### NAV-001: Saved preferences and active parameters

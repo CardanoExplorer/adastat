@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import locales from './locales'
 import type dictionary from './locales/en'
@@ -17,6 +17,7 @@ export type I18nKey = MessageKeys<typeof dictionary, string>
 type PluralKey = MessageKeys<typeof dictionary, readonly string[]>
 type Dictionary = { [key: string]: string | string[] | Dictionary }
 type PreparedLanguage = {
+  locale: Locale
   messages: Record<string, string | string[]>
   getPluralSuffix: (num: number) => number
 }
@@ -27,6 +28,8 @@ export const activeLocale = shallowRef<Locale>(locales[0])
 export const hasExplicitLanguage = ref(false)
 
 const language = shallowRef<PreparedLanguage>()
+// Keep formatting and locale labels aligned with the displayed dictionary during preparation.
+export const displayedLocale = computed(() => language.value?.locale ?? locales[0])
 const dictionaries = new Map<Locale['code'], Promise<PreparedLanguage>>()
 const numberFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn' })
 
@@ -75,6 +78,7 @@ export const prepareLanguage = async (locale: Locale) => {
     let pending = dictionaries.get(locale.code)
     if (!pending) {
       pending = import(`./locales/${locale.code}.ts`).then(({ default: dictionary, getPluralSuffix }) => ({
+        locale,
         messages: flattenMessages(dictionary),
         getPluralSuffix,
       }))
@@ -88,9 +92,9 @@ export const prepareLanguage = async (locale: Locale) => {
   }
 }
 
-export const applyLanguage = (locale: Locale, prepared: PreparedLanguage) => {
+export const applyLanguage = (prepared: PreparedLanguage) => {
   language.value = prepared
-  document.documentElement.lang = locale.code
+  document.documentElement.lang = prepared.locale.code
 }
 
 export function t(key: I18nKey, placeholders?: Placeholders): string
