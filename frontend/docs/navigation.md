@@ -1094,6 +1094,8 @@ Status: implemented and checked on Home and About in development and production.
 
 Check delayed and failed page modules and dictionaries, including both completion orders, Back/Forward during preparation, reload at the pending destination, and late results from abandoned transitions. Verify early URL changes, retained headings and active links, blocked pointer/keyboard controls, scroll preservation/restoration, and the absence of extra history entries or preference writes. Check the top bar in both color schemes, on mobile and desktop, and with reduced motion. To inspect a normal transition manually, reload Home, enable network throttling, and follow About before its module has loaded in that document.
 
+For scroll restoration, give the placeholder pages enough height to scroll, visit Home and About, then reload with a different saved language and use Back/Forward. Preserve any available Vue Router saved position when normalizing an older entry's language prefix, even though the in-memory positions were lost on reload. Also fail both the page module and dictionary in each order: show the first error promptly, and ensure a dictionary failure offers both reload and language selection even if the page error was already displayed. A late dictionary failure from a superseded preparation must not change the current error, scroll, or overlay.
+
 ### Slice verification
 
 The initial application-loading, text-translation, initial-language, and shared-preparation steps above are implemented and checked. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.

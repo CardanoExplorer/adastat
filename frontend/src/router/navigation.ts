@@ -40,7 +40,9 @@ export function captureNavigationScroll(
   if (from === START_LOCATION) {
     destinationScroll = { left: 0, top: 0 }
   } else if (history.location === (to.redirectedFrom ?? to).fullPath) {
-    destinationScroll = scrollPositions.get(history.state.position as number)
+    // Preserve Vue Router's saved position before language normalization replaces this entry.
+    const savedPosition = history.state.scroll as ScrollPosition | null | false
+    destinationScroll = scrollPositions.get(history.state.position as number) ?? (savedPosition || undefined)
   } else if (languageOnly) {
     destinationScroll = from === displayedRoute.value ? currentScroll : pending?.scroll
   } else {
@@ -71,6 +73,10 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
     const [messages] = await Promise.all([
       prepareLanguage(locale).catch((error) => {
         errorKind = 'language'
+        // A page error can already be visible while its dictionary is still loading.
+        if (generation === currentGeneration && displayedRoute.value === to && loadError.value?.kind === 'page') {
+          loadError.value = { kind: errorKind, locale }
+        }
         throw error
       }),
       to.meta.preparePage?.(),
