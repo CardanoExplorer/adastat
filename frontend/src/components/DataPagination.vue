@@ -1,6 +1,8 @@
 <template>
-  <nav
-    :aria-label="t('page')"
+  <component
+    :is="moreOnly ? 'div' : 'nav'"
+    v-if="hasMore || isLoadingMore || !moreOnly"
+    :aria-label="moreOnly ? undefined : t('page')"
     :aria-busy="isLoadingRows || isLoadingMore"
     class="grid gap-x-5 gap-y-8 text-s sm:px-2 md:px-4">
     <div
@@ -17,7 +19,7 @@
         {{ t('show.more') }}
       </button>
     </div>
-    <div class="flex items-center justify-between gap-6 md:col-start-1 md:row-start-1">
+    <div v-if="!moreOnly" class="flex items-center justify-between gap-6 md:col-start-1 md:row-start-1">
       <label class="flex items-center gap-2">
         <span class="leading-none font-light">{{ t('items_per_page') }}</span>
         <span class="relative">
@@ -74,7 +76,7 @@
         </div>
       </div>
     </div>
-  </nav>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -90,7 +92,7 @@ import { formatNumber } from '@/utils/formatter'
 import { limitList } from '@/utils/settings'
 
 const {
-  page,
+  page = 1,
   pageCount = 1,
   total,
   limit,
@@ -98,21 +100,27 @@ const {
   isLoadingMore = false,
   isLoadingRows = false,
   isLoadingLimit = false,
-} = defineProps<{
-  page: number
-  pageCount?: number
-  total: number
-  limit: number
-  hasMore?: boolean
-  isLoadingMore?: boolean
-  isLoadingRows?: boolean
-  isLoadingLimit?: boolean
-}>()
+  moreOnly = false,
+} = defineProps<
+  {
+    pageCount?: number
+    hasMore?: boolean
+    isLoadingMore?: boolean
+    isLoadingRows?: boolean
+    isLoadingLimit?: boolean
+  } & (
+    | { moreOnly?: false; page: number; total: number; limit: number }
+    | { moreOnly: true; page?: never; total?: never; limit?: never }
+  )
+>()
 const emit = defineEmits<{ more: []; limit: [value: number] }>()
 const { route } = useNavigation()
-const totalPages = computed<number>((previous) =>
-  isLoadingRows && previous !== undefined ? previous : Math.max(1, Math.ceil(total / limit))
-)
+const totalPages = computed<number>((previous) => {
+  if (total !== undefined && limit !== undefined) {
+    return isLoadingRows && previous !== undefined ? previous : Math.max(1, Math.ceil(total / limit))
+  }
+  return 1
+})
 const lastPage = computed(() => page + pageCount - 1)
 
 const routeTo = (page: number) => {

@@ -27,6 +27,13 @@
         <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
           {{ t('search.not_found') }}
         </p>
+        <DataPagination
+          class="mt-8 md:mt-12"
+          :has-more="state.cursor?.next"
+          :is-loading-more="state.isLoadingMore"
+          :is-loading-rows="state.isLoadingRows"
+          more-only
+          @more="loadMoreRows(state).catch(console.error)" />
       </template>
       <template #transactions>
         <h2 class="text-lg font-medium">{{ t('transactions') }}</h2>
@@ -47,9 +54,10 @@ import { useNavigation } from '@/router/navigation'
 import type { BlockRow } from '@/utils/blocks'
 import type { EpochItemData, epochTabs } from '@/utils/epochs'
 import { formatCurrency, formatNumber, formatPrice } from '@/utils/formatter'
-import type { PageState } from '@/utils/page'
+import { loadMoreRows, type PageState } from '@/utils/page'
 
 import BlockTable from '@/components/BlockTable.vue'
+import DataPagination from '@/components/DataPagination.vue'
 import NetworkError from '@/components/NetworkError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 

@@ -728,23 +728,25 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
     },
     async loadMore() {
+      const request = getRowsRequest()
       if (
         active &&
+        state.loadingTab === undefined &&
         state.data &&
         state.rows &&
         state.cursor?.next &&
         !state.errorCode &&
         !state.isLoadingMore &&
         !state.isLoadingRows &&
-        listRequest
+        request
       ) {
         const query: Record<string, string | number> = {
-          ...selectionQuery(listRequest.query),
+          ...selectionQuery(request.query),
           after: state.cursor.after,
         }
         // Continuation belongs to the displayed rows, independently of the URL's page number.
         delete query.page
-        await loadList({ ...listRequest, query }, 'append')
+        await loadList({ ...request, query }, 'append')
       }
     },
     notFound() {
