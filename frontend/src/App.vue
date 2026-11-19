@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, provide, ref, shallowReactive, watch } from 'vue'
+import { computed, provide, shallowReactive, watch } from 'vue'
 import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 
-import DoneIcon from '@/assets/icons/done.svg?component'
 import InfoIcon from '@/assets/icons/info.svg?component'
 import SearchIcon from '@/assets/icons/search.svg?component'
 import SettingsIcon from '@/assets/icons/settings.svg?component'
@@ -20,9 +19,9 @@ import router, { changeLanguage } from '@/router'
 import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { socketTip } from '@/utils/socket'
-import { lastSyncTime } from '@/utils/sync'
 
 import MenuNavbar from '@/components/MenuNavbar.vue'
+import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
 const currentLocale = computed(
   () => locales.find(({ code }) => code === (displayedRoute.value.params.lang || 'en')) ?? locales[0]
@@ -41,30 +40,6 @@ const marketCap = computed(() => {
   return data?.exchange_rate === undefined || data.circulating_supply === undefined
     ? '—'
     : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
-})
-
-const syncTimer = ref<number>()
-watch(
-  lastSyncTime,
-  (timestamp, _previous, onCleanup) => {
-    if (timestamp !== undefined) {
-      const update = () => {
-        syncTimer.value = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
-      }
-      update()
-      const timer = window.setInterval(update, 1000)
-      onCleanup(() => window.clearInterval(timer))
-    }
-  },
-  { immediate: true }
-)
-const synced = computed(() => {
-  const seconds = syncTimer.value
-  return seconds === undefined
-    ? '—'
-    : seconds === 0
-      ? t('n.synced', 0)
-      : t('time.ago', { time: t('n.synced', seconds) })
 })
 
 // Retained views and links must resolve against the displayed route while the URL moves ahead.
@@ -129,13 +104,7 @@ watch(
         </div>
 
         <div class="mx-auto flex max-w-400 min-w-0 grow items-center gap-2 text-xs lg:text-s xl:gap-3">
-          <div class="ml-auto flex gap-2 sm:mr-auto">
-            <DoneIcon class="hidden size-4 sm:block" />
-            <div class="mt-0.5 text-right text-2xs tabular-nums">
-              <span class="sm:sr-only md:not-sr-only">{{ t('synced') + ' ' }}</span
-              ><b class="font-medium whitespace-nowrap">{{ synced }}</b>
-            </div>
-          </div>
+          <SyncedIndicator class="ml-auto sm:mr-auto" />
 
           <div class="hidden min-w-0 grow items-center justify-end gap-2.5 sm:flex xl:gap-4">
             <button

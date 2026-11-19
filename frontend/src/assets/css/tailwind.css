@@ -15,6 +15,7 @@
   --shadow-blur: 0 0 0.5rem 0.5rem #0001;
   --shadow-glass: 0 0 1rem 1rem #0001;
   --inset-shadow-glass: 0 0.0625rem 0 #0001, 0 -0.0625rem 0.125rem #0001;
+  --text-shadow-stroke: 1px 1px #0001, 1px -1px #0001, -1px 1px #0001, -1px -1px #0001;
   --animate-navbar-indicator: navbarIndicator 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   --animate-loadbar-indicator: loadbarIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 
