@@ -1,11 +1,20 @@
 import { computed, defineComponent, h } from 'vue'
 import type { Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
+import { onRouteRendered } from 'vue-router/experimental'
 
 import { activeLocale, selectLanguage } from '@/i18n'
 import locales from '@/i18n/locales'
 
-import { captureNavigationScroll, prepareNavigation, setNavigationScroll, whenNavigationReady } from './navigation'
+import PageLoadError from '@/components/PageLoadError.vue'
+
+import {
+  captureNavigationScroll,
+  completeNavigation,
+  loadError,
+  prepareNavigation,
+  whenNavigationReady,
+} from './navigation'
 
 const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 
@@ -14,20 +23,35 @@ const languageParams = computed(() => ({
 }))
 
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
-function lazyPage(load: () => Promise<{ default: Component }>) {
+function lazyPage(load?: () => Promise<{ default: Component }>) {
   let page: Component | undefined
 
   return {
     component: defineComponent({
       name: 'RoutePage',
-      setup: () => () => (page ? h(page) : null),
+      setup() {
+        // Unmounting the previous wrapper must only remove its own callback.
+        onRouteRendered((to) => completeNavigation(to))
+        return () =>
+          loadError.value
+            ? h(PageLoadError, { error: loadError.value, onChangeLanguage: changeLanguage })
+            : page
+              ? h(page)
+              : null
+      },
     }),
     meta: {
       async preparePage() {
-        page = (await load()).default
+        if (load) {
+          page = (await load()).default
+        }
       },
     },
   }
+}
+
+if ('scrollRestoration' in window.history) {
+  window.history.scrollRestoration = 'manual'
 }
 
 const router = createRouter({
@@ -40,11 +64,9 @@ const router = createRouter({
         { path: 'about', name: 'AboutUs', ...lazyPage(() => import('@/views/AboutUs.vue')) },
       ],
     },
+    // Keep the existing empty layout for routes awaiting migration.
+    { path: '/:pathMatch(.*)*', ...lazyPage() },
   ],
-  scrollBehavior(to, _from, savedPosition) {
-    setNavigationScroll(to, savedPosition)
-    return false
-  },
 })
 
 router.beforeEach((to, from) => {

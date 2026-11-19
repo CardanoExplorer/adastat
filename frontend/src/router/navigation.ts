@@ -1,4 +1,4 @@
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { START_LOCATION } from 'vue-router'
 import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, RouterHistory } from 'vue-router'
 
@@ -12,7 +12,7 @@ declare module 'vue-router' {
 }
 
 type ScrollPosition = { left: number; top: number }
-type LoadError = { kind: 'language' | 'page'; locale: Locale }
+export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
 export const loadError = shallowRef<LoadError>()
@@ -22,7 +22,7 @@ export const hasPrepared = ref(false)
 let generation = 0
 let displayedPosition: number | undefined
 let destinationScroll: ScrollPosition | undefined
-let pending: { route: RouteLocationNormalized; position: number; scroll?: ScrollPosition } | undefined
+let pending: { route: RouteLocationNormalized; position: number; scroll: ScrollPosition } | undefined
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
 
@@ -44,16 +44,17 @@ export function captureNavigationScroll(
     const savedPosition = history.state.scroll as ScrollPosition | null | false
     destinationScroll = scrollPositions.get(history.state.position as number) ?? (savedPosition || undefined)
   } else if (languageOnly) {
-    destinationScroll = from === displayedRoute.value ? currentScroll : pending?.scroll
+    destinationScroll = !isPreparing.value && from === displayedRoute.value ? currentScroll : pending?.scroll
   } else {
     destinationScroll = { left: 0, top: 0 }
   }
 }
 
-export function setNavigationScroll(to: RouteLocationNormalized, savedPosition: ScrollPosition | null) {
-  if (pending?.route === to) {
-    pending.scroll ??= savedPosition ?? { left: 0, top: 0 }
-    scrollPositions.set(pending.position, pending.scroll)
+export function completeNavigation(to: RouteLocationNormalizedLoaded) {
+  if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
+    displayedPosition = pending.position
+    window.scrollTo({ ...pending.scroll, behavior: 'instant' })
+    isPreparing.value = false
   }
 }
 
@@ -61,12 +62,13 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
   const currentGeneration = ++generation
   isPreparing.value = true
   const locale = activeLocale.value
-  const navigation: {
-    route: RouteLocationNormalizedLoaded
-    position: number
-    scroll?: ScrollPosition
-  } = { route: to, position: history.state.position as number, scroll: destinationScroll }
+  const navigation = {
+    route: to,
+    position: history.state.position as number,
+    scroll: destinationScroll ?? { left: 0, top: 0 },
+  }
   pending = navigation
+  scrollPositions.set(navigation.position, navigation.scroll)
   let errorKind: LoadError['kind'] = 'page'
 
   try {
@@ -86,7 +88,6 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
       applyLanguage(locale, messages)
       loadError.value = undefined
       displayedRoute.value = to
-      displayedPosition = navigation.position
       hasPrepared.value = true
     }
   } catch (error) {
@@ -94,18 +95,9 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
       loadError.value = { kind: errorKind, locale }
       document.documentElement.lang = locale.code
       displayedRoute.value = to
-      displayedPosition = navigation.position
       hasPrepared.value = true
       console.error(error)
     }
-  }
-
-  await nextTick()
-  if (generation === currentGeneration) {
-    if (navigation.scroll) {
-      window.scrollTo({ ...navigation.scroll, behavior: 'instant' })
-    }
-    isPreparing.value = false
   }
 }
 
