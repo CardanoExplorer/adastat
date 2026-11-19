@@ -101,6 +101,8 @@ export function completeNavigation(to: RouteLocationNormalizedLoaded) {
 
 export async function prepareNavigation(to: RouteLocationNormalizedLoaded, history: RouterHistory) {
   const currentGeneration = ++generation
+  // This controller only owns the display's initial-tip wait. S03 must give API requests
+  // separate ownership: language changes and same-visit modal traversal preserve them (NAV-013/018).
   preparation?.abort()
   const controller = new AbortController()
   preparation = controller

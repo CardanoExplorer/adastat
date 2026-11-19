@@ -2,6 +2,7 @@ import { readonly, ref, shallowRef, watch } from 'vue'
 
 import { activeCurrency } from '@/i18n/currency'
 import type { Currency } from '@/i18n/currency'
+import { lastSyncTime, recordSync } from '@/utils/sync'
 
 export type SocketData = {
   epoch_no: number
@@ -151,6 +152,9 @@ export function initializeSocket() {
             const isNewBlock = greatestHeight !== undefined && data.block_no > greatestHeight
             if (greatestHeight === undefined || isNewBlock) {
               greatestHeight = data.block_no
+            }
+            if (lastSyncTime.value === undefined || isNewBlock) {
+              recordSync()
             }
             if (isNewBlock) {
               for (const listener of newBlockListeners) {

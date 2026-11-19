@@ -3,24 +3,31 @@ import { shallowRef } from 'vue'
 import locales from './locales'
 import type dictionary from './locales/en'
 
-type TextKeys<T> = {
-  [K in Exclude<keyof T, '_'> & (string | number)]: T[K] extends string
+type MessageKeys<T, Value> = {
+  [K in Exclude<keyof T, '_'> & (string | number)]: T[K] extends Value
     ? `${K}`
     : T[K] extends readonly unknown[]
       ? never
       : T[K] extends object
-        ? (T[K] extends { _: string } ? `${K}` : never) | `${K}.${TextKeys<T[K]>}`
+        ? (T[K] extends { _: Value } ? `${K}` : never) | `${K}.${MessageKeys<T[K], Value>}`
         : never
 }[Exclude<keyof T, '_'> & (string | number)]
 
-export type I18nKey = TextKeys<typeof dictionary>
+export type I18nKey = MessageKeys<typeof dictionary, string>
+type PluralKey = MessageKeys<typeof dictionary, readonly string[]>
 type Dictionary = { [key: string]: string | string[] | Dictionary }
+type PreparedLanguage = {
+  messages: Record<string, string | string[]>
+  getPluralSuffix: (num: number) => number
+}
+type Placeholders = Record<string, string | number>
 export type Locale = (typeof locales)[number]
 
 export const activeLocale = shallowRef<Locale>(locales[0])
 
-const messages = shallowRef<Record<string, string>>(Object.create(null))
-const dictionaries = new Map<Locale['code'], Promise<Record<string, string>>>()
+const language = shallowRef<PreparedLanguage>()
+const dictionaries = new Map<Locale['code'], Promise<PreparedLanguage>>()
+const numberFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn' })
 
 export function initializeLanguage(urlLanguage: unknown) {
   let savedLanguage: string | null = null
@@ -43,12 +50,12 @@ export function selectLanguage(locale: Locale) {
   }
 }
 
-function flattenMessages(values: Dictionary, prefix = '', result: Record<string, string> = Object.create(null)) {
+function flattenMessages(values: Dictionary, prefix = '', result: PreparedLanguage['messages'] = Object.create(null)) {
   for (const [key, value] of Object.entries(values)) {
     const path = prefix ? (key === '_' ? prefix : `${prefix}.${key}`) : key
-    if (typeof value === 'string') {
+    if (typeof value === 'string' || Array.isArray(value)) {
       result[path] = value
-    } else if (!Array.isArray(value)) {
+    } else {
       flattenMessages(value, path, result)
     }
   }
@@ -60,7 +67,10 @@ export async function prepareLanguage(locale: Locale) {
   try {
     let pending = dictionaries.get(locale.code)
     if (!pending) {
-      pending = import(`./locales/${locale.code}.ts`).then(({ default: dictionary }) => flattenMessages(dictionary))
+      pending = import(`./locales/${locale.code}.ts`).then(({ default: dictionary, getPluralSuffix }) => ({
+        messages: flattenMessages(dictionary),
+        getPluralSuffix,
+      }))
       dictionaries.set(locale.code, pending)
     }
 
@@ -71,11 +81,22 @@ export async function prepareLanguage(locale: Locale) {
   }
 }
 
-export function applyLanguage(locale: Locale, prepared: Record<string, string>) {
-  messages.value = prepared
+export function applyLanguage(locale: Locale, prepared: PreparedLanguage) {
+  language.value = prepared
   document.documentElement.lang = locale.code
 }
 
-export function t(key: I18nKey): string {
-  return messages.value[key] ?? key
+export function t(key: I18nKey, placeholders?: Placeholders): string
+export function t(key: PluralKey, count: number | (Placeholders & { n: number })): string
+export function t(key: I18nKey | PluralKey, countOrPlaceholders?: number | Placeholders): string {
+  const placeholders = typeof countOrPlaceholders === 'number' ? { n: countOrPlaceholders } : countOrPlaceholders
+  const message = language.value?.messages[key]
+  const value = Array.isArray(message)
+    ? message[language.value!.getPluralSuffix(Number(placeholders?.n ?? 0))]
+    : message
+
+  return (value ?? key).replace(/\{([^{}]+)\}/g, (match, name: string) => {
+    const replacement = placeholders?.[name]
+    return typeof replacement === 'number' ? numberFormat.format(replacement) : (replacement ?? match)
+  })
 }

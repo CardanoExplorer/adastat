@@ -2,7 +2,7 @@
 
 Scope: route transitions, browser history, page state, language, and currency.
 
-Status: partial specification. Initial application loading, typed text translations, language selection with dictionary-load recovery, and shared navigation preparation are implemented on Home and About. Active currency initialization and explicit preference persistence are also implemented. The remaining S01/S02 work and later slices are not implemented; the complete acceptance scenarios have not been verified.
+Status: partial specification. Initial application loading, typed translations, language selection with dictionary-load recovery, and shared navigation preparation are implemented on Home and About. Active currency initialization, explicit preference persistence, WS transport, and header indicators with Synced are also implemented. The remaining S01/S02 work and later slices are not implemented; the complete acceptance scenarios have not been verified.
 
 ## Requirements
 
@@ -1074,7 +1074,7 @@ Check `/` and `/about` with the browser cache disabled, in development and produ
 
 ### Text translation calls
 
-Agreed behavior: `t(key)` accepts typed text keys compatible with the existing Ally configuration. Nested paths retain their meaning; an object's `_` text is addressed by its parent key, such as `t('about')`. A key missing at runtime is returned unchanged. Parameters and plural forms are deferred.
+Agreed behavior: `t(key)` accepts typed text keys compatible with the existing Ally configuration. Nested paths retain their meaning; an object's `_` text is addressed by its parent key, such as `t('about')`. A key missing at runtime is returned unchanged. The header-indicator step below adds parameters and plural forms to this initial text-only implementation.
 
 Status: implemented and checked on Home and About.
 
@@ -1142,9 +1142,21 @@ Status: layout implemented and checked on Home/About in Chromium/development. Sy
 
 Check: inspect mobile, tablet, and desktop widths in both system color schemes, including long translated labels. Verify Home/About links, keyboard navigation, active menu state during delayed preparation, overlay blocking, Back/Forward with saved scroll, and independent page-load error recovery. Use controlled or blocked application sockets; this layout step does not verify live data or complete S02.
 
+### Header indicators and synchronization time
+
+Agreed behavior: connect the existing ADA price, market capitalization, and Synced placeholders to the accepted current-currency WS tip on Home/About. Keep each unavailable indicator as a dash. Currency changes clear old-currency values; navigation, language changes, reconnects, and inactivity retain compatible data and the existing synchronization timestamp. Initialize Synced on receipt of the first valid tip, even before the header mounts, and subsequently reset it only for a greater WS height under NAV-038. Opening a connection, accepting an equal/lower height, and changing a hash do not reset it. A reload starts without a timestamp. Render elapsed seconds from receipt time, with the existing `n.synced` and `time.ago` translations.
+
+Implementation: `utils/sync.ts` owns the in-memory timestamp, and `utils/socket.ts` records qualifying receipt events. `App.vue` owns only the display timer and cleans it up on unmount. Future accepted API loads use the same timestamp; their ownership checks and HTTP/WS indicator priority are added in S03. Typed translation calls accept placeholders and require a count for plural keys, loading each dictionary's existing plural selector together with its messages. The Russian and Ukrainian singular Synced templates interpolate the actual count so 21 and 31 seconds do not display as 1 second.
+
+Reuse main's price precision and translated compact-number units, with browser-default number separators and currency/unit placement. Keep indicator values whole at narrow widths; long labels may truncate with their full text in `title`. Formatting preferences and their controls remain deferred. Calculate capitalization from lovelace supply and the received rate's decimal representation with bigint arithmetic, rounding only for display. Do not convert supply to a JavaScript number. Currency selection UI, currency-preparation overlays, HTTP-tip priority, and modal indicator freezing remain part of later steps; this does not complete S02.
+
+Status: implemented and checked on Home/About in Chromium against development and production builds with controlled WS messages and timers. Verified elapsed-time translations in all 12 languages, precision and compact-unit boundaries, startup timing, recovery, currency isolation, responsive layouts, and timer cleanup. Live backend integration and the complete S02 acceptance scenarios remain unverified.
+
+Check: cover missing and partial tips, late recovery after the initial timeout, a tip received before delayed startup CSS finishes, equal/lower heights, changed hashes, greater heights on reconnect, and stale callbacks after currency selection. Verify timestamp and indicators through navigation, language changes, two independent tabs, inactivity, and reload. Check 0, 1, 2, 21, and 31 seconds in all supported languages, compact-unit rounding boundaries, supply above the safe-integer range, and rates in exponential notation. Inspect mobile/tablet/desktop widths and both color schemes, and check timer cleanup on unmount.
+
 ### Slice verification
 
-The initial application-loading, text-translation, initial-language, shared-preparation, active-currency, and WS transport steps above are implemented and checked. The header and menu layout step restores their visual placement before data integration. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
+The initial application-loading, text-translation, initial-language, shared-preparation, active-currency, and WS transport steps above are implemented and checked. The header and menu layout step restores their visual placement; the header-indicator step connects WS data and Synced, with its verification status recorded above. No slice below is complete. The sequence separates observable behaviors so each can be reviewed and checked on real routes before wider migration. S18 is a series of individual view migrations, not one combined change.
 
 Before implementing each slice or smaller step, agree its behavior, appearance, implementation approach, affected files and interfaces, any reuse from `main`, and verification with the user. Resolve new material decisions through discussion before making the dependent changes.
 
@@ -1192,6 +1204,8 @@ Acceptance: NAV-A09–NAV-A15, NAV-A35–NAV-A36, NAV-A99–NAV-A100, NAV-A117, 
 Depends on: S01, S02. Pilot: `BlockList`.
 
 Introduce the new page/request coordinator on one API list. A link loads main data and one numbered-page portion, using the HTTP tip independently of WS. Give the active navigation sole ownership of its responses and loading/error state; a newer manual request supersedes an older competing request and owns the result even if it fails. Automatic requests never supersede an existing manual request or automatic cycle. Record only successful, accepted API data/row loads for Synced. Handle required view-module failures and local failures of independent lazy components.
+
+Implementation boundary before connecting API requests: the current `router/navigation.ts` increments one display generation and aborts its preparation controller after every accepted route change, including a language-only replacement. That signal currently cancels only the initial-WS-tip wait; it is not a page-data request owner. Do not attach API cancellation or ownership directly to this controller/generation. Introduce separate ownership for page main data and rows under NAV-005, distinguishing a new visit or competing selection from a language change or same-visit modal traversal. NAV-013 and NAV-018 require the latter to preserve unfinished requests and their original deadlines, even while display preparation changes. Verify this separation when adding S03 data loading and retain it through S08 modal integration.
 
 Start required API preparation after the destination URL and history are committed under NAV-049. Delay the response and verify that the last displayed page remains covered in its own context while the address already identifies the destination. Reveal accepted data or the final error beneath the overlay without another history operation. Check Back/Forward during the wait and reject an abandoned preparation's late display, scroll, and overlay changes.
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, shallowReactive, watch } from 'vue'
+import { computed, provide, ref, shallowReactive, watch } from 'vue'
 import { RouterLink, RouterView, routeLocationKey, routerKey } from 'vue-router'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 
@@ -18,6 +18,9 @@ import { activeCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
 import router from '@/router'
 import { displayedRoute, hasPrepared, isPreparing, loadError } from '@/router/navigation'
+import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
+import { socketTip } from '@/utils/socket'
+import { lastSyncTime } from '@/utils/sync'
 
 import MenuNavbar from '@/components/MenuNavbar.vue'
 
@@ -27,6 +30,42 @@ const currentLocale = computed(
 const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
 const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const networkId = import.meta.env.VITE_NETWORK_ID
+
+const tip = computed(() => (socketTip.value?.currency === activeCurrency.value ? socketTip.value.data : undefined))
+const adaPrice = computed(() => {
+  const rate = tip.value?.exchange_rate
+  return rate === undefined ? '—' : formatCurrency(formatPrice(rate), activeCurrency.value)
+})
+const marketCap = computed(() => {
+  const data = tip.value
+  return data?.exchange_rate === undefined || data.circulating_supply === undefined
+    ? '—'
+    : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
+})
+
+const syncTimer = ref<number>()
+watch(
+  lastSyncTime,
+  (timestamp, _previous, onCleanup) => {
+    if (timestamp !== undefined) {
+      const update = () => {
+        syncTimer.value = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
+      }
+      update()
+      const timer = window.setInterval(update, 1000)
+      onCleanup(() => window.clearInterval(timer))
+    }
+  },
+  { immediate: true }
+)
+const synced = computed(() => {
+  const seconds = syncTimer.value
+  return seconds === undefined
+    ? '—'
+    : seconds === 0
+      ? t('n.synced', 0)
+      : t('time.ago', { time: t('n.synced', seconds) })
+})
 
 // Retained views and links must resolve against the displayed route while the URL moves ahead.
 const route = {} as RouteLocationNormalizedLoaded
@@ -89,16 +128,16 @@ watch(
           </RouterLink>
         </div>
 
-        <div class="mx-auto flex max-w-400 grow items-center gap-2 text-xs lg:text-s xl:gap-3">
+        <div class="mx-auto flex max-w-400 min-w-0 grow items-center gap-2 text-xs lg:text-s xl:gap-3">
           <div class="ml-auto flex gap-2 sm:mr-auto">
             <DoneIcon class="hidden size-4 sm:block" />
             <div class="mt-0.5 text-right text-2xs tabular-nums">
               <span class="sm:sr-only md:not-sr-only">{{ t('synced') + ' ' }}</span
-              ><b class="font-medium">—</b>
+              ><b class="font-medium whitespace-nowrap">{{ synced }}</b>
             </div>
           </div>
 
-          <div class="hidden grow items-center justify-end gap-2.5 sm:flex xl:gap-4">
+          <div class="hidden min-w-0 grow items-center justify-end gap-2.5 sm:flex xl:gap-4">
             <button
               type="button"
               :aria-label="t('search')"
@@ -112,18 +151,18 @@ watch(
             </button>
 
             <div
-              class="order-first hidden h-10 items-center gap-3 rounded-md border border-sky-100 bg-white px-3 sm:flex md:order-0 md:h-11 md:rounded-lg lg:h-12 dark:border-gray-800 dark:bg-gray-800">
+              class="order-first hidden h-10 min-w-0 items-center gap-3 rounded-md border border-sky-100 bg-white px-3 sm:flex md:order-0 md:h-11 md:rounded-lg lg:h-12 dark:border-gray-800 dark:bg-gray-800">
               <button type="button" :aria-label="t('currency')" class="hidden size-6 rounded-full border lg:block">
                 {{ currencySign }}
               </button>
-              <div class="whitespace-nowrap text-slate-600 dark:text-gray-300">
+              <div class="min-w-0 whitespace-nowrap text-slate-600 dark:text-gray-300">
                 <div class="flex justify-between gap-3">
-                  {{ t('ada_price') }}
-                  <b class="text-right font-medium text-slate-950 dark:text-gray-50">—</b>
+                  <span class="truncate" :title="t('ada_price')">{{ t('ada_price') }}</span>
+                  <b class="shrink-0 text-right font-medium text-slate-950 dark:text-gray-50">{{ adaPrice }}</b>
                 </div>
                 <div class="flex justify-between gap-3">
-                  {{ t('market_cap') }}
-                  <b class="text-right font-medium text-slate-950 dark:text-gray-50">—</b>
+                  <span class="truncate" :title="t('market_cap')">{{ t('market_cap') }}</span>
+                  <b class="shrink-0 text-right font-medium text-slate-950 dark:text-gray-50">{{ marketCap }}</b>
                 </div>
               </div>
             </div>
