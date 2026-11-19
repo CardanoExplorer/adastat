@@ -186,12 +186,16 @@ const createPageVisit = (id: string, usesApi: boolean) => {
 
   const selectionQuery = (query: ListRequest['query']) => {
     const sorting = listRequest?.sorting
-    return {
+    const selectedQuery: ListRequest['query'] = {
       ...query,
       ...state.filters,
       limit: state.limit,
       ...(sorting && state.sorting ? { sort: sorting.keyMap[state.sorting.key]!, dir: state.sorting.dir } : {}),
     }
+    if (selectedQuery.page === 1) {
+      delete selectedQuery.page
+    }
+    return selectedQuery
   }
 
   const loadList = async (
