@@ -52,6 +52,7 @@ Promise.all([router.isReady(), import('@/main.css')])
   .then(async () => {
     app.mount('#app')
     await whenNavigationReady()
+    await document.fonts.ready
     document.getElementById('app-loader')?.remove()
   })
   .catch((error) => {
