@@ -114,6 +114,8 @@ export const initializePageUpdates = () => {
   const stopBlocks = onNewBlock(() => {
     const state = displayedPageState.value
     if (state && canUpdate(state)) {
+      // A new block can reveal an already accepted portion even if its fresh request fails.
+      applyPendingPageRows(state, () => canReplaceRows(state))
       void refreshPage(state, {
         canReplaceRows: () => canReplaceRows(state),
         beforeRows: (signal) => beforeRows(state, signal),
