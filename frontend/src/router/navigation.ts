@@ -15,6 +15,7 @@ import locales from '@/i18n/locales'
 import { type Modal, activeModal, displayedModal, readModal } from '@/utils/modals'
 import {
   type PageSelection,
+  type PageSelectionResult,
   type PageState,
   type PageVisit,
   changePageSelection,
@@ -76,7 +77,8 @@ let pending:
       prepareIndicators: boolean
     })
   | undefined
-let pendingSelection: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
+type SelectionScroll = { state: PageState; scroll: ScrollTarget; result?: PageSelectionResult }
+let pendingSelection: SelectionScroll | undefined
 let pendingRowsScroll: { state: PageState; scroll: ScrollTarget; ready: boolean } | undefined
 let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
@@ -236,7 +238,9 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
     } else {
       retainPageVisit(navigation.pageStateId)
       const selection =
-        pendingSelection?.ready && pendingSelection.state === displayedPageState.value ? pendingSelection : undefined
+        pendingSelection?.result?.isCurrent() && pendingSelection.state === displayedPageState.value
+          ? pendingSelection
+          : undefined
       const rowsScroll =
         pendingRowsScroll?.ready && pendingRowsScroll.state === displayedPageState.value ? pendingRowsScroll : undefined
       const scroll = resolveScrollTarget(selection?.scroll ?? rowsScroll?.scroll ?? navigation.scroll)
@@ -257,11 +261,11 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
   }
 }
 
-export const prepareSelection = async (state: PageState, load: () => Promise<void>) => {
+export const prepareSelection = async (state: PageState, load: () => Promise<PageSelectionResult | undefined>) => {
   pendingRowsScroll = undefined
   const position = displayedPosition
   const pageStateId = displayedPageStateId.value
-  const selection = { state, scroll: captureTableScroll(), ready: false }
+  const selection: SelectionScroll = { state, scroll: captureTableScroll() }
   const saveSelectionScroll = (scroll: ScrollTarget) => {
     if (position !== undefined) {
       saveScrollPosition(position, scroll)
@@ -274,15 +278,17 @@ export const prepareSelection = async (state: PageState, load: () => Promise<voi
     }
   }
   pendingSelection = selection
-  await load()
-  if (pendingSelection === selection) {
-    selection.ready = true
+  // A settled promise may belong to a cancelled request. The row owner decides
+  // whether its scroll still applies, including after deferred page preparation.
+  selection.result = await load()
+  if (pendingSelection === selection && selection.result?.isCurrent()) {
     // The result may settle behind a dictionary error after modal history changes
     // the current entry. Retain its target for both entries of the same visit.
     saveSelectionScroll(selection.scroll)
     await nextTick()
     if (
       pendingSelection === selection &&
+      selection.result.isCurrent() &&
       displayedPageState.value === state &&
       !isPreparing.value &&
       !loadError.value
@@ -292,6 +298,8 @@ export const prepareSelection = async (state: PageState, load: () => Promise<voi
       saveSelectionScroll(scroll)
       pendingSelection = undefined
     }
+  } else if (pendingSelection === selection) {
+    pendingSelection = undefined
   }
 }
 
@@ -419,7 +427,7 @@ export const prepareNavigation = async (
   if (to.meta.tabs) {
     visit.selectTab(resolveTab(to.meta.tabs, to.hash, readVisitTab(pageStateId)))
   }
-  if (context.intent === 'currency' || pendingSelection?.state !== visit.state) {
+  if (pendingSelection?.state !== visit.state) {
     pendingSelection = undefined
   }
   if (context.intent === 'history' && to.meta.tabs) {

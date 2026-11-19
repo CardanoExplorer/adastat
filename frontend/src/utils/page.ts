@@ -44,6 +44,7 @@ export type PageState<Data = unknown, Row = unknown> = {
 }
 
 export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
+export type PageSelectionResult = { isCurrent: () => boolean }
 
 export const numberedPage = (value: RouteLocationNormalizedLoaded['query']['page'] | undefined) => {
   if (value === undefined) {
@@ -58,14 +59,16 @@ type Part = 'main' | 'rows'
 
 // A combined response can own main data and rows independently. Losing both owners
 // cancels its transport; losing one must not discard the other part's valid result.
+// Ownership outlives the request so deferred display effects can check the same
+// validity as its data. Only unfinished requests block automatic updates.
 const createRequestOwners = () => {
-  type Operation = { controller: AbortController; parts: Set<Part> }
+  type Operation = { controller: AbortController; parts: Set<Part>; pending: boolean }
   const owners = new Map<Part, Operation>()
 
   return {
-    isPending: () => owners.size > 0,
+    isPending: () => [...owners.values()].some((operation) => operation.pending),
     start(parts: Part[]) {
-      const operation: Operation = { controller: new AbortController(), parts: new Set(parts) }
+      const operation: Operation = { controller: new AbortController(), parts: new Set(parts), pending: true }
       for (const part of parts) {
         const previous = owners.get(part)
         if (previous) {
@@ -76,20 +79,19 @@ const createRequestOwners = () => {
         }
         owners.set(part, operation)
       }
-      const finish = () => {
-        for (const part of operation.parts) {
-          if (owners.get(part) === operation) {
-            owners.delete(part)
-          }
-        }
-      }
       return {
         signal: operation.controller.signal,
         owns: (part: Part) => owners.get(part) === operation && !operation.controller.signal.aborted,
-        finish,
+        finish() {
+          operation.pending = false
+        },
         cancel() {
           operation.controller.abort()
-          finish()
+          for (const part of operation.parts) {
+            if (owners.get(part) === operation) {
+              owners.delete(part)
+            }
+          }
         },
       }
     },
@@ -240,7 +242,9 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   let listRequest: ListRequest | undefined
   let tabPreparation: Promise<PageState> | undefined
   let preparedRowsCurrency: Currency | undefined
-  let rowRequest: ReturnType<typeof requests.start> | undefined
+  // Keep the last row owner after completion: a tab change also invalidates its
+  // deferred display effects, including a tab that needs no replacement request.
+  let rowRequest: (ReturnType<typeof requests.start> & PageSelectionResult) | undefined
   let automaticRequest: ReturnType<typeof requests.start> | undefined
   // Pending rows are never part of the displayed state or its history snapshot.
   let pendingRows: RowPortion | undefined
@@ -324,7 +328,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         ? { key: parameters.sorting.key, dir: parameters.sorting.dir }
         : undefined
     if (withRows) {
-      rowRequest = operation
+      rowRequest = { ...operation, isCurrent: () => owns('rows') }
       state.isLoadingMore = append
       state.isLoadingRows = mode === 'replace' || mode === 'rows' || mode === 'tab'
       state.isLoadingLimit = selection && 'limit' in selection
@@ -428,9 +432,6 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         state.filterHandling = undefined
       }
       operation.finish()
-      if (rowRequest === operation) {
-        rowRequest = undefined
-      }
     }
     return state
   }
@@ -706,7 +707,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         }
       }
     },
-    async changeSelection(selection: PageSelection) {
+    async changeSelection(selection: PageSelection): Promise<PageSelectionResult | undefined> {
       const request = getRowsRequest()
       if (active && request) {
         if ('limit' in selection) {
@@ -724,7 +725,14 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
           listRequest = { ...listRequest, query: { ...listRequest.query, page: 1 } }
         }
         // Every sort activation replaces the list, including columns sharing an API key.
-        await loadList({ ...request, query: selectionQuery(listRequest?.query ?? request.query) }, 'replace', selection)
+        const loading = loadList(
+          { ...request, query: selectionQuery(listRequest?.query ?? request.query) },
+          'replace',
+          selection
+        )
+        const operation = rowRequest
+        await loading
+        return operation
       }
     },
     async loadMore() {
@@ -813,7 +821,7 @@ export const selectPageFilter = (state: PageState, key: string, value: string) =
 
 export const changePageSelection = async (state: PageState, selection: PageSelection) => {
   if (currentVisit?.state === state) {
-    await currentVisit.changeSelection(selection)
+    return currentVisit.changeSelection(selection)
   }
 }
 
