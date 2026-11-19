@@ -18,34 +18,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { resolveMetadataUrl } from '@/utils/url'
+
 const { url, hash } = defineProps<{ url: string | null; hash: string | null }>()
-const href = computed(() => {
-  if (url) {
-    try {
-      let target = url.trim()
-      if (target.length === 0 || /[\r\n\t]/.test(target)) {
-        return null
-      }
-      const ipfsGateway = (import.meta.env.VITE_IPFS_GATEWAY || '').replace(/\/+$/, '')
-      if (/^ipfs:\/\//i.test(target)) {
-        const path = target.slice(7)
-        target = ipfsGateway + (path.startsWith('ipfs/') || path.startsWith('ipns/') ? '/' : '/ipfs/') + path
-      } else if (/^ar:\/\//i.test(target)) {
-        target = import.meta.env.VITE_ARWEAVE_GATEWAY.replace(/\/+$/, '') + '/' + target.slice(5)
-      } else if (target.startsWith('/')) {
-        target = (import.meta.env.VITE_LOCAL_GATEWAY || window.location.origin).replace(/\/+$/, '') + target
-      } else if (!/^[a-z][a-z\d+.-]*:/i.test(target)) {
-        // Retain support for legacy metadata containing a bare IPFS identifier.
-        target = ipfsGateway + '/ipfs/' + target
-      }
-      const parsed = new URL(target)
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.href
-      }
-    } catch {
-      // Keep malformed or unsupported metadata URLs visible as plain text.
-    }
-  }
-  return null
-})
+const href = computed(() => resolveMetadataUrl(url))
 </script>

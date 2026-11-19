@@ -47,6 +47,13 @@ export type PageState<Data = unknown, Row = unknown> = {
 export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
 export type PageSelectionResult = { isCurrent: () => boolean }
 
+export type PageRowUpdate<Row = unknown> = {
+  row: Row
+  query: Record<string, string | number>
+  apply: (rows: Row[]) => Row
+  onError: (code: number) => void
+}
+
 export const numberedPage = (value: RouteLocationNormalizedLoaded['query']['page'] | undefined) => {
   if (value === undefined) {
     return 1
@@ -353,8 +360,9 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 
   const loadList = async (
     { point, query, currency: dependencies, sorting, filters }: ListRequest,
-    mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' | 'tab' = 'initial',
-    selection?: PageSelection
+    mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' | 'tab' | 'row' = 'initial',
+    selection?: PageSelection,
+    rowUpdate?: PageRowUpdate
   ) => {
     // Manual work supersedes the entire automatic cycle, even a main-only load.
     // Discard pending results at request start, regardless of its eventual outcome.
@@ -389,18 +397,24 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         accepted = true
       }
       if (withRows && owns('rows')) {
-        if (append) {
-          if (response.rows?.length) {
-            state.rows = [...(state.rows ?? []), ...response.rows]
-            state.pageCount = (state.pageCount ?? 1) + 1
-          }
+        if (rowUpdate) {
+          // Nested continuation replaces only its owning row. Its response cursor
+          // belongs to that subset, not to the displayed list of groups.
+          state.rows = state.rows?.map((row) => (row === rowUpdate.row ? rowUpdate.apply(response.rows ?? []) : row))
         } else {
-          state.rows = response.rows
-          state.pageCount = 1
+          if (append) {
+            if (response.rows?.length) {
+              state.rows = [...(state.rows ?? []), ...response.rows]
+              state.pageCount = (state.pageCount ?? 1) + 1
+            }
+          } else {
+            state.rows = response.rows
+            state.pageCount = 1
+          }
+          state.cursor = response.cursor
+          state.rowsCurrency = dependencies.rows ? currency : undefined
+          state.rowErrorCode = undefined
         }
-        state.cursor = response.cursor
-        state.rowsCurrency = dependencies.rows ? currency : undefined
-        state.rowErrorCode = undefined
         accepted = true
       }
       if (accepted) {
@@ -414,7 +428,11 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       accept(response, withRows)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 500
-      if (append || mode === 'replace' || mode === 'rows' || mode === 'tab') {
+      if (rowUpdate) {
+        if (owns('rows')) {
+          rowUpdate.onError(code)
+        }
+      } else if (append || mode === 'replace' || mode === 'rows' || mode === 'tab') {
         // The existing list remains usable. Cancellation has already revoked
         // ownership and must not turn into a table error or a fallback.
         if (owns('rows')) {
@@ -816,6 +834,22 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         return operation
       }
     },
+    async loadRow(update: PageRowUpdate) {
+      const request = getRowsRequest()
+      if (
+        active &&
+        request &&
+        state.data &&
+        !state.errorCode &&
+        !state.isLoadingRows &&
+        state.loadingTab === undefined &&
+        state.rows?.includes(update.row)
+      ) {
+        const query = { ...selectionQuery(request.query), ...update.query }
+        delete query.page
+        await loadList({ ...request, query }, 'row', undefined, update)
+      }
+    },
     async loadMore() {
       const request = getRowsRequest()
       if (
@@ -885,6 +919,12 @@ export const loadMoreRows = async (state: PageState) => {
   // A retained view must never append to the newer visit, even at the same URL.
   if (currentVisit?.state === state) {
     await currentVisit.loadMore()
+  }
+}
+
+export const updatePageRow = async <Row>(state: PageState<unknown, Row>, update: PageRowUpdate<Row>) => {
+  if (currentVisit?.state === state) {
+    await currentVisit.loadRow({ ...update, apply: (rows) => update.apply(rows as Row[]) })
   }
 }
 

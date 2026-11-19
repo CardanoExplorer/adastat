@@ -1,9 +1,10 @@
-import { type Ref, ref } from 'vue'
+import { type Ref, ref, shallowReactive } from 'vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
-import type { PageVisit } from '@/utils/page'
+import type { ApiCursor } from '@/utils/api'
+import { type PageState, type PageVisit, updatePageRow } from '@/utils/page'
 
-export const accountTabs = { scope: 'account', ids: ['activity'] } as const
+export const accountTabs = { scope: 'account', ids: ['activity', 'nfts'] } as const
 
 export type AccountData = {
   bech32: string
@@ -38,11 +39,25 @@ export type AccountActivityRow = {
   desc?: string
 }
 
+export type AccountNft = {
+  asset_name_hex: string
+  asset_name: string
+  fingerprint: string
+  name: string | null
+  image: string
+}
+export type AccountNftCollection = {
+  policy: string
+  token_count: string | number
+  total_token_count: string | number
+  tokens: { rows: AccountNft[]; cursor?: ApiCursor }
+}
+
 export const prepareAccount = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
   visit.prepareMain({
     point: `accounts/${route.params.id}`,
     currency: false,
-    tabs: { activity: { currency: false } },
+    tabs: { activity: { currency: false }, nfts: { currency: false } },
   })
 
 export const getAccountActivityType = (row: AccountActivityRow) => {
@@ -76,4 +91,51 @@ export const getAccountTokenExpansion = (row: AccountActivityRow) => {
     tokenExpansion.set(row, expanded)
   }
   return expanded
+}
+
+type NftCollectionView = { loading: boolean; errorCode?: number; scrollLeft: number }
+const collectionViews = new WeakMap<AccountNftCollection, NftCollectionView>()
+export const getNftCollectionView = (row: AccountNftCollection) => {
+  let view = collectionViews.get(row)
+  if (view === undefined) {
+    view = shallowReactive<NftCollectionView>({ loading: false, scrollLeft: 0 })
+    collectionViews.set(row, view)
+  }
+  return view
+}
+
+export const loadMoreAccountNfts = async (
+  state: PageState<AccountData, AccountNftCollection>,
+  row: AccountNftCollection
+) => {
+  const view = getNftCollectionView(row)
+  if (!view.loading && row.tokens.cursor?.next) {
+    view.loading = true
+    view.errorCode = undefined
+    try {
+      await updatePageRow(state, {
+        row,
+        query: { policy: row.policy, after: row.tokens.cursor.after },
+        apply: (rows) => {
+          const portion = rows.find((collection) => collection.policy === row.policy)
+          const updated = {
+            ...row,
+            ...portion,
+            tokens: {
+              rows: [...row.tokens.rows, ...(portion?.tokens.rows ?? [])],
+              cursor: portion?.tokens.cursor,
+            },
+          }
+          // Appending keeps the horizontal reading position and local controls.
+          collectionViews.set(updated, view)
+          return updated
+        },
+        onError: (code) => {
+          view.errorCode = code
+        },
+      })
+    } finally {
+      view.loading = false
+    }
+  }
 }
