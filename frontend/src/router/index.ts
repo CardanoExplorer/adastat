@@ -24,7 +24,7 @@ import {
 const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
-const lazyPage = (load?: () => Promise<{ default: Component }>, prepareData?: RouteMeta['prepareData']) => {
+const lazyPage = (view?: string, prepareData?: RouteMeta['prepareData']) => {
   let page: Component | undefined
 
   return {
@@ -47,8 +47,8 @@ const lazyPage = (load?: () => Promise<{ default: Component }>, prepareData?: Ro
     meta: {
       prepareData,
       async preparePage() {
-        if (load) {
-          page = (await load()).default
+        if (view) {
+          page = (await import(`@/views/${view}.vue`)).default
         }
       },
     },
@@ -69,19 +69,19 @@ const router = createRouter({
     {
       path: languagePrefix,
       children: [
-        { path: '', name: 'HomePage', ...lazyPage(() => import('@/views/HomePage.vue')) },
-        { path: 'about', name: 'AboutUs', ...lazyPage(() => import('@/views/AboutUs.vue')) },
-        { path: 'blocks', name: 'blocks', ...lazyPage(() => import('@/views/BlockList.vue'), prepareBlocks) },
-        { path: 'epochs', name: 'epochs', ...lazyPage(() => import('@/views/EpochList.vue'), prepareEpochs) },
+        { path: '', name: 'HomePage', ...lazyPage('HomePage') },
+        { path: 'about', name: 'AboutUs', ...lazyPage('AboutUs') },
+        { path: 'blocks', name: 'blocks', ...lazyPage('BlockList', prepareBlocks) },
+        { path: 'epochs', name: 'epochs', ...lazyPage('EpochList', prepareEpochs) },
         {
           path: 'epochs/:id(0|[1-9]\\d*)',
           name: 'epoch',
-          ...lazyPage(() => import('@/views/EpochItem.vue')),
+          ...lazyPage('EpochItem'),
         },
         {
           path: 'governances',
           name: 'gov_actions',
-          ...lazyPage(() => import('@/views/GovActionList.vue'), prepareGovActions),
+          ...lazyPage('GovActionList', prepareGovActions),
         },
       ],
     },
