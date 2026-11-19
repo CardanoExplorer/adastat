@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useNavigation, type PageLocation } from '@/router/useNavigation'
+import { useNavigation, type PageLocation } from '@/router/navigation'
 
 const { to } = defineProps<{ to: PageLocation }>()
 const emit = defineEmits<{ click: [event: MouseEvent] }>()

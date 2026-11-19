@@ -6,7 +6,9 @@ Status: partial specification. Initial application loading, typed translations, 
 
 ## UI navigation API
 
-Components use `useNavigation` from `@/router/useNavigation` and the globally registered `PageLink` component without local imports. Vue Router's injection keys are not overridden. Its route, methods, and hooks describe the committed URL; the application prepares and displays the destination separately under NAV-049.
+Components use `useNavigation` from `@/router/navigation` and the globally registered `PageLink` component without local imports. Vue Router's injection keys are not overridden. Its route, methods, and hooks describe the committed URL; the application prepares and displays the destination separately under NAV-049.
+
+`router/navigation.ts` owns navigation state, preparation, commands, and the UI API. `router/index.ts` creates the router, defines routes, and connects its hooks. `main.ts` supplies that router through `initializeNavigation(router)` before installing it and starting the first navigation.
 
 `useNavigation().route` is a readonly computed ref to the displayed route. Read `route.value` in scripts; Vue unwraps it in templates. `resolve(to)` and `openPage(to)` resolve relative destinations against that displayed route and normalize the active language. `PageLocation` accepts a URL or a route destination with name/path, params, query, and hash. It excludes Vue Router's `state`, `force`, and `replace` options: page opening applies NAV-050, while language and list selections use their dedicated actions.
 

@@ -85,7 +85,7 @@ import ShowMoreIcon from '@/assets/icons/show_more.svg?component'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { t } from '@/i18n'
-import { useNavigation } from '@/router/useNavigation'
+import { useNavigation } from '@/router/navigation'
 import { formatNumber } from '@/utils/formatter'
 import { limitList } from '@/utils/settings'
 

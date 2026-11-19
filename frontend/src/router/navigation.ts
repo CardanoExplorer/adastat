@@ -1,15 +1,29 @@
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   type NavigationFailure,
   type RouteLocationNormalizedLoaded,
+  type RouteLocationRaw,
+  type Router,
   type RouterHistory,
   START_LOCATION,
 } from 'vue-router'
 
-import { activeLocale, applyLanguage, prepareLanguage } from '@/i18n'
+import { activeLocale, applyLanguage, prepareLanguage, selectLanguage } from '@/i18n'
 import type { Locale } from '@/i18n'
+import locales from '@/i18n/locales'
 import { type Modal, activeModal, displayedModal, readModal } from '@/utils/modals'
-import { type PageState, type PageVisit, preparePageVisit, retainPageVisit } from '@/utils/page'
+import {
+  type PageSelection,
+  type PageState,
+  type PageVisit,
+  changePageSelection,
+  numberedPage,
+  preparePageVisit,
+  retainPageVisit,
+  selectPageFilter,
+  selectPageSort,
+} from '@/utils/page'
+import { limitList, selectLimit } from '@/utils/settings'
 import { displayPreparedTip, prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
@@ -25,6 +39,12 @@ export type NavigationIntent = 'initial' | 'page' | 'refresh' | 'language' | 'hi
 export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget; operationId?: number }
 export type NavigationResult = 'ready' | 'cancelled'
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
+export type PageLocation =
+  string | (Exclude<RouteLocationRaw, string> & { replace?: never; force?: never; state?: never })
+
+export const languageParams = computed(() => ({
+  lang: activeLocale.value.code === 'en' ? '' : activeLocale.value.code,
+}))
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
 export const displayedPageStateId = ref<string>()
@@ -34,6 +54,7 @@ export const isPreparing = ref(false)
 export const isScrollLocked = ref(false)
 export const hasPrepared = ref(false)
 
+let router: Router
 let generation = 0
 let preparation: AbortController | undefined
 let displayedPosition: number | undefined
@@ -51,6 +72,11 @@ let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollTarget>()
+
+// Supply the router before installation starts the first navigation.
+export const initializeNavigation = (instance: Router) => {
+  router = instance
+}
 
 export const trackNavigation = (
   start: (operationId: number) => Promise<NavigationFailure | void>
@@ -382,3 +408,124 @@ export const whenNavigationReady = (): Promise<void> => {
     }
   })
 }
+
+export const resolvePage = (to: PageLocation, currentLocation = displayedRoute.value) => {
+  const resolved = router.resolve(to, currentLocation)
+  return resolved.name
+    ? router.resolve({
+        name: resolved.name,
+        params: { ...resolved.params, ...languageParams.value },
+        query: resolved.query,
+        hash: resolved.hash,
+      })
+    : resolved
+}
+
+export const openPage = async (to: PageLocation) => {
+  const history = router.options.history
+  const destination = resolvePage(to)
+  const sameUrl = destination.fullPath === resolvePage(router.currentRoute.value.fullPath).fullPath
+  const refresh = sameUrl && !history.state.modal
+  // force bypasses Router's duplicate suppression. replace preserves the visit
+  // and Forward history; other page links start a distinct visit through push.
+  return trackNavigation((operationId) =>
+    router.push({
+      path: destination.path,
+      query: destination.query,
+      hash: destination.hash,
+      replace: refresh,
+      force: sameUrl,
+      state: { navigation: { ...captureNavigation(refresh ? 'refresh' : 'page', history), operationId } },
+    })
+  )
+}
+
+export const changeLanguage = async (code: string) => {
+  const locale = locales.find((locale) => locale.code === code)
+  if (locale) {
+    const languageChanged = locale !== activeLocale.value
+    selectLanguage(locale)
+
+    if (languageChanged) {
+      const route = router.currentRoute.value
+      const history = router.options.history
+      await trackNavigation((operationId) =>
+        router.replace({
+          name: route.name!,
+          params: { ...route.params, ...languageParams.value },
+          query: route.query,
+          hash: route.hash,
+          state: { navigation: { ...captureNavigation('language', history), operationId } },
+        })
+      )
+    }
+  }
+}
+
+const canChangeSelection = (state: PageState) => {
+  return displayedPageState.value === state && !isPreparing.value && !loadError.value
+}
+
+const changeSelection = async (state: PageState, selection: PageSelection) => {
+  const route = displayedRoute.value
+  if (Number(route.query.page ?? 1) > 1) {
+    // The reset creates a new visit; the source retains its previous selection.
+    const history = router.options.history
+    await trackNavigation((operationId) =>
+      router.push({
+        name: route.name!,
+        params: route.params,
+        query: { ...route.query, page: undefined },
+        hash: route.hash,
+        state: { navigation: { ...captureNavigation('selection', history), operationId } },
+      })
+    )
+  } else {
+    await prepareSelection(state, () => changePageSelection(state, selection))
+  }
+}
+
+export const changeLimit = async (state: PageState, value: number) => {
+  const limit = limitList.find((limit) => limit === value)
+  if (limit !== undefined && canChangeSelection(state)) {
+    selectLimit(limit)
+    if (limit !== state.limit) {
+      await changeSelection(state, { limit })
+    }
+  }
+}
+
+export const changeSort = async (state: PageState, key: string) => {
+  if (canChangeSelection(state)) {
+    const sorting = selectPageSort(state, key)
+    if (sorting) {
+      await changeSelection(state, { sorting })
+    }
+  }
+}
+
+export const changeFilter = async (state: PageState, key: string, value: string) => {
+  if (canChangeSelection(state)) {
+    const filters = selectPageFilter(state, key, value)
+    if (filters) {
+      await changeSelection(state, { filters, filterHandling: key || 'all' })
+    }
+  }
+}
+
+const route = computed(() => displayedRoute.value)
+const page = computed(() => numberedPage(route.value.query.page) ?? 1)
+const preparing = computed(() => isPreparing.value)
+
+// UI reads the displayed page; Vue Router retains its own URL and navigation lifecycle.
+export const useNavigation = () => ({
+  route,
+  page,
+  isPreparing: preparing,
+  resolve: (to: PageLocation) => resolvePage(to),
+  openPage,
+  changeLanguage,
+  changeLimit,
+  changeSort,
+  changeFilter,
+})

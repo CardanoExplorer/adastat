@@ -133,7 +133,7 @@ import BackgroundIcon from '@/assets/icons/menu_actions.svg?component'
 import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
-import { useNavigation } from '@/router/useNavigation'
+import { useNavigation } from '@/router/navigation'
 import { formatAda, formatDateTime, formatNumber } from '@/utils/formatter'
 import {
   getCommitteeVote,

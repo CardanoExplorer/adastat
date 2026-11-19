@@ -129,7 +129,7 @@ import BackgroundIcon from '@/assets/icons/menu_blocks.svg?component'
 import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t } from '@/i18n'
-import { useNavigation } from '@/router/useNavigation'
+import { useNavigation } from '@/router/navigation'
 import { blockSortKeyMap } from '@/utils/blocks'
 import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'

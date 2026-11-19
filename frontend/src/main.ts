@@ -4,7 +4,7 @@ import App from '@/App.vue'
 import { initializeLanguage } from '@/i18n'
 import { initializeCurrency } from '@/i18n/currency'
 import router from '@/router'
-import { stopNavigation, whenNavigationReady } from '@/router/navigation'
+import { initializeNavigation, stopNavigation, whenNavigationReady } from '@/router/navigation'
 import { initializeActivity } from '@/utils/activity'
 import { initializeModals } from '@/utils/modals'
 import { stopPageRequests } from '@/utils/page'
@@ -23,6 +23,7 @@ declare module 'vue' {
 initializeLanguage(router.resolve(router.options.history.location).params.lang)
 initializeCurrency()
 initializeLimit()
+initializeNavigation(router)
 
 const stopActivity = initializeActivity()
 const stopModals = initializeModals()

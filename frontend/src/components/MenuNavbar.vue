@@ -139,8 +139,7 @@ import WatchlistIcon from '@/assets/icons/watchlist.svg?component'
 
 import { t } from '@/i18n'
 import type { I18nKey } from '@/i18n'
-import { displayedPageStateId } from '@/router/navigation'
-import { useNavigation } from '@/router/useNavigation'
+import { displayedPageStateId, useNavigation } from '@/router/navigation'
 import { type Modal, useModals } from '@/utils/modals'
 
 type MenuItem = { name: I18nKey; icon: Component; route?: string; modal?: Modal }
