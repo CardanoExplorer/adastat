@@ -39,7 +39,7 @@
       </label>
       <div class="flex items-center">
         <component
-          :is="isLoadingRows ? 'button' : PageLink"
+          :is="isLoadingRows ? 'button' : 'PageLink'"
           v-if="page > 1"
           :to="isLoadingRows ? undefined : routeTo(page - 1)"
           :type="isLoadingRows ? 'button' : undefined"
@@ -59,7 +59,7 @@
           {{ '  /  ' + formatNumber(totalPages) }}
         </div>
         <component
-          :is="isLoadingRows ? 'button' : PageLink"
+          :is="isLoadingRows ? 'button' : 'PageLink'"
           v-if="lastPage < totalPages"
           :to="isLoadingRows ? undefined : routeTo(lastPage + 1)"
           :type="isLoadingRows ? 'button' : undefined"
@@ -88,8 +88,6 @@ import { t } from '@/i18n'
 import { useNavigation } from '@/router/useNavigation'
 import { formatNumber } from '@/utils/formatter'
 import { limitList } from '@/utils/settings'
-
-import PageLink from '@/components/PageLink.vue'
 
 const {
   page,

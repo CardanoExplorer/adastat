@@ -6,7 +6,7 @@ Status: partial specification. Initial application loading, typed translations, 
 
 ## UI navigation API
 
-Components use `useNavigation` from `@/router/useNavigation` and `PageLink` from `@/components/PageLink.vue`. Vue Router's injection keys are not overridden. Its route, methods, and hooks describe the committed URL; the application prepares and displays the destination separately under NAV-049.
+Components use `useNavigation` from `@/router/useNavigation` and the globally registered `PageLink` component without local imports. Vue Router's injection keys are not overridden. Its route, methods, and hooks describe the committed URL; the application prepares and displays the destination separately under NAV-049.
 
 `useNavigation().route` is a readonly computed ref to the displayed route. Read `route.value` in scripts; Vue unwraps it in templates. `resolve(to)` and `openPage(to)` resolve relative destinations against that displayed route and normalize the active language. `PageLocation` accepts a URL or a route destination with name/path, params, query, and hash. It excludes Vue Router's `state`, `force`, and `replace` options: page opening applies NAV-050, while language and list selections use their dedicated actions.
 
@@ -14,7 +14,7 @@ Components use `useNavigation` from `@/router/useNavigation` and `PageLink` from
 
 `openPage(to)` returns `Promise<'ready' | 'cancelled'>`. `ready` means this operation's destination or applicable error has been rendered, its navigation scroll applied, and its overlay released; it does not imply that every API request succeeded. A guard rejection, a superseding committed navigation, or application teardown returns `cancelled`. Unexpected router errors reject the promise. Readiness belongs to the individual operation, so it cannot report success merely because a subsequent navigation finished. The operation identifier is consumed before writing browser history and is not persisted.
 
-`PageLink` renders a native anchor with a resolved `href` and active state based on the displayed route. Active classes match route records and params; `aria-current="page"` additionally requires the same normalized full URL, so numbered links to other pages are not marked current. Ordinary clicks and keyboard activation call `openPage`; modified clicks, other mouse buttons, downloads, non-self targets, and prevented clicks retain native behavior. Use ordinary anchors for external URLs. Existing language, page-size, sort, and filter actions are also available through `useNavigation`; components do not choose between raw and wrapped router methods.
+`PageLink` renders a native anchor with a resolved `href`. Its `aria-current="page"` requires the same normalized full URL as the displayed route, including query and fragment, so links to other page locations are not marked current. Ordinary clicks and keyboard activation call `openPage`; modified clicks, other mouse buttons, downloads, non-self targets, and prevented clicks retain native behavior. Use ordinary anchors for external URLs. Existing language, page-size, sort, and filter actions are also available through `useNavigation`; components do not choose between raw and wrapped router methods.
 
 The application shell still passes the displayed route to `RouterView`. Initial startup uses `whenNavigationReady` to wait for the current preparation; action-specific navigation uses its own completion result instead of that global wait.
 

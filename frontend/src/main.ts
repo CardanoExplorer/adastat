@@ -10,6 +10,14 @@ import { stopPageRequests } from '@/utils/page'
 import { initializeLimit } from '@/utils/settings'
 import { initializeSocket } from '@/utils/socket'
 
+import PageLink from '@/components/PageLink.vue'
+
+declare module 'vue' {
+  interface GlobalComponents {
+    PageLink: typeof PageLink
+  }
+}
+
 initializeLanguage(router.resolve(router.options.history.location).params.lang)
 initializeCurrency()
 initializeLimit()
@@ -23,6 +31,7 @@ const stop = () => {
   stopActivity()
 }
 const app = createApp(App).use(router)
+app.component('PageLink', PageLink)
 app.onUnmount(stop)
 import.meta.hot?.dispose(stop)
 

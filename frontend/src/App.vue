@@ -227,7 +227,6 @@ import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { indicatorTip } from '@/utils/socket'
 
 import MenuNavbar from '@/components/MenuNavbar.vue'
-import PageLink from '@/components/PageLink.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
 const { route, isPreparing, changeLanguage } = useNavigation()
