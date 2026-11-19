@@ -13,7 +13,7 @@
         :data-theme="theme"
         :aria-pressed="appTheme === theme"
         class="self-start rounded-md text-s hover:*:opacity-100"
-        @click="appTheme = theme">
+        @click="selectTheme(theme)">
         <span
           aria-hidden="true"
           class="flex h-25 rounded-md"
@@ -118,7 +118,7 @@
         'mt-6 md:mt-8': scheme.id === 0,
         'sm:hover:*:last:bg-white dark:sm:hover:*:last:bg-gray-700': trendColors !== scheme.id,
       }"
-      @click="trendColors = scheme.id">
+      @click="selectTrendColors(scheme.id)">
       <span class="flex min-w-0 flex-1 items-center gap-1">
         <span class="truncate">{{ t(`appearance.trendcolors.${scheme.id}`) }}</span>
         <CheckIcon
@@ -146,7 +146,7 @@ import ArrowIcon from '@/assets/icons/arrow.svg?component'
 import CheckIcon from '@/assets/icons/check.svg?component'
 
 import { t } from '@/i18n'
-import { appTheme, themes, trendColors, trendSchemes } from '@/utils/settings'
+import { appTheme, selectTheme, selectTrendColors, themes, trendColors, trendSchemes } from '@/utils/settings'
 
 import AppSettingsAccordion from '@/components/AppSettingsAccordion.vue'
 

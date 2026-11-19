@@ -34,6 +34,19 @@ export const trendSchemes = [
 ] as const
 export const trendColors = ref<0 | 1 | 2 | 3>(0)
 
+// Save explicit choices even when the active value is unchanged.
+export const selectTheme = (value: (typeof themes)[number]) => {
+  appTheme.value = value
+  // Retain the legacy light/dark choice and persist an explicit System choice too.
+  writePreference('theme', value === 'system' ? 'system' : null)
+  writePreference('darkmode', value === 'system' ? null : value === 'dark' ? '1' : '0')
+}
+
+export const selectTrendColors = (value: (typeof trendSchemes)[number]['id']) => {
+  trendColors.value = value
+  writePreference('trendcolors', value === 0 ? null : String(value))
+}
+
 export const initializeAppearance = () => {
   const savedTheme = readPreference('theme'),
     savedDarkMode = readPreference('darkmode'),
@@ -62,18 +75,6 @@ export const initializeAppearance = () => {
       },
       { immediate: true, flush: 'sync' }
     ),
-    watch(
-      appTheme,
-      (value) => {
-        // Retain the legacy light/dark choice and persist an explicit System choice too.
-        writePreference('theme', value === 'system' ? 'system' : null)
-        writePreference('darkmode', value === 'system' ? null : value === 'dark' ? '1' : '0')
-      },
-      { flush: 'sync' }
-    ),
-    watch(trendColors, (value) => writePreference('trendcolors', value === 0 ? null : String(value)), {
-      flush: 'sync',
-    }),
   ]
 
   return () => {

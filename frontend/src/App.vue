@@ -104,7 +104,7 @@
             <button
               type="button"
               :aria-label="t('appearance.theme')"
-              @click="appTheme = darkMode ? 'light' : 'dark'"
+              @click="selectTheme(darkMode ? 'light' : 'dark')"
               class="mx-2 hidden size-12 rounded-lg p-3 hover:*:opacity-100 motion-safe:hover:*:scale-115 motion-safe:hover:*:-rotate-360 lg:block">
               <ThemeSwitcherIcon class="opacity-80 transition-[opacity,scale,rotate]" />
             </button>
@@ -248,7 +248,7 @@ import locales from '@/i18n/locales'
 import { hasPrepared, isScrollLocked, loadError, useNavigation } from '@/router/navigation'
 import { formatCurrency, formatMarketCap, formatPrice } from '@/utils/formatter'
 import { useModals } from '@/utils/modals'
-import { appTheme, darkMode } from '@/utils/settings'
+import { darkMode, selectTheme } from '@/utils/settings'
 import { indicatorTip } from '@/utils/socket'
 
 import AppSettings from '@/components/AppSettings.vue'
