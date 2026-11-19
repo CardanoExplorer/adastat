@@ -78,7 +78,7 @@ export type AccountStakingRow = {
   pool_ticker: string | null
 }
 
-export const accountStakingSortKeyMap = { epoch: 'epoch', stake: 'stake' }
+export const accountStakingSortKeyMap = { epoch: 'epoch', stake: 'stake', amount: 'rewards' }
 
 export const prepareAccount = (visit: PageVisit, route: RouteLocationNormalizedLoaded) =>
   visit.prepareMain({
