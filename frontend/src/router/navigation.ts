@@ -33,6 +33,7 @@ import { displayPreparedTip, prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
   interface RouteMeta {
+    menuSection?: string
     tabs?: TabSettings
     preparePage?: () => Promise<void>
     prepareData?: (visit: PageVisit, route: RouteLocationNormalizedLoaded) => Promise<PageState>

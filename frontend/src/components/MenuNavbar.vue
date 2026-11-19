@@ -149,10 +149,11 @@ const { modal, openModal, closeModal } = useModals()
 
 const withActiveState = (items: MenuItem[]) => {
   return computed(() => {
+    const activeRoute = route.value.meta.menuSection ?? route.value.name
     const modalItem = items.find((item) => item.modal !== undefined && item.modal === modal.value)
     return items.map((item) => ({
       ...item,
-      isActive: modalItem ? item === modalItem : item.route !== undefined && item.route === route.value.name,
+      isActive: modalItem ? item === modalItem : item.route !== undefined && item.route === activeRoute,
     }))
   })
 }
