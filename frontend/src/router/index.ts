@@ -25,7 +25,7 @@ const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
 const lazyPage = (
-  view?: string,
+  view: string,
   { menuSection, prepareData, tabs }: Pick<RouteMeta, 'menuSection' | 'prepareData' | 'tabs'> = {}
 ) => {
   let page: Component | undefined
@@ -52,9 +52,7 @@ const lazyPage = (
       tabs,
       prepareData,
       async preparePage() {
-        if (view) {
-          page = (await import(`@/views/${view}.vue`)).default
-        }
+        page = (await import(`@/views/${view}.vue`)).default
       },
     },
   }
@@ -74,24 +72,80 @@ const router = createRouter({
     {
       path: languagePrefix,
       children: [
-        { path: '', name: 'HomePage', ...lazyPage('HomePage') },
-        { path: 'about', name: 'AboutUs', ...lazyPage('AboutUs') },
-        { path: 'blocks', name: 'blocks', ...lazyPage('BlockList', { prepareData: prepareBlocks }) },
+        {
+          path: '',
+          name: 'dashboard',
+          ...lazyPage('HomePage'),
+        },
+        {
+          path: 'about',
+          name: 'about',
+          ...lazyPage('AboutUs'),
+        },
+        {
+          path: 'blocks',
+          name: 'blocks',
+          ...lazyPage('BlockList', {
+            prepareData: prepareBlocks,
+          }),
+        },
+        {
+          path: 'blocks/:id([1-9]\\d*|0|[a-fA-F0-9]{64}|genesis)',
+          name: 'block',
+          ...lazyPage('BlockItem', {
+            menuSection: 'blocks',
+          }),
+        },
+        {
+          path: 'accounts',
+          name: 'accounts',
+          ...lazyPage('AccountList'),
+        },
         {
           path: 'accounts/:id(stake[a-z0-9]{54}|stake_test[a-z0-9]{54}|[ef][01][a-fA-F0-9]{56}|[a-fA-F0-9]{56})',
           name: 'account',
-          ...lazyPage('AccountItem', { menuSection: 'accounts', prepareData: prepareAccount, tabs: accountTabs }),
+          ...lazyPage('AccountItem', {
+            menuSection: 'accounts',
+            prepareData: prepareAccount,
+            tabs: accountTabs,
+          }),
         },
-        { path: 'epochs', name: 'epochs', ...lazyPage('EpochList', { prepareData: prepareEpochs }) },
+        {
+          path: 'addresses',
+          name: 'addresses',
+          ...lazyPage('AddressList', {
+            menuSection: 'accounts',
+          }),
+        },
+        {
+          path: 'addresses/:id(\\$?\\w+)',
+          name: 'address',
+          ...lazyPage('AddressItem', {
+            menuSection: 'accounts',
+          }),
+        },
+        {
+          path: 'epochs',
+          name: 'epochs',
+          ...lazyPage('EpochList', {
+            prepareData: prepareEpochs,
+          }),
+        },
         {
           path: 'epochs/:id(0|[1-9]\\d*)',
           name: 'epoch',
-          ...lazyPage('EpochItem', { menuSection: 'epochs', prepareData: prepareEpoch, tabs: epochTabs }),
+          ...lazyPage('EpochItem', {
+            menuSection: 'epochs',
+            prepareData: prepareEpoch,
+            tabs: epochTabs,
+          }),
         },
         {
           path: 'governances',
           name: 'gov_actions',
-          ...lazyPage('GovActionList', { prepareData: prepareGovActions }),
+          ...lazyPage('GovActionList', {
+            prepareData: prepareGovActions,
+          }),
         },
         {
           path: 'governances/:id(gov_action[a-z0-9]{60}|[a-fA-F0-9]{66})',
@@ -102,10 +156,89 @@ const router = createRouter({
             tabs: govActionTabs,
           }),
         },
+        {
+          path: 'pools',
+          name: 'pools',
+          ...lazyPage('PoolList'),
+        },
+        {
+          path: 'pools/:id(pool[a-z0-9]{52}|[a-fA-F0-9]{56})',
+          name: 'pool',
+          ...lazyPage('PoolItem', {
+            menuSection: 'pools',
+          }),
+        },
+        {
+          path: 'polls',
+          name: 'polls',
+          ...lazyPage('PollList'),
+        },
+        {
+          path: 'polls/:id([a-fA-F0-9]{64})',
+          name: 'poll',
+          ...lazyPage('PollItem'),
+        },
+        {
+          path: 'dreps',
+          name: 'dreps',
+          ...lazyPage('DRepList'),
+        },
+        {
+          path: 'dreps/:id(drep[a-z0-9]{52}|drep[a-z0-9]{54}|drep_always_abstain|drep_always_no_confidence|2[23][a-fA-F0-9]{56})',
+          name: 'drep',
+          ...lazyPage('DRepItem', {
+            menuSection: 'dreps',
+          }),
+        },
+        {
+          path: 'transactions',
+          name: 'transactions',
+          ...lazyPage('TransactionList'),
+        },
+        {
+          path: 'transactions/:id([a-fA-F0-9]{64})',
+          name: 'transaction',
+          ...lazyPage('TransactionItem', {
+            menuSection: 'transactions',
+          }),
+        },
+        {
+          path: 'tokens',
+          name: 'tokens',
+          ...lazyPage('TokenList'),
+        },
+        {
+          path: 'tokens/:id(asset[a-z0-9]{39}|[a-fA-F0-9]{56,120})',
+          name: 'token',
+          ...lazyPage('TokenItem', {
+            menuSection: 'tokens',
+          }),
+        },
+        {
+          path: 'policies',
+          name: 'policies',
+          ...lazyPage('PolicyList', {
+            menuSection: 'tokens',
+          }),
+        },
+        {
+          path: 'policies/:id([a-fA-F0-9]{56})',
+          name: 'policy',
+          ...lazyPage('PolicyItem', {
+            menuSection: 'tokens',
+          }),
+        },
+        {
+          path: 'watchlist',
+          name: 'watchlist',
+          ...lazyPage('WatchList'),
+        },
+        {
+          path: ':pathMatch(.*)*',
+          ...lazyPage('NotFound'),
+        },
       ],
     },
-    // Keep the existing empty layout for routes awaiting migration.
-    { path: '/:pathMatch(.*)*', ...lazyPage() },
   ],
 })
 

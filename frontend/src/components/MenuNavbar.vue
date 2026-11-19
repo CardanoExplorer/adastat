@@ -99,7 +99,7 @@
           </button>
           <div class="ml-auto flex items-center gap-2 text-slate-600 dark:text-gray-400">
             <InfoIcon aria-hidden="true" class="size-4" stroke-width="1.5" />
-            <PageLink :to="{ name: 'AboutUs' }" class="underline">{{ t('about.adastat') }}</PageLink>
+            <PageLink :to="{ name: 'about' }" class="underline">{{ t('about.adastat') }}</PageLink>
           </div>
         </div>
       </div>
@@ -160,7 +160,7 @@ const withActiveState = (items: MenuItem[]) => {
 
 // A route is added when its view is connected to the new navigation lifecycle.
 const menuItems = withActiveState([
-  { name: 'dashboard', icon: MenuDashboardIcon, route: 'HomePage' },
+  { name: 'dashboard', icon: MenuDashboardIcon, route: 'dashboard' },
   { name: 'pools.stake', icon: MenuPoolsIcon },
   { name: 'holders', icon: MenuHoldersIcon },
   { name: 'tokens', icon: MenuTokensIcon },
@@ -172,13 +172,13 @@ const menuItems = withActiveState([
 ])
 
 const navbarItems = withActiveState([
-  { name: 'home', icon: HomeIcon, route: 'HomePage' },
+  { name: 'home', icon: HomeIcon, route: 'dashboard' },
   { name: 'watchlist', icon: WatchlistIcon },
   { name: 'search', icon: SearchIcon },
   { name: 'more', icon: MoreIcon, modal: 'more' },
 ])
 
-const moreItems = computed(() => menuItems.value.filter((item) => item.route !== 'HomePage'))
+const moreItems = computed(() => menuItems.value.filter((item) => item.route !== 'dashboard'))
 const navbar = useTemplateRef('navbar')
 const moreMenu = useTemplateRef('moreMenu')
 const closeMore = useTemplateRef('closeMore')

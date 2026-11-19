@@ -1,5 +1,5 @@
 <template>
-  <h1 class="text-2xl font-semibold">{{ t('home') }}</h1>
+  <h1 class="text-2xl font-medium">{{ t('home') }}</h1>
 </template>
 
 <script setup lang="ts">

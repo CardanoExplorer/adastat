@@ -1,5 +1,5 @@
 <template>
-  <h1 class="text-2xl font-semibold">{{ t('about.adastat') }}</h1>
+  <h1 class="text-2xl font-medium">{{ t('about.adastat') }}</h1>
 </template>
 
 <script setup lang="ts">

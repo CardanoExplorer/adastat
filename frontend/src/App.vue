@@ -20,7 +20,7 @@
 
       <div class="relative flex h-11 items-center px-2 sm:h-16 sm:px-4 md:h-20 md:px-5 lg:px-10">
         <div class="flex min-w-fit pl-2 sm:p-0 md:w-50 lg:w-60">
-          <PageLink :to="{ name: 'HomePage' }" title="AdaStat Cardano Explorer" class="shrink-0 rounded">
+          <PageLink :to="{ name: 'dashboard' }" title="AdaStat Cardano Explorer" class="shrink-0 rounded">
             <img :src="logoLight" alt="AdaStat Cardano Explorer" class="h-6 sm:h-8 dark:hidden" />
             <img :src="logoDark" alt="AdaStat Cardano Explorer" class="hidden h-6 sm:h-8 dark:block" />
             <div v-if="networkId !== 'mainnet'" class="absolute ml-25 font-alt text-s font-medium text-violet-400">
@@ -177,7 +177,7 @@
       </main>
       <footer v-if="!loadError" class="mt-20 flex justify-end">
         <PageLink
-          :to="{ name: 'AboutUs' }"
+          :to="{ name: 'about' }"
           class="flex items-center gap-2 rounded text-s text-slate-600 underline dark:text-gray-400">
           <InfoIcon class="size-4" />
           {{ t('about.adastat') }}
