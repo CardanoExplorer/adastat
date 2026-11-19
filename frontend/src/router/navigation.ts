@@ -4,6 +4,7 @@ import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, RouterHist
 
 import { activeLocale, applyLanguage, prepareLanguage } from '@/i18n'
 import type { Locale } from '@/i18n'
+import { prepareSocketTip } from '@/utils/socket'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -20,6 +21,7 @@ export const isPreparing = ref(false)
 export const hasPrepared = ref(false)
 
 let generation = 0
+let preparation: AbortController | undefined
 let displayedPosition: number | undefined
 let destinationScroll: ScrollPosition | undefined
 let pending: { route: RouteLocationNormalized; position: number; scroll: ScrollPosition } | undefined
@@ -63,6 +65,9 @@ export function completeNavigation(to: RouteLocationNormalizedLoaded) {
 
 export async function prepareNavigation(to: RouteLocationNormalizedLoaded, history: RouterHistory) {
   const currentGeneration = ++generation
+  preparation?.abort()
+  const controller = new AbortController()
+  preparation = controller
   isPreparing.value = true
   const locale = activeLocale.value
   const navigation = {
@@ -85,6 +90,7 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
         throw error
       }),
       to.meta.preparePage?.(),
+      prepareSocketTip(controller.signal),
     ])
 
     if (generation === currentGeneration) {
@@ -100,6 +106,11 @@ export async function prepareNavigation(to: RouteLocationNormalizedLoaded, histo
       displayedRoute.value = to
       hasPrepared.value = true
       console.error(error)
+    }
+  } finally {
+    controller.abort()
+    if (preparation === controller) {
+      preparation = undefined
     }
   }
 }
