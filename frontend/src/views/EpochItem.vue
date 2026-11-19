@@ -17,8 +17,8 @@
       @select="changeTab($event).catch(console.error)">
       <template #blocks>
         <BlockTable
-          :rows="state.rows ?? []"
-          :loading="state.isLoadingRows && state.rows === undefined"
+          :rows="state.tab === 'blocks' ? (state.rows ?? []) : []"
+          :loading="state.isLoadingRows && state.rows === undefined && state.loadingTab === undefined"
           :sorting="state.sorting"
           :sort-handling="state.sortHandling"
           sortable
@@ -36,7 +36,24 @@
           @more="loadMoreRows(state).catch(console.error)" />
       </template>
       <template #transactions>
-        <h2 class="text-lg font-medium">{{ t('transactions') }}</h2>
+        <TransactionTable
+          :rows="state.tab === 'transactions' ? (state.rows ?? []) : []"
+          :loading="state.isLoadingRows && state.rows === undefined && state.loadingTab === undefined"
+          :sorting="state.sorting"
+          :sort-handling="state.sortHandling"
+          sortable
+          @sort="changeSort(state, $event).catch(console.error)" />
+        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
+        <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
+          {{ t('search.not_found') }}
+        </p>
+        <DataPagination
+          class="mt-8 md:mt-12"
+          :has-more="state.cursor?.next"
+          :is-loading-more="state.isLoadingMore"
+          :is-loading-rows="state.isLoadingRows"
+          more-only
+          @more="loadMoreRows(state).catch(console.error)" />
       </template>
     </VTabs>
   </template>
@@ -55,13 +72,20 @@ import type { BlockRow } from '@/utils/blocks'
 import type { EpochItemData, epochTabs } from '@/utils/epochs'
 import { formatCurrency, formatNumber, formatPrice } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'
+import type { TransactionRow } from '@/utils/transactions'
 
 import BlockTable from '@/components/BlockTable.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import NetworkError from '@/components/NetworkError.vue'
+import TransactionTable from '@/components/TransactionTable.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
-const { state } = defineProps<{ state: PageState<EpochItemData, BlockRow> }>()
+type EpochPageState =
+  | (PageState<EpochItemData, BlockRow> & { tab: 'blocks' })
+  | (PageState<EpochItemData, TransactionRow> & { tab: 'transactions' })
+  | (PageState<EpochItemData, never> & { tab?: undefined })
+
+const { state } = defineProps<{ state: EpochPageState }>()
 const { tab, loadingTab, tabOrder, changeTab, changeSort } = useNavigation()
 const dataCurrency = computed(() => state.dataCurrency ?? activeCurrency.value)
 const tabs = [

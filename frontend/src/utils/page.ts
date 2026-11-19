@@ -23,6 +23,7 @@ import { acceptHttpTip } from '@/utils/socket'
 import { recordSync } from '@/utils/sync'
 
 export type PageState<Data = unknown, Row = unknown> = {
+  // Prepared panel and pending panel; the requested tab is saved in visit parameters.
   tab?: string
   loadingTab?: string
   limit: Limit
@@ -220,7 +221,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   // An interrupted append, in contrast, keeps its already displayed portions.
   const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows && snapshot.tab === parameters.tab
   const state = shallowReactive<PageState>({
-    tab: parameters.tab,
+    tab: hasRows ? parameters.tab : undefined,
     data: snapshot?.data,
     dataCurrency: snapshot?.dataCurrency,
     errorCode: snapshot?.errorCode,
@@ -518,7 +519,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
           state.loadingTab = tab
         } else {
           replaceRows({})
-          state.tab = tab
+          state.tab = undefined
           state.loadingTab = undefined
         }
         state.isLoadingRows = false
@@ -594,23 +595,27 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
         }
         if (tabPreparation === undefined) {
           preparedRowsCurrency = activeCurrency.value
-          if (state.rows === undefined) {
+          if (state.rows === undefined && state.loadingTab === undefined) {
+            state.tab = undefined
+            state.loadingTab = parameters.tab
+          }
+          if (state.tab === undefined) {
             state.rowErrorCode = undefined
           }
           tabPreparation =
-            state.loadingTab !== undefined || state.rows === undefined
+            state.loadingTab !== undefined
               ? loadList(
                   {
                     ...request,
                     query: selectionQuery(request.query),
                   },
-                  state.loadingTab === undefined ? 'rows' : 'tab'
+                  'tab'
                 )
               : Promise.resolve(state)
         }
         return tabPreparation
       }
-      if (active && state.loadingTab !== undefined && !request) {
+      if (active && !request && (state.loadingTab !== undefined || state.tab !== parameters.tab)) {
         replaceRows({})
         state.tab = parameters.tab
         state.sorting = undefined

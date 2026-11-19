@@ -8,6 +8,7 @@ import VoltaireImage from '@/assets/images/voltaire.webp'
 
 import { blockSortKeyMap } from '@/utils/blocks'
 import { type PageVisit, numberedPage } from '@/utils/page'
+import { transactionSortKeyMap } from '@/utils/transactions'
 
 export const epochTabs = { scope: 'epoch', ids: ['blocks', 'transactions'] } as const
 
@@ -94,7 +95,10 @@ export const prepareEpoch = (visit: PageVisit, route: RouteLocationNormalizedLoa
   visit.prepareMain({
     point: `epochs/${route.params.id}`,
     currency: true,
-    tabs: { blocks: { currency: false, sorting: { scope: 'epochs.blocks', keyMap: blockSortKeyMap } } },
+    tabs: {
+      blocks: { currency: false, sorting: { scope: 'epochs.blocks', keyMap: blockSortKeyMap } },
+      transactions: { currency: false, sorting: { scope: 'epochs.transactions', keyMap: transactionSortKeyMap } },
+    },
   })
 
 const epochImages = {

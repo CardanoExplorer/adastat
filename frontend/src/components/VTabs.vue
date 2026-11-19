@@ -2,7 +2,7 @@
   <div v-if="tabs.length" class="min-w-0">
     <component
       :is="activeTab.icon"
-      v-if="activeTab?.icon && tab !== loadingTab"
+      v-if="activeTab?.icon"
       aria-hidden="true"
       class="pointer-events-none fixed top-1/4 right-4 z-10 h-1/2 stroke-[1.4] text-slate-700 opacity-1 sm:right-8 md:right-10 lg:right-[max(5rem,50%-55rem)] dark:text-gray-400" />
     <div
@@ -19,7 +19,7 @@
           :key="item.id"
           type="button"
           role="tab"
-          :aria-selected="item.id === tab"
+          :aria-selected="item.id === selectedTab"
           :aria-controls="`${id}-panel-${item.id}`"
           :aria-busy="item.id === loadingTab"
           class="group relative shrink-0 rounded-t-md -outline-offset-2 hover:bg-sky-300/10 dark:hover:bg-gray-800/50"
@@ -31,7 +31,10 @@
               <SpinnerIcon
                 v-if="item.id === loadingTab"
                 class="stroke-2 p-0.5 text-blue-500 motion-safe:animate-spin dark:text-gray-100" />
-              <component :is="item.icon" v-else :class="{ 'text-blue-500 dark:text-gray-100': item.id === tab }" />
+              <component
+                :is="item.icon"
+                v-else
+                :class="{ 'text-blue-500 dark:text-gray-100': item.id === selectedTab }" />
             </span>
             {{ t(item.name) }}
             <span v-if="item.id === loadingTab" class="sr-only">{{ displayedLocale.loading }}</span>
@@ -39,7 +42,7 @@
           <span
             aria-hidden="true"
             class="pointer-events-none block h-0.5 rounded-full bg-blue-400 ease-in-out motion-safe:duration-150 dark:bg-sky-600"
-            :class="{ 'scale-x-0 motion-safe:group-hover:scale-x-60': item.id !== tab }" />
+            :class="{ 'scale-x-0 motion-safe:group-hover:scale-x-60': item.id !== selectedTab }" />
         </button>
       </div>
     </div>
@@ -55,10 +58,10 @@
         :hidden="item.id !== tab"
         tabindex="0"
         :class="item.contentClass">
-        <slot v-if="item.id === tab && item.id !== loadingTab" :name="item.id" />
+        <slot v-if="item.id === tab" :name="item.id" />
       </div>
       <div
-        v-if="loadingTab !== undefined && loadingTab !== tab"
+        v-if="loadingTab !== undefined && tab !== undefined"
         aria-hidden="true"
         data-tab-overlay
         class="absolute inset-0 z-10 rounded-md bg-slate-950/20 dark:bg-gray-950/40" />
@@ -90,6 +93,7 @@ const emit = defineEmits<{ select: [id: Id] }>()
 const id = useId()
 const tabList = useTemplateRef('tabList')
 const activeTab = computed(() => tabs.find((item) => item.id === tab))
+const selectedTab = computed(() => tab ?? loadingTab)
 
 const selectTab = (id: Id) => {
   if (id !== (loadingTab ?? tab)) {
@@ -109,7 +113,7 @@ const revealTab = (button: HTMLElement) => {
 }
 
 watchPostEffect(() => {
-  const selectedId = activeTab.value?.id
+  const selectedId = selectedTab.value
   const selected = Array.from(tabList.value?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []).find(
     (button) => button.id === `${id}-tab-${selectedId}`
   )
