@@ -32,6 +32,8 @@ For example, if two tabs use English and the first selects German, the second st
 
 A language inferred from the URL or the application default is not saved as an explicit preference. Explicitly selecting the default language still creates a preference that takes precedence over later links.
 
+Explicitly selecting the already active language also saves that preference. It does not navigate, restart preparation, or retry a failed dictionary load.
+
 Write persisted settings only for explicit user choices. Applying URL values, defaults, or restored history parameters changes active memory without writing `localStorage` or `sessionStorage` preferences. This applies to language, currency, sorting, filters, and other saved settings.
 
 The visit records in NAV-033 are separate from preference storage. Initialize and maintain these records with the visit's resolved parameters, including values obtained from URLs, defaults, or restoration. Saving this navigation state does not make those values explicit user preferences.
@@ -273,6 +275,8 @@ These resets apply to explicit tab, sorting, filter, and page size actions. Back
 Ordinary navigation to another view and an explicit numbered-page change scroll to the document top (`top: 0`) after the destination layout is ready. Use the same destination for an explicit same-URL refresh under NAV-050, a currency change that resets dependent rows under NAV-013, and browser reload. This is the underlying page's scroll destination even when a preference change keeps a modal open.
 
 On Back/Forward between page visits, try to restore the scroll position saved for the destination history entry. This applies to all pages, regardless of API use, tables, feeds, or row-cache availability. Missing, evicted, or currency-incompatible rows do not by themselves change the scroll destination to the document top. Prepare the destination, including any required first row portion, before applying the saved position. If the resulting content is shorter, let the browser limit the requested scroll to its available range; do not reconstruct Show more expansion to reach that position. Use the document top only when no saved history position is available.
+
+Show page-module and dictionary load errors at the document top without replacing the page's saved scroll target with the error screen's position. Retain that target through repeated errors and history traversal, and apply it when the same page is successfully prepared again. Browser reload still uses the document top.
 
 User scrolling while the destination's required rows or layout are still being prepared does not cancel restoration or replace its saved target. Apply that saved position once the required layout is ready, including when separate tab-row loading finishes after the whole-page overlay has been removed. A newer navigation still supersedes the old preparation and its pending scroll under NAV-049.
 
@@ -1084,11 +1088,13 @@ Status: implemented and checked on Home and About. The ordinary language selecto
 
 Check all supported languages, saved/URL/default precedence, unavailable storage, and the absence of automatic preference writes or extra history entries. Delay and fail dictionaries: verify early URL normalization, the initial overlay, native recovery controls, repeated failures, and recovery to another language. Programmatically change the recovery selection while another dictionary is pending and verify that its late result cannot replace the latest selection. Check Back/Forward during loading and after reload, and language independence between running tabs. Repeat in production, on mobile, with keyboard navigation, and in both color schemes.
 
+Explicitly select the already active language, including inferred English and a language inferred from the URL. Save the preference without navigation, preparation, or a scroll change; a later entry through another language's URL must use the explicit choice. Repeat while preparation is pending or a dictionary error is displayed: save the choice without restarting or retrying loading. A failed preference write retains the active language, and a later explicit selection retries persistence.
+
 ### Shared navigation preparation
 
 Agreed behavior: Home/About transitions, Back/Forward, and language changes share the preparation overlay. Update the URL before loading page modules and dictionaries. Keep the mounted interface, its route context, language, and scroll beneath the translucent overlay, with application controls blocked. Use the previous top loading bar from `main`; keep the initial opaque overlay static. Reveal the prepared destination or its load error without another history operation. A superseded preparation cannot change the display, scroll, or overlay. Cached transitions need no artificial delay.
 
-Page-module errors offer reload in the target language without depending on a dictionary; dictionary errors also offer another language. Language-only changes preserve the page instance and scroll. Ordinary page navigation reveals at the top, while Back/Forward restores the displayed entry's saved position; an interrupted destination must not capture the retained source page's scroll.
+Page-module errors offer reload in the target language without depending on a dictionary; dictionary errors also offer another language. Language-only changes preserve scroll. Ordinary page navigation reveals at the top, while Back/Forward restores the displayed entry's saved position; an interrupted destination must not capture the retained source page's scroll.
 
 Implementation: eager route wrappers use `onRouteRendered()` from Vue Router 5.4.0 to complete the display lifecycle. Preparation loads the page module and dictionary, then selects the prepared route or its error while retaining the overlay. Both page content and the eagerly bundled `PageLoadError` render through the same route wrapper. Its render callback checks that the destination is still current, applies scroll, and finishes preparation. Application mounting still waits for startup CSS; no separate mount promise or `scrollBehavior` callback coordinates completion. Unmigrated routes retain the existing empty layout through the same completion mechanism; their NotFound behavior remains deferred.
 

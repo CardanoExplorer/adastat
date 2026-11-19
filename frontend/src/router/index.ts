@@ -92,18 +92,22 @@ router.afterEach((to, _from, failure) => {
 
 export async function changeLanguage(code: string) {
   const locale = locales.find((locale) => locale.code === code)
-  if (locale && locale !== activeLocale.value) {
+  if (locale) {
+    const languageChanged = locale !== activeLocale.value
     selectLanguage(locale)
-    const route = router.currentRoute.value
-    const failure = await router.replace({
-      name: route.name!,
-      params: { ...route.params, ...languageParams.value },
-      query: route.query,
-      hash: route.hash,
-    })
 
-    if (!failure && activeLocale.value === locale) {
-      await whenNavigationReady()
+    if (languageChanged) {
+      const route = router.currentRoute.value
+      const failure = await router.replace({
+        name: route.name!,
+        params: { ...route.params, ...languageParams.value },
+        query: route.query,
+        hash: route.hash,
+      })
+
+      if (!failure && activeLocale.value === locale) {
+        await whenNavigationReady()
+      }
     }
   }
 }

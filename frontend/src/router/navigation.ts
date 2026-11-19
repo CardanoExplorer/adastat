@@ -32,7 +32,9 @@ export function captureNavigationScroll(
   history: RouterHistory
 ) {
   const currentScroll = { left: window.scrollX, top: window.scrollY }
-  if (!isPreparing.value && displayedPosition !== undefined) {
+  // An error screen must not overwrite the page's restoration target.
+  const canCaptureScroll = !isPreparing.value && !loadError.value
+  if (canCaptureScroll && displayedPosition !== undefined) {
     scrollPositions.set(displayedPosition, currentScroll)
   }
 
@@ -44,7 +46,7 @@ export function captureNavigationScroll(
     const savedPosition = history.state.scroll as ScrollPosition | null | false
     destinationScroll = scrollPositions.get(history.state.position as number) ?? (savedPosition || undefined)
   } else if (languageOnly) {
-    destinationScroll = !isPreparing.value && from === displayedRoute.value ? currentScroll : pending?.scroll
+    destinationScroll = canCaptureScroll && from === displayedRoute.value ? currentScroll : pending?.scroll
   } else {
     destinationScroll = { left: 0, top: 0 }
   }
@@ -53,7 +55,8 @@ export function captureNavigationScroll(
 export function completeNavigation(to: RouteLocationNormalizedLoaded) {
   if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
     displayedPosition = pending.position
-    window.scrollTo({ ...pending.scroll, behavior: 'instant' })
+    const scroll = loadError.value ? { left: 0, top: 0 } : pending.scroll
+    window.scrollTo({ ...scroll, behavior: 'instant' })
     isPreparing.value = false
   }
 }
