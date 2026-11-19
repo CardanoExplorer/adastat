@@ -77,7 +77,10 @@ router.beforeEach((to, from) => {
       query: to.query,
       hash: to.hash,
       // Back/Forward has already moved to this entry; correct it without adding a Back step.
-      ...(router.options.history.location === to.fullPath ? { replace: true } : {}),
+      // Keep its saved scroll available after a later reload clears the in-memory positions.
+      ...(router.options.history.location === to.fullPath
+        ? { replace: true, state: { scroll: router.options.history.state.scroll } }
+        : {}),
     }
   } else {
     captureNavigationScroll(to, from, router.options.history)
