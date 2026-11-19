@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr" class="scrollbar-thin">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/src/favicon.svg" />
@@ -8,28 +8,9 @@
     <meta
       name="description"
       content="AdaStat Cardano Explorer will show you full details about Cardano (ADA) blockchain. All you need is here. Explore blocks, transactions, pools, tokens and all other Cardano features" />
-    <style>
-      .loader {
-        position: fixed;
-        inset: 0;
-        background: #f0f9ff;
-        opacity: 0;
-        visibility: hidden;
-        transition:
-          opacity 0.5s,
-          visibility 0.5s;
-        z-index: 99;
-      }
-      .loading > .loader {
-        opacity: 1;
-        visibility: visible;
-      }
-    </style>
   </head>
-  <body
-    class="loading w-full overflow-clip overflow-y-scroll bg-sky-50 text-slate-950 ligatures-no-contextual dark:bg-gray-900 dark:text-gray-100">
+  <body>
     <div id="app"></div>
-    <div class="loader"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

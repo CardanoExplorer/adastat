@@ -2,12 +2,13 @@
 
 A modern and fast Single Page Application (SPA) for the Cardano Blockchain Explorer, built with **Vue 3** and **Vite**. It provides real-time insights into all the Cardano Blockhain data.
 
+The `navigation` branch currently contains a cleanup baseline with two placeholder pages: `/` and `/about`. The old pages, components, data loading, and navigation state have been removed. Both pages use existing English labels; language selection and the new navigation behavior will be implemented next. See [the navigation specification](docs/navigation.md#cleanup-baseline-verification) for the verification scope and implementation sequence.
+
 ## 🚀 Tech Stack
 
 - **Framework:** Vue 3 (Composition API) with Vue Router and TypeScript.
-- **Bundler:** Vite 7 with LightningCSS and Terser for heavy production minification.
+- **Bundler:** Vite with LightningCSS and Terser for heavy production minification.
 - **Styling:** Tailwind CSS v4.
-- **Visualizations:** Chart.js, Vue-ECharts, D3-hierarchy, and Matter-js.
 
 ## 🛠 Prerequisites
 
