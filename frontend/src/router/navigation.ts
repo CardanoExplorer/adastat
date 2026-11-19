@@ -36,7 +36,7 @@ let pendingSelection: { state: PageState; scroll: ScrollTarget; ready: boolean }
 // Vue Router can otherwise save the retained page's scroll for a destination never displayed.
 const scrollPositions = new Map<number, ScrollPosition>()
 
-function saveScrollPosition(position: number, scroll: ScrollPosition) {
+const saveScrollPosition = (position: number, scroll: ScrollPosition) => {
   scrollPositions.set(position, scroll)
   try {
     sessionStorage.setItem(`navigation.scroll.${position}`, JSON.stringify(scroll))
@@ -45,7 +45,7 @@ function saveScrollPosition(position: number, scroll: ScrollPosition) {
   }
 }
 
-function resolveScrollTarget(target: ScrollTarget): ScrollPosition {
+const resolveScrollTarget = (target: ScrollTarget): ScrollPosition => {
   const header = document.querySelector('main [data-table-header]')
   const top =
     target.tableHeaderTop !== undefined && header
@@ -54,7 +54,7 @@ function resolveScrollTarget(target: ScrollTarget): ScrollPosition {
   return { left: target.left, top: Math.max(0, top) }
 }
 
-function captureTableScroll(): ScrollTarget {
+const captureTableScroll = (): ScrollTarget => {
   const scroll: ScrollTarget = { left: window.scrollX, top: window.scrollY }
   const header = document.querySelector('main [data-table-header]')
   if (header) {
@@ -65,7 +65,7 @@ function captureTableScroll(): ScrollTarget {
   return scroll
 }
 
-function getScrollPosition(position: number): ScrollPosition | undefined {
+const getScrollPosition = (position: number): ScrollPosition | undefined => {
   const cached = scrollPositions.get(position)
   if (cached) {
     return cached
@@ -92,7 +92,7 @@ function getScrollPosition(position: number): ScrollPosition | undefined {
   }
 }
 
-export function captureNavigation(intent: NavigationIntent, history: RouterHistory): NavigationContext {
+export const captureNavigation = (intent: NavigationIntent, history: RouterHistory): NavigationContext => {
   const currentScroll = { left: window.scrollX, top: window.scrollY }
   // A module or dictionary error must not overwrite the page's restoration target.
   const canCaptureScroll = !isPreparing.value && !loadError.value
@@ -114,7 +114,7 @@ export function captureNavigation(intent: NavigationIntent, history: RouterHisto
   return { intent, scroll }
 }
 
-export function completeNavigation(to: RouteLocationNormalizedLoaded) {
+export const completeNavigation = (to: RouteLocationNormalizedLoaded) => {
   if (isPreparing.value && pending?.route === to && displayedRoute.value === to) {
     displayedPosition = pending.position
     // API errors use the transition's scroll target. Module and dictionary errors
@@ -135,7 +135,7 @@ export function completeNavigation(to: RouteLocationNormalizedLoaded) {
   }
 }
 
-export async function prepareSelection(state: PageState, load: () => Promise<void>) {
+export const prepareSelection = async (state: PageState, load: () => Promise<void>) => {
   const selection = { state, scroll: captureTableScroll(), ready: false }
   pendingSelection = selection
   await load()
@@ -158,11 +158,11 @@ export async function prepareSelection(state: PageState, load: () => Promise<voi
   }
 }
 
-export async function prepareNavigation(
+export const prepareNavigation = async (
   to: RouteLocationNormalizedLoaded,
   history: RouterHistory,
   context: NavigationContext
-) {
+) => {
   const currentGeneration = ++generation
   // Changing display preparation cancels only its WS wait. The visit owns API
   // requests, so language changes preserve their original operations and deadlines.
@@ -230,7 +230,7 @@ export async function prepareNavigation(
   }
 }
 
-export function whenNavigationReady(): Promise<void> {
+export const whenNavigationReady = (): Promise<void> => {
   return new Promise((resolve) => {
     if (isPreparing.value) {
       const stop = watch(isPreparing, (preparing) => {

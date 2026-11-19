@@ -28,7 +28,7 @@ type Part = 'main' | 'rows'
 
 // A combined response can own main data and rows independently. Losing both owners
 // cancels its transport; losing one must not discard the other part's valid result.
-function createRequestOwners() {
+const createRequestOwners = () => {
   type Operation = { controller: AbortController; parts: Set<Part> }
   const owners = new Map<Part, Operation>()
 
@@ -78,7 +78,7 @@ let currentVisit: PageVisit | undefined
 type VisitParameters = { limit?: Limit; sorting?: Sorting & { scope: string } }
 const visitParameters = new Map<string, VisitParameters>()
 
-function saveVisitParameters(id: string, parameters: VisitParameters) {
+const saveVisitParameters = (id: string, parameters: VisitParameters) => {
   visitParameters.set(id, parameters)
   try {
     sessionStorage.setItem(`navigation.visit.${id}`, JSON.stringify(parameters))
@@ -87,7 +87,7 @@ function saveVisitParameters(id: string, parameters: VisitParameters) {
   }
 }
 
-function restoreVisitParameters(id: string) {
+const restoreVisitParameters = (id: string) => {
   let parameters = visitParameters.get(id)
   if (parameters === undefined) {
     parameters = {}
@@ -121,7 +121,7 @@ function restoreVisitParameters(id: string) {
   return parameters
 }
 
-function createPageVisit(id: string, usesApi: boolean) {
+const createPageVisit = (id: string, usesApi: boolean) => {
   const parameters: VisitParameters = usesApi ? restoreVisitParameters(id) : {}
   const state = shallowReactive<PageState>({
     limit: parameters.limit ?? activeLimit.value,
@@ -135,7 +135,7 @@ function createPageVisit(id: string, usesApi: boolean) {
   let listRequest: ListRequest | undefined
   let active = true
 
-  function selectionQuery(query: ListRequest['query']) {
+  const selectionQuery = (query: ListRequest['query']) => {
     const sorting = listRequest?.sorting
     return {
       ...query,
@@ -144,11 +144,11 @@ function createPageVisit(id: string, usesApi: boolean) {
     }
   }
 
-  async function loadList(
+  const loadList = async (
     { point, query, validate }: ListRequest,
     mode: 'initial' | 'replace' | 'append' = 'initial',
     sortHandling?: string
-  ) {
+  ) => {
     const operation = requests.start(['main', 'rows'])
     const currency = activeCurrency.value
     const append = mode === 'append'
@@ -156,7 +156,7 @@ function createPageVisit(id: string, usesApi: boolean) {
     state.isLoadingRows = mode === 'replace'
     state.sortHandling = sortHandling
 
-    function accept(response: ApiResponse, withRows: boolean) {
+    const accept = (response: ApiResponse, withRows: boolean) => {
       let accepted = false
       if (operation.owns('main')) {
         state.data = response.data
@@ -326,7 +326,7 @@ function createPageVisit(id: string, usesApi: boolean) {
   }
 }
 
-export function preparePageVisit(id: string, refresh: boolean, usesApi: boolean) {
+export const preparePageVisit = (id: string, refresh: boolean, usesApi: boolean) => {
   if (currentVisit?.id !== id || refresh) {
     currentVisit?.cancel()
     currentVisit = createPageVisit(id, usesApi)
@@ -334,26 +334,26 @@ export function preparePageVisit(id: string, refresh: boolean, usesApi: boolean)
   return currentVisit
 }
 
-export async function loadMoreRows(state: PageState) {
+export const loadMoreRows = async (state: PageState) => {
   // A retained view must never append to the newer visit, even at the same URL.
   if (currentVisit?.state === state) {
     await currentVisit.loadMore()
   }
 }
 
-export function selectPageSort(state: PageState, key: string) {
+export const selectPageSort = (state: PageState, key: string) => {
   if (currentVisit?.state === state) {
     return currentVisit.selectSort(key)
   }
 }
 
-export async function changePageSelection(state: PageState, selection: PageSelection) {
+export const changePageSelection = async (state: PageState, selection: PageSelection) => {
   if (currentVisit?.state === state) {
     await currentVisit.changeSelection(selection)
   }
 }
 
-export function stopPageRequests() {
+export const stopPageRequests = () => {
   currentVisit?.cancel()
   currentVisit = undefined
 }

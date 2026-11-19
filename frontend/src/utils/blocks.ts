@@ -42,7 +42,7 @@ export const blockSortKeyMap = {
   tx_fee: 'tx_fee',
 }
 
-export function numberedPage(value: RouteLocationNormalizedLoaded['query']['page'] | undefined) {
+export const numberedPage = (value: RouteLocationNormalizedLoaded['query']['page'] | undefined) => {
   if (value === undefined) {
     return 1
   }
@@ -51,7 +51,7 @@ export function numberedPage(value: RouteLocationNormalizedLoaded['query']['page
   }
 }
 
-function validateBlocks(response: ApiResponse, withRows: boolean) {
+const validateBlocks = (response: ApiResponse, withRows: boolean) => {
   const data = response.data as Record<string, unknown>
   const isNumber = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
   if (!['block_height', 'block_with_tx', 'avg_block', 'sum_block_size'].every((key) => isNumber(data[key]))) {
@@ -87,7 +87,7 @@ function validateBlocks(response: ApiResponse, withRows: boolean) {
   }
 }
 
-export function prepareBlocks(visit: PageVisit, route: RouteLocationNormalizedLoaded) {
+export const prepareBlocks = (visit: PageVisit, route: RouteLocationNormalizedLoaded) => {
   const page = numberedPage(route.query.page)
   return page === undefined
     ? visit.notFound()

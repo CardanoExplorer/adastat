@@ -9,7 +9,7 @@ export type Sorting = { key: string; dir: SortDir }
 export type SortSettings = { scope: string; keyMap: Record<string, string> }
 const activeSorting = new Map<string, Sorting>()
 
-export function initializeLimit() {
+export const initializeLimit = () => {
   let savedLimit: string | null = null
   try {
     savedLimit = localStorage.getItem('limit')
@@ -19,7 +19,7 @@ export function initializeLimit() {
   activeLimit.value = limitList.find((limit) => String(limit) === savedLimit) ?? 12
 }
 
-export function selectLimit(limit: Limit) {
+export const selectLimit = (limit: Limit) => {
   activeLimit.value = limit
   try {
     localStorage.setItem('limit', String(limit))
@@ -28,7 +28,7 @@ export function selectLimit(limit: Limit) {
   }
 }
 
-export function getActiveSorting({ scope, keyMap }: SortSettings): Sorting {
+export const getActiveSorting = ({ scope, keyMap }: SortSettings): Sorting => {
   let sorting = activeSorting.get(scope)
   if (sorting === undefined) {
     let savedKey: string | null = null
@@ -48,11 +48,11 @@ export function getActiveSorting({ scope, keyMap }: SortSettings): Sorting {
   return sorting
 }
 
-export function restoreSorting(scope: string, sorting: Sorting) {
+export const restoreSorting = (scope: string, sorting: Sorting) => {
   activeSorting.set(scope, sorting)
 }
 
-export function selectSorting(scope: string, sorting: Sorting) {
+export const selectSorting = (scope: string, sorting: Sorting) => {
   restoreSorting(scope, sorting)
   for (const [name, value] of [
     ['sort', sorting.key],

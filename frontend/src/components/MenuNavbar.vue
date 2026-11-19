@@ -94,7 +94,7 @@ type MenuItem = { name: I18nKey; icon: Component; route?: string }
 
 const route = useRoute()
 
-function withActiveState(items: MenuItem[]) {
+const withActiveState = (items: MenuItem[]) => {
   return computed(() =>
     items.map((item) => ({
       ...item,
@@ -156,7 +156,7 @@ watch(
 const aside = useTemplateRef('aside')
 const thinScrollbar = ref(false)
 
-function setThinScrollbar(event: MouseEvent) {
+const setThinScrollbar = (event: MouseEvent) => {
   const element = aside.value
   if (element) {
     thinScrollbar.value =

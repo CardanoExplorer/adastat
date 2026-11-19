@@ -8,7 +8,7 @@ export const activeCurrency = ref<Currency>('usd')
 
 const currencyCodes = currencies.map(({ code }) => code.toLowerCase() as Currency)
 
-export function initializeCurrency() {
+export const initializeCurrency = () => {
   let savedCurrency: string | null = null
   try {
     savedCurrency = localStorage.getItem('currency')
@@ -19,7 +19,7 @@ export function initializeCurrency() {
   activeCurrency.value = currencyCodes.find((code) => code === savedCurrency) ?? 'usd'
 }
 
-export function selectCurrency(code: string) {
+export const selectCurrency = (code: string) => {
   const currency = currencyCodes.find((currency) => currency === code)
   if (currency) {
     activeCurrency.value = currency

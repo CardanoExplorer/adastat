@@ -113,7 +113,7 @@ const route = useRoute()
 const totalPages = computed(() => Math.max(1, Math.ceil(total / limit)))
 const lastPage = computed(() => page + pageCount - 1)
 
-function routeTo(page: number) {
+const routeTo = (page: number) => {
   return {
     name: route.name!,
     params: route.params,

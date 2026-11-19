@@ -34,7 +34,7 @@ const languageParams = computed(() => ({
 }))
 
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
-function lazyPage(load?: () => Promise<{ default: Component }>, prepareData?: RouteMeta['prepareData']) {
+const lazyPage = (load?: () => Promise<{ default: Component }>, prepareData?: RouteMeta['prepareData']) => {
   let page: Component | undefined
 
   return {
@@ -106,7 +106,7 @@ router.afterEach((to, _from, failure) => {
   }
 })
 
-export function resolvePage(to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) {
+export const resolvePage = (to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) => {
   const resolved = router.resolve(to, currentLocation)
   return resolved.name
     ? router.resolve({
@@ -118,7 +118,7 @@ export function resolvePage(to: RouteLocationRaw, currentLocation?: RouteLocatio
     : resolved
 }
 
-export function openPage(to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) {
+export const openPage = (to: RouteLocationRaw, currentLocation?: RouteLocationNormalizedLoaded) => {
   const destination = resolvePage(to, currentLocation)
   const sameUrl = destination.fullPath === resolvePage(router.currentRoute.value.fullPath).fullPath
   const refresh = sameUrl && !history.state.modal
@@ -134,7 +134,7 @@ export function openPage(to: RouteLocationRaw, currentLocation?: RouteLocationNo
   })
 }
 
-export async function changeLanguage(code: string) {
+export const changeLanguage = async (code: string) => {
   const locale = locales.find((locale) => locale.code === code)
   if (locale) {
     const languageChanged = locale !== activeLocale.value
@@ -157,11 +157,11 @@ export async function changeLanguage(code: string) {
   }
 }
 
-function canChangeSelection(state: PageState) {
+const canChangeSelection = (state: PageState) => {
   return displayedPageState.value === state && !isPreparing.value && !loadError.value
 }
 
-async function changeSelection(state: PageState, selection: PageSelection) {
+const changeSelection = async (state: PageState, selection: PageSelection) => {
   const route = displayedRoute.value
   if (Number(route.query.page ?? 1) > 1) {
     // The reset creates a new visit; the source retains its previous selection.
@@ -177,7 +177,7 @@ async function changeSelection(state: PageState, selection: PageSelection) {
   }
 }
 
-export async function changeLimit(state: PageState, value: number) {
+export const changeLimit = async (state: PageState, value: number) => {
   const limit = limitList.find((limit) => limit === value)
   if (limit !== undefined && canChangeSelection(state)) {
     selectLimit(limit)
@@ -187,7 +187,7 @@ export async function changeLimit(state: PageState, value: number) {
   }
 }
 
-export async function changeSort(state: PageState, key: string) {
+export const changeSort = async (state: PageState, key: string) => {
   if (canChangeSelection(state)) {
     const sorting = selectPageSort(state, key)
     if (sorting) {

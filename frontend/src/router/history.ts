@@ -6,15 +6,15 @@ import type { NavigationContext } from './navigation'
 
 type NavigationState = HistoryState & { navigation?: NavigationContext }
 
-function readPageStateId(value: unknown) {
+const readPageStateId = (value: unknown) => {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function createPageStateId() {
+const createPageStateId = () => {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16).padStart(8, '0')).join('')
 }
 
-export function createNavigationHistory(base: string, normalize: (to: string) => string) {
+export const createNavigationHistory = (base: string, normalize: (to: string) => string) => {
   const history = createWebHistory(base)
   const { push, replace, listen } = history
   let initial = true

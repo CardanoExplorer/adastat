@@ -21,11 +21,11 @@ const shortUnits = [
   ['thousand', 1_000n],
 ] as const
 
-export function formatNumber(value: number | bigint | null) {
+export const formatNumber = (value: number | bigint | null) => {
   return value === null ? '–' : integerFormat.format(value)
 }
 
-export function formatBytes(value: number) {
+export const formatBytes = (value: number) => {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const
   let index = 0
   while (value >= 1024 && index < units.length - 1) {
@@ -35,7 +35,7 @@ export function formatBytes(value: number) {
   return byteFormat.format(value) + unitSeparator + t(`abbr.data.${units[index]!}`)
 }
 
-export function formatAda(value: string | null) {
+export const formatAda = (value: string | null) => {
   if (value === null) {
     return '–'
   }
@@ -44,11 +44,11 @@ export function formatAda(value: string | null) {
   return integerFormat.format(lovelace / 1_000_000n) + (fraction ? decimalSeparator + fraction : '') + '\u00a0₳'
 }
 
-export function formatDateTime(timestamp: number, locale: string) {
+export const formatDateTime = (timestamp: number, locale: string) => {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(timestamp * 1000)
 }
 
-export function formatCurrency(amount: string, currency: Currency) {
+export const formatCurrency = (amount: string, currency: Currency) => {
   let pattern = currencyPatterns.get(currency)
   if (!pattern) {
     pattern = new Intl.NumberFormat(undefined, {
@@ -72,7 +72,7 @@ export function formatCurrency(amount: string, currency: Currency) {
   return pattern.replace(' ', '\u00a0').replace('A', symbol).replace('9', amount)
 }
 
-export function formatPrice(price: number) {
+export const formatPrice = (price: number) => {
   const digits = price < 1 ? 4 : price < 10 ? 3 : price < 100 ? 2 : price < 1000 ? 1 : 0
   let formatter = numberFormats.get(digits)
   if (!formatter) {
@@ -86,7 +86,7 @@ export function formatPrice(price: number) {
   return formatter.format(price)
 }
 
-export function formatMarketCap(supply: `${number}`, rate: number) {
+export const formatMarketCap = (supply: `${number}`, rate: number) => {
   // Keep lovelace and the rate's decimal representation exact until display rounding.
   const [coefficient = '0', exponent = '0'] = rate.toString().split('e')
   const fractionLength = coefficient.split('.')[1]?.length ?? 0

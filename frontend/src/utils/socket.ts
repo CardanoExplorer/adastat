@@ -32,7 +32,7 @@ export const indicatorTip = computed(() => {
   return tip?.currency === activeCurrency.value ? tip.data : undefined
 })
 
-function parseTip(value: unknown): SocketData | undefined {
+const parseTip = (value: unknown): SocketData | undefined => {
   if (typeof value === 'object' && value !== null) {
     const data = value as Record<string, unknown>
     const isInteger = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
@@ -64,7 +64,7 @@ function parseTip(value: unknown): SocketData | undefined {
   }
 }
 
-export function acceptHttpTip(value: unknown, currency: Currency) {
+export const acceptHttpTip = (value: unknown, currency: Currency) => {
   if (currency === activeCurrency.value && currentTip.value?.currency !== currency) {
     const data = parseTip(value)
     if (data) {
@@ -73,12 +73,12 @@ export function acceptHttpTip(value: unknown, currency: Currency) {
   }
 }
 
-export function onNewBlock(listener: (data: SocketData) => void) {
+export const onNewBlock = (listener: (data: SocketData) => void) => {
   newBlockListeners.add(listener)
   return () => newBlockListeners.delete(listener)
 }
 
-export function initializeSocket() {
+export const initializeSocket = () => {
   if (stopLifecycle) {
     return stopLifecycle
   }
@@ -91,7 +91,7 @@ export function initializeSocket() {
   let active = true
   let stopped = false
 
-  function disconnect() {
+  const disconnect = () => {
     clearTimeout(firstTipTimer)
     firstTipTimer = undefined
     if (socket) {
@@ -107,14 +107,14 @@ export function initializeSocket() {
     }
   }
 
-  function reconnect() {
+  const reconnect = () => {
     disconnect()
     connectionState.value = 'retrying'
     clearTimeout(reconnectTimer)
     reconnectTimer = window.setTimeout(connect, reconnectInterval)
   }
 
-  function connect() {
+  const connect = () => {
     clearTimeout(reconnectTimer)
     reconnectTimer = undefined
     if (active && !socket) {
@@ -180,7 +180,7 @@ export function initializeSocket() {
     }
   }
 
-  function checkActivity() {
+  const checkActivity = () => {
     idleTimer = window.setInterval(() => {
       idleMinutes++
       if (idleMinutes > (document.hidden ? 1 : 4)) {
@@ -193,7 +193,7 @@ export function initializeSocket() {
     }, 60_000)
   }
 
-  function startActivity() {
+  const startActivity = () => {
     idleMinutes = 0
     if (!active) {
       active = true
@@ -202,7 +202,7 @@ export function initializeSocket() {
     }
   }
 
-  function visibilityChanged() {
+  const visibilityChanged = () => {
     if (!document.hidden) {
       startActivity()
     }
@@ -248,7 +248,7 @@ export function initializeSocket() {
   return stop
 }
 
-export function prepareSocketTip(signal: AbortSignal): Promise<void> {
+export const prepareSocketTip = (signal: AbortSignal): Promise<void> => {
   const finished = () =>
     indicatorTip.value !== undefined || connectionState.value === 'retrying' || connectionState.value === 'inactive'
 

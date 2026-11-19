@@ -30,7 +30,7 @@ const language = shallowRef<PreparedLanguage>()
 const dictionaries = new Map<Locale['code'], Promise<PreparedLanguage>>()
 const numberFormat = new Intl.NumberFormat(undefined, { numberingSystem: 'latn' })
 
-export function initializeLanguage(urlLanguage: unknown) {
+export const initializeLanguage = (urlLanguage: unknown) => {
   let savedLanguage: string | null = null
   try {
     savedLanguage = localStorage.getItem('lang')
@@ -43,7 +43,7 @@ export function initializeLanguage(urlLanguage: unknown) {
   hasExplicitLanguage.value = savedLocale !== undefined
 }
 
-export function selectLanguage(locale: Locale) {
+export const selectLanguage = (locale: Locale) => {
   activeLocale.value = locale
   hasExplicitLanguage.value = true
   try {
@@ -53,7 +53,11 @@ export function selectLanguage(locale: Locale) {
   }
 }
 
-function flattenMessages(values: Dictionary, prefix = '', result: PreparedLanguage['messages'] = Object.create(null)) {
+const flattenMessages = (
+  values: Dictionary,
+  prefix = '',
+  result: PreparedLanguage['messages'] = Object.create(null)
+) => {
   for (const [key, value] of Object.entries(values)) {
     const path = prefix ? (key === '_' ? prefix : `${prefix}.${key}`) : key
     if (typeof value === 'string' || Array.isArray(value)) {
@@ -66,7 +70,7 @@ function flattenMessages(values: Dictionary, prefix = '', result: PreparedLangua
   return result
 }
 
-export async function prepareLanguage(locale: Locale) {
+export const prepareLanguage = async (locale: Locale) => {
   try {
     let pending = dictionaries.get(locale.code)
     if (!pending) {
@@ -84,7 +88,7 @@ export async function prepareLanguage(locale: Locale) {
   }
 }
 
-export function applyLanguage(locale: Locale, prepared: PreparedLanguage) {
+export const applyLanguage = (locale: Locale, prepared: PreparedLanguage) => {
   language.value = prepared
   document.documentElement.lang = locale.code
 }

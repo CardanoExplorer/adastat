@@ -15,12 +15,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function requestApi(
+export const requestApi = async (
   point: string,
   query: Record<string, string | number>,
   currency: Currency,
   signal: AbortSignal
-): Promise<ApiResponse> {
+): Promise<ApiResponse> => {
   signal.throwIfAborted()
   const controller = new AbortController()
   const cancel = () => controller.abort(signal.reason)

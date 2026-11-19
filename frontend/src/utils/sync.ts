@@ -5,6 +5,6 @@ const timestamp = ref<number>()
 // Receipt time in milliseconds, independent of rendering, navigation, and currency.
 export const lastSyncTime = readonly(timestamp)
 
-export function recordSync() {
+export const recordSync = () => {
   timestamp.value = Date.now()
 }
