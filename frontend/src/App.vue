@@ -93,7 +93,8 @@ watch(
           <div class="ml-auto flex gap-2 sm:mr-auto">
             <DoneIcon class="hidden size-4 sm:block" />
             <div class="mt-0.5 text-right text-2xs tabular-nums">
-              <span class="sm:sr-only md:not-sr-only">{{ t('synced') }} </span><b class="font-medium">—</b>
+              <span class="sm:sr-only md:not-sr-only">{{ t('synced') + ' ' }}</span
+              ><b class="font-medium">—</b>
             </div>
           </div>
 
@@ -128,7 +129,7 @@ watch(
             </div>
 
             <div
-              class="relative hidden h-8 items-center rounded-md border border-sky-100 bg-white px-3 lg:flex dark:border-gray-800 dark:bg-gray-800">
+              class="relative hidden h-8 items-center rounded-md border border-sky-100 bg-white px-3 outline-0 outline-offset-4 outline-sky-500 outline-dashed has-focus-visible:not-has-open:outline-2 lg:flex dark:border-gray-800 dark:bg-gray-800">
               <select
                 :value="currentLocale.code"
                 :aria-label="t('language')"
@@ -141,8 +142,8 @@ watch(
             <button
               type="button"
               :aria-label="t('appearance.theme')"
-              class="mx-2 hidden size-12 rounded-lg p-3 lg:block">
-              <ThemeSwitcherIcon />
+              class="mx-2 hidden size-12 rounded-lg p-3 hover:*:opacity-100 motion-safe:hover:*:scale-115 motion-safe:hover:*:-rotate-360 lg:block">
+              <ThemeSwitcherIcon class="opacity-80 transition-all motion-reduce:transition-none" />
             </button>
 
             <button type="button" :aria-label="t('watchlist')">
@@ -150,11 +151,11 @@ watch(
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                class="size-11 md:size-12"
+                class="size-11 opacity-80 transition-opacity hover:opacity-100 motion-safe:hover:*:last:scale-110 motion-reduce:transition-none md:size-12"
                 stroke-width="0.5"
                 stroke="url(#gradient-orange)">
                 <path d="M12 1C1 1 1 1 1 12S1 23 12 23s11 0 11-11S23 1 12 1" />
-                <path d="M9 16.5l.6-3.2L7.2 11l3.3-.5 1.5-3 1.5 3 3.3.5-2.4 2.3.6 3.2L12 15Z" />
+                <path d="M9 16.5l.6-3.2L7.2 11l3.3-.5 1.5-3 1.5 3 3.3.5-2.4 2.3.6 3.2L12 15Z" class="origin-center" />
               </svg>
             </button>
 
@@ -163,12 +164,13 @@ watch(
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                class="size-11 md:size-12"
+                class="size-11 opacity-80 transition-opacity hover:opacity-100 motion-safe:hover:*:last:scale-110 motion-reduce:transition-none md:size-12"
                 stroke-width="0.5"
                 stroke="url(#gradient-sky)">
                 <path d="M12 1C1 1 1 1 1 12S1 23 12 23s11 0 11-11S23 1 12 1" />
                 <path
-                  d="M7 12.5a.5.5 90 00.5.5 2 2 90 011.39 2.4.5.5 90 00.18.69l.87.5a.5.5 90 00.68-.18 2 2 90 012.77 0 .5.5 90 00.68.18l.87-.5a.5.5 90 00.18-.69A2 2 90 0116.5 13a.5.5 90 00.5-.5v-1a.5.5 90 00-.5-.5 2 2 90 01-1.38-2.39.5.5 90 00-.18-.69l-.87-.5a.5.5 90 00-.68.18 2 2 90 01-2.77 0 .5.5 90 00-.68-.18l-.87.5a.5.5 90 00-.19.69A2 2 90 017.5 11a.5.5 90 00-.5.5Zm3.5-1.5a1.8 1.8 90 11-.005.0075" />
+                  d="M7 12.5a.5.5 90 00.5.5 2 2 90 011.39 2.4.5.5 90 00.18.69l.87.5a.5.5 90 00.68-.18 2 2 90 012.77 0 .5.5 90 00.68.18l.87-.5a.5.5 90 00.18-.69A2 2 90 0116.5 13a.5.5 90 00.5-.5v-1a.5.5 90 00-.5-.5 2 2 90 01-1.38-2.39.5.5 90 00-.18-.69l-.87-.5a.5.5 90 00-.68.18 2 2 90 01-2.77 0 .5.5 90 00-.68-.18l-.87.5a.5.5 90 00-.19.69A2 2 90 017.5 11a.5.5 90 00-.5.5Zm3.5-1.5a1.8 1.8 90 11-.005.0075"
+                  class="origin-center" />
               </svg>
             </button>
           </div>
