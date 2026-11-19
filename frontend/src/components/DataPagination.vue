@@ -38,13 +38,17 @@
         </span>
       </label>
       <div class="flex items-center">
-        <RouterLink
+        <component
+          :is="isLoadingRows ? 'button' : RouterLink"
           v-if="page > 1"
-          :to="routeTo(page - 1)"
+          :to="isLoadingRows ? undefined : routeTo(page - 1)"
+          :type="isLoadingRows ? 'button' : undefined"
+          :disabled="isLoadingRows"
           :aria-label="t('page') + ' ' + formatNumber(page - 1)"
-          class="rounded-md bg-sky-100 p-2.5 text-gray-400 hover:text-sky-500 dark:bg-gray-800 dark:hover:text-cyan-400">
+          class="rounded-md bg-sky-100 p-2.5 text-gray-400 disabled:cursor-wait dark:bg-gray-800"
+          :class="{ 'hover:text-sky-500 dark:hover:text-cyan-400': !isLoadingRows }">
           <ChevronIcon class="size-4 rotate-180 stroke-2" aria-hidden="true" />
-        </RouterLink>
+        </component>
         <div v-else class="rounded-md p-2.5 px-1 opacity-30" aria-hidden="true">
           <ChevronIcon class="size-4 rotate-180 stroke-2" />
         </div>
@@ -54,13 +58,17 @@
           </b>
           {{ '  /  ' + formatNumber(totalPages) }}
         </div>
-        <RouterLink
+        <component
+          :is="isLoadingRows ? 'button' : RouterLink"
           v-if="lastPage < totalPages"
-          :to="routeTo(lastPage + 1)"
+          :to="isLoadingRows ? undefined : routeTo(lastPage + 1)"
+          :type="isLoadingRows ? 'button' : undefined"
+          :disabled="isLoadingRows"
           :aria-label="t('page') + ' ' + formatNumber(lastPage + 1)"
-          class="rounded-md bg-sky-100 p-2.5 text-gray-400 hover:text-sky-500 dark:bg-gray-800 dark:hover:text-cyan-400">
+          class="rounded-md bg-sky-100 p-2.5 text-gray-400 disabled:cursor-wait dark:bg-gray-800"
+          :class="{ 'hover:text-sky-500 dark:hover:text-cyan-400': !isLoadingRows }">
           <ChevronIcon class="size-4 stroke-2" aria-hidden="true" />
-        </RouterLink>
+        </component>
         <div v-else class="rounded-md p-2.5 px-1 opacity-30" aria-hidden="true">
           <ChevronIcon class="size-4 stroke-2" />
         </div>
