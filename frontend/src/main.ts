@@ -10,6 +10,7 @@ import { initializeActivity } from '@/utils/activity'
 import { initializeModals } from '@/utils/modals'
 import { stopPageRequests } from '@/utils/page'
 import { initializePageUpdates } from '@/utils/page-updates'
+import { stopSearch } from '@/utils/search'
 import { initializeAppearance, initializeLimit } from '@/utils/settings'
 import { initializeSocket } from '@/utils/socket'
 
@@ -38,6 +39,7 @@ const stop = () => {
   stopPageUpdates()
   stopNavigation()
   stopModals()
+  stopSearch()
   stopPageRequests()
   stopSocket()
   stopActivity()

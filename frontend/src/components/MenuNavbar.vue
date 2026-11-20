@@ -20,7 +20,7 @@
           :data-modal-trigger="item.modal"
           :aria-haspopup="item.modal ? 'dialog' : undefined"
           :aria-expanded="item.modal ? modal === item.modal : undefined"
-          :aria-controls="item.modal ? 'more-menu' : undefined"
+          :aria-controls="item.modal === 'more' ? 'more-menu' : item.modal === 'search' ? 'search-panel' : undefined"
           class="relative z-1 flex flex-col items-center pt-1 text-center leading-5"
           @click="item.modal && openModal(item.modal).catch(console.error)">
           <div
@@ -174,7 +174,7 @@ const menuItems = withActiveState([
 const navbarItems = withActiveState([
   { name: 'home', icon: HomeIcon, route: 'dashboard' },
   { name: 'watchlist', icon: WatchlistIcon },
-  { name: 'search', icon: SearchIcon },
+  { name: 'search', icon: SearchIcon, modal: 'search' },
   { name: 'more', icon: MoreIcon, modal: 'more' },
 ])
 

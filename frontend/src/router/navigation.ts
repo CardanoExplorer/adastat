@@ -13,7 +13,7 @@ import type { Locale } from '@/i18n'
 import { activeCurrency, selectCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
 import { type ScrollBehavior, type ScrollPosition, type ScrollTarget, createScrollController } from '@/router/scroll'
-import { type Modal, activeModal, displayedModal, readModal } from '@/utils/modals'
+import { type Modal, activeModal, displayModal, readModal } from '@/utils/modals'
 import {
   type PageSelection,
   type PageSelectionResult,
@@ -193,7 +193,7 @@ export const prepareNavigation = async (
     selectPageTab(displayedPageState.value, to.hash.slice(1) || undefined)
     const rows = prepareRows(displayedPageState.value)
     displayedRoute.value = to
-    displayedModal.value = modal
+    displayModal(modal, position)
     await rows
     await nextTick()
     if (pending === navigation && context.operationId !== undefined) {
@@ -210,7 +210,7 @@ export const prepareNavigation = async (
     Object.assign(pending, { route: to, position, modal, operationId: context.operationId })
     if (!isPreparing.value) {
       displayedRoute.value = to
-      displayedModal.value = modal
+      displayModal(modal, position)
       await nextTick()
       if (pending?.route === to && context.operationId !== undefined) {
         navigationOperations.get(context.operationId)?.('ready')
@@ -218,7 +218,7 @@ export const prepareNavigation = async (
     } else if (displayedRoute.value === previousRoute) {
       // The prepared layout may already be waiting for onRouteRendered.
       displayedRoute.value = to
-      displayedModal.value = modal
+      displayModal(modal, position)
     }
     return
   }
@@ -292,7 +292,7 @@ export const prepareNavigation = async (
       void prepareRows(visit.state)
       displayedPageStateId.value = navigation.pageStateId
       displayedPageState.value = pageState ?? (to.meta.tabs ? visit.state : undefined)
-      displayedModal.value = navigation.modal
+      displayModal(navigation.modal, navigation.position)
       displayedRoute.value = navigation.route
       hasPrepared.value = true
     }
@@ -302,7 +302,7 @@ export const prepareNavigation = async (
       document.documentElement.lang = locale.code
       displayedPageStateId.value = navigation.pageStateId
       displayedPageState.value = to.meta.prepareData || to.meta.tabs ? visit.state : undefined
-      displayedModal.value = navigation.modal
+      displayModal(navigation.modal, navigation.position)
       displayedRoute.value = navigation.route
       hasPrepared.value = true
       console.error(error)

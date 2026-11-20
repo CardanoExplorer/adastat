@@ -1,6 +1,8 @@
 import { createWebHistory } from 'vue-router'
 import type { HistoryState } from 'vue-router'
 
+import { discardForwardSearch } from '@/utils/search'
+
 import { captureNavigation } from './navigation'
 import type { NavigationContext } from './navigation'
 
@@ -25,6 +27,7 @@ export const createNavigationHistory = (base: string, normalize: (to: string, pa
     const { navigation: context, ...entryState } = (state ?? {}) as NavigationState
     const nextNavigation = context ?? captureNavigation(initial ? 'initial' : 'page', history)
     push(to, { ...entryState, pageStateId: readPageStateId(entryState.pageStateId) ?? createPageStateId() })
+    discardForwardSearch(history.state.position as number)
     navigation = nextNavigation
     initial = false
   }

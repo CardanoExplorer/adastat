@@ -1,17 +1,21 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import router from '@/router'
 import { captureNavigation, isPreparing, loadError, trackNavigation } from '@/router/navigation'
 
-export type Modal = 'more' | 'settings'
+export type Modal = 'more' | 'search' | 'settings'
 
 // The committed entry can change before its page and modal are ready to display.
 export const activeModal = ref<Modal>()
-export const displayedModal = ref<Modal>()
-export const isModalOpen = computed(() => activeModal.value !== undefined || displayedModal.value !== undefined)
+const displayedEntry = shallowRef<{ modal: Modal; position: number }>()
+export const isModalOpen = computed(() => activeModal.value !== undefined || displayedEntry.value !== undefined)
+
+export const displayModal = (modal: Modal | undefined, position: number) => {
+  displayedEntry.value = modal ? { modal, position } : undefined
+}
 
 export const readModal = (value: unknown): Modal | undefined =>
-  value === 'more' || value === 'settings' ? value : undefined
+  value === 'more' || value === 'search' || value === 'settings' ? value : undefined
 
 let closingModal = false
 
@@ -51,11 +55,12 @@ export const initializeModals = () => {
     stop()
     closingModal = false
     activeModal.value = undefined
-    displayedModal.value = undefined
+    displayedEntry.value = undefined
   }
 }
 
 // Frontend load errors suspend modal presentation while retaining its navigation state.
-const modal = computed(() => (loadError.value ? undefined : displayedModal.value))
+const entry = computed(() => (loadError.value ? undefined : displayedEntry.value))
+const modal = computed(() => entry.value?.modal)
 
-export const useModals = () => ({ modal, isModalOpen, openModal, closeModal })
+export const useModals = () => ({ modal, entry, isModalOpen, openModal, closeModal })

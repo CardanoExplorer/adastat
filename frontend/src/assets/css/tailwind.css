@@ -139,6 +139,7 @@
   --font-alt: Inter, sans-serif;
   --text-2xs: 0.6875rem;
   --text-s: 0.8125rem;
+  --shadow-blur-xs: 0 0 0.5rem 0.0625rem #0001;
   --shadow-blur: 0 0 0.5rem 0.5rem #0001;
   --shadow-glass: 0 0 1rem 1rem #0001;
   --inset-shadow-glass: 0 0.0625rem 0 #0001, 0 -0.0625rem 0.125rem #0001;

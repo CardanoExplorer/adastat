@@ -35,8 +35,13 @@
           <div class="hidden min-w-0 grow items-center justify-end gap-2.5 sm:flex xl:gap-4">
             <button
               type="button"
+              data-modal-trigger="search"
               :aria-label="t('search')"
-              class="flex h-10 w-10 items-center rounded-md border border-sky-100 bg-white md:h-9 md:max-w-72 md:grow md:rounded-lg dark:border-gray-700 dark:bg-transparent">
+              aria-haspopup="dialog"
+              :aria-expanded="modal === 'search'"
+              aria-controls="search-panel"
+              class="flex h-10 w-10 items-center rounded-md border border-sky-100 bg-white md:h-9 md:max-w-72 md:grow md:rounded-lg dark:border-gray-700 dark:bg-transparent"
+              @click="openModal('search').catch(console.error)">
               <SearchIcon class="h-10 w-10 p-2.5 md:h-9" />
               <span class="hidden truncate md:block">{{ t('search') }}…</span>
               <kbd
@@ -192,6 +197,29 @@
 
       <MenuNavbar />
       <AppSettings />
+      <Teleport to="body">
+        <Transition
+          :css="animateSearch"
+          enter-from-class="opacity-0"
+          enter-active-class="ease-out motion-safe:duration-300"
+          leave-to-class="opacity-0"
+          leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
+          <div
+            v-if="modal === 'search'"
+            aria-hidden="true"
+            :inert="isPreparing"
+            class="fixed inset-0 z-80 sm:backdrop-brightness-50"
+            @click="closeModal" />
+        </Transition>
+        <Transition
+          :css="animateSearch"
+          enter-from-class="scale-120 opacity-0"
+          enter-active-class="ease-out motion-safe:duration-300"
+          leave-to-class="scale-120 opacity-0"
+          leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
+          <SearchForm v-if="entry?.modal === 'search'" :key="entry.position" :position="entry.position" />
+        </Transition>
+      </Teleport>
     </template>
 
     <svg aria-hidden="true" class="pointer-events-none invisible fixed top-0 left-0 size-0">
@@ -253,19 +281,34 @@ import { indicatorTip } from '@/utils/socket'
 
 import AppSettings from '@/components/AppSettings.vue'
 import MenuNavbar from '@/components/MenuNavbar.vue'
+import SearchForm from '@/components/SearchForm.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
 
 const { route, isPreparing, changeLanguage } = useNavigation()
-const { modal, openModal } = useModals()
+const { modal, entry, openModal, closeModal } = useModals()
+const animateSearch = computed(
+  () => !isPreparing.value && !loadError.value && (modal.value === 'search' || modal.value === undefined)
+)
 const pointerFocus = ref(false)
 
-const clearPointerFocus = () => {
+const handleKeydown = (event: KeyboardEvent) => {
   pointerFocus.value = false
+  if (hasPrepared.value && !loadError.value && !isPreparing.value && !event.isComposing) {
+    const command = event.ctrlKey || event.metaKey
+    const searchShortcut = command && !event.altKey && !event.shiftKey && event.code === 'KeyK'
+    const settingsShortcut = !command && event.altKey && event.shiftKey && event.code === 'KeyS'
+    if (searchShortcut || settingsShortcut) {
+      event.preventDefault()
+      if (!event.repeat) {
+        void openModal(searchShortcut ? 'search' : 'settings').catch(console.error)
+      }
+    }
+  }
 }
 
 // Navigation can leave focus on body, outside the page's event path.
-onMounted(() => document.addEventListener('keydown', clearPointerFocus, true))
-onUnmounted(() => document.removeEventListener('keydown', clearPointerFocus, true))
+onMounted(() => document.addEventListener('keydown', handleKeydown, true))
+onUnmounted(() => document.removeEventListener('keydown', handleKeydown, true))
 
 const currencySign = computed(() => currencies.find(({ code }) => code.toLowerCase() === activeCurrency.value)?.sign)
 const modifierKeyPrefix = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
