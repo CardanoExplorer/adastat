@@ -69,7 +69,7 @@
       </div>
     </template>
     <div id="search-results" class="flex flex-col" :aria-busy="state?.loading || false">
-      <NetworkError v-if="state?.error" inline :code="state.error" class="mx-2" />
+      <PageError v-if="state?.error" scope="inline" :code="state.error" class="mx-2" />
       <template v-else-if="state?.groups">
         <template v-if="!groups.length">
           <p role="status" class="mx-2 flex h-10 items-center font-medium">{{ t('search.not_found') }}</p>
@@ -219,7 +219,7 @@ import {
 } from '@/utils/search'
 
 import I18nT from '@/components/I18nT.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import SearchResult from '@/components/SearchResult.vue'
 import TopModalPanel from '@/components/TopModalPanel.vue'
 

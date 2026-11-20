@@ -750,7 +750,10 @@ export default {
   },
   outputs: '출력들',
   owners: '소유자',
-  page: '페이지',
+  page: {
+    _: '페이지',
+    not_found: '페이지를 찾을 수 없습니다',
+  },
   pct_done: '{pct} 완료',
   pending: '대기 중',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: '이 투표는 새 제출물로 대체되었습니다: {vote}',
     },
     n: ['투표', '투표', '투표'],
-    not_found: '투표를 찾을 수 없습니다.',
+    not_found: '투표를 찾을 수 없습니다',
     restore_error: '이 투표를 복원할 수 없습니다. 이 창을 닫고 투표를 다시 선택하세요.',
   },
   voters: {

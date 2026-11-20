@@ -1,5 +1,5 @@
 <template>
-  <NetworkError v-if="state.errorCode" :code="state.errorCode" />
+  <PageError v-if="state.errorCode" :code="state.errorCode" />
   <template v-else-if="state.data">
     <div class="grid grid-cols-2 gap-2 sm:gap-3 md:gap-4 @3xl:grid-cols-4 @7xl:grid-cols-6">
       <MainCard
@@ -61,10 +61,7 @@
       :sort-handling="state.sortHandling"
       sortable
       @sort="changeSort(state, $event)" />
-    <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-    <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
-      {{ t('search.not_found') }}
-    </p>
+    <PageError v-if="state.rowErrorCode || state.rows?.length === 0" :code="state.rowErrorCode" scope="list" />
 
     <DataPagination
       class="mt-12 md:mt-16"
@@ -97,7 +94,7 @@ import { loadMoreRows, type PageState } from '@/utils/page'
 import BlockTable from '@/components/BlockTable.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import MainCard from '@/components/MainCard.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import VCard from '@/components/VCard.vue'
 
 defineProps<{ state: PageState<BlockData, BlockRow> }>()

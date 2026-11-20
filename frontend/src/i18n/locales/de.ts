@@ -750,7 +750,10 @@ export default {
   },
   outputs: 'Ausgaben',
   owners: 'Besitzer',
-  page: 'Seite',
+  page: {
+    _: 'Seite',
+    not_found: 'Seite nicht gefunden',
+  },
   pct_done: '{pct} erledigt',
   pending: 'Ausstehend',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: 'Diese Stimme wurde durch eine neuere Einreichung ersetzt: {vote}',
     },
     n: ['Stimmen', 'Stimme', 'Stimmen'],
-    not_found: 'Stimme nicht gefunden.',
+    not_found: 'Stimme nicht gefunden',
     restore_error: 'Diese Stimme konnte nicht wiederhergestellt werden. Schließen Sie dieses Fenster und wählen Sie die Stimme erneut aus.',
   },
   voters: {

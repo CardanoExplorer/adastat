@@ -750,7 +750,10 @@ export default {
   },
   outputs: 'Sorties',
   owners: 'Propriétaires',
-  page: 'Page',
+  page: {
+    _: 'Page',
+    not_found: 'Page introuvable',
+  },
   pct_done: '{pct} terminé',
   pending: 'En attente',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: 'Ce vote a été remplacé par une nouvelle soumission : {vote}',
     },
     n: ['votes', 'vote', 'votes'],
-    not_found: 'Vote introuvable.',
+    not_found: 'Vote introuvable',
     restore_error: 'Impossible de restaurer ce vote. Fermez cette fenêtre et sélectionnez à nouveau le vote.',
   },
   voters: {

@@ -750,7 +750,10 @@ export default {
   },
   outputs: '输出列表',
   owners: '所有者',
-  page: '页面',
+  page: {
+    _: '页面',
+    not_found: '未找到页面',
+  },
   pct_done: '{pct} 完成',
   pending: '待处理',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: '此投票已被更新提交替代：{vote}',
     },
     n: ['票', '票', '票'],
-    not_found: '未找到该投票。',
+    not_found: '未找到该投票',
     restore_error: '无法恢复这条投票记录。请关闭此窗口并重新选择该投票。',
   },
   voters: {

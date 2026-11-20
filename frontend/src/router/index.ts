@@ -7,7 +7,9 @@ import { accountTabs, prepareAccount } from '@/utils/accounts'
 import { prepareBlocks } from '@/utils/blocks'
 import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
 import { govActionTabs, prepareGovAction, prepareGovActions } from '@/utils/gov-actions'
+import { numberedPage } from '@/utils/page'
 
+import PageError from '@/components/PageError.vue'
 import PageLoadError from '@/components/PageLoadError.vue'
 
 import { createNavigationHistory } from './history'
@@ -16,6 +18,7 @@ import {
   completeNavigation,
   displayedPageState,
   displayedPageStateId,
+  displayedRoute,
   loadError,
   normalizePage,
   prepareNavigation,
@@ -26,7 +29,7 @@ const languagePrefix = `/:lang(${locales.map(({ code }) => code).join('|')})?`
 // Vue Router receives an eager wrapper; the module is loaded after the URL is committed.
 const lazyPage = (
   view: string,
-  { menuSection, prepareData, tabs }: Pick<RouteMeta, 'menuSection' | 'prepareData' | 'tabs'> = {}
+  options: Pick<RouteMeta, 'menuSection' | 'paginated' | 'prepareData' | 'tabs'> = {}
 ) => {
   let page: Component | undefined
 
@@ -36,21 +39,24 @@ const lazyPage = (
       setup() {
         // Unmounting the previous wrapper must only remove its own callback.
         onRouteRendered((to) => completeNavigation(to))
-        return () =>
-          loadError.value
-            ? h(PageLoadError, { error: loadError.value, onChangeLanguage: changeLanguage })
-            : page
-              ? h(page, {
-                  key: displayedPageStateId.value,
-                  ...(prepareData ? { state: displayedPageState.value } : {}),
-                })
-              : null
+        return () => {
+          if (loadError.value) {
+            return h(PageLoadError, { error: loadError.value, onChangeLanguage: changeLanguage })
+          }
+          if (options.paginated && numberedPage(displayedRoute.value.query.page) === undefined) {
+            return h(PageError, { code: 404 })
+          }
+          return page
+            ? h(page, {
+                key: displayedPageStateId.value,
+                ...(options.prepareData ? { state: displayedPageState.value } : {}),
+              })
+            : null
+        }
       },
     }),
     meta: {
-      menuSection,
-      tabs,
-      prepareData,
+      ...options,
       async preparePage() {
         page = (await import(`@/views/${view}.vue`)).default
       },
@@ -86,6 +92,7 @@ const router = createRouter({
           path: 'blocks',
           name: 'blocks',
           ...lazyPage('BlockList', {
+            paginated: true,
             prepareData: prepareBlocks,
           }),
         },
@@ -99,7 +106,7 @@ const router = createRouter({
         {
           path: 'accounts',
           name: 'accounts',
-          ...lazyPage('AccountList'),
+          ...lazyPage('AccountList', { paginated: true }),
         },
         {
           path: 'accounts/:id(stake[a-z0-9]{54}|stake_test[a-z0-9]{54}|[ef][01][a-fA-F0-9]{56}|[a-fA-F0-9]{56})',
@@ -115,6 +122,7 @@ const router = createRouter({
           name: 'addresses',
           ...lazyPage('AddressList', {
             menuSection: 'accounts',
+            paginated: true,
           }),
         },
         {
@@ -128,6 +136,7 @@ const router = createRouter({
           path: 'epochs',
           name: 'epochs',
           ...lazyPage('EpochList', {
+            paginated: true,
             prepareData: prepareEpochs,
           }),
         },
@@ -144,6 +153,7 @@ const router = createRouter({
           path: 'governances',
           name: 'gov_actions',
           ...lazyPage('GovActionList', {
+            paginated: true,
             prepareData: prepareGovActions,
           }),
         },
@@ -159,7 +169,7 @@ const router = createRouter({
         {
           path: 'pools',
           name: 'pools',
-          ...lazyPage('PoolList'),
+          ...lazyPage('PoolList', { paginated: true }),
         },
         {
           path: 'pools/:id(pool[a-z0-9]{52}|[a-fA-F0-9]{56})',
@@ -171,7 +181,7 @@ const router = createRouter({
         {
           path: 'polls',
           name: 'polls',
-          ...lazyPage('PollList'),
+          ...lazyPage('PollList', { paginated: true }),
         },
         {
           path: 'polls/:id([a-fA-F0-9]{64})',
@@ -181,7 +191,7 @@ const router = createRouter({
         {
           path: 'dreps',
           name: 'dreps',
-          ...lazyPage('DRepList'),
+          ...lazyPage('DRepList', { paginated: true }),
         },
         {
           path: 'dreps/:id(drep[a-z0-9]{52}|drep[a-z0-9]{54}|drep_always_abstain|drep_always_no_confidence|2[23][a-fA-F0-9]{56})',
@@ -193,7 +203,7 @@ const router = createRouter({
         {
           path: 'transactions',
           name: 'transactions',
-          ...lazyPage('TransactionList'),
+          ...lazyPage('TransactionList', { paginated: true }),
         },
         {
           path: 'transactions/:id([a-fA-F0-9]{64})',
@@ -205,7 +215,7 @@ const router = createRouter({
         {
           path: 'tokens',
           name: 'tokens',
-          ...lazyPage('TokenList'),
+          ...lazyPage('TokenList', { paginated: true }),
         },
         {
           path: 'tokens/:id(asset[a-z0-9]{39}|[a-fA-F0-9]{56,120})',
@@ -219,6 +229,7 @@ const router = createRouter({
           name: 'policies',
           ...lazyPage('PolicyList', {
             menuSection: 'tokens',
+            paginated: true,
           }),
         },
         {

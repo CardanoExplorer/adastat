@@ -1,5 +1,5 @@
 <template>
-  <NetworkError v-if="state.errorCode" :code="state.errorCode" />
+  <PageError v-if="state.errorCode" :code="state.errorCode" />
   <template v-else-if="state.data">
     <h1 class="text-2xl font-medium">{{ t('account.stake') }}</h1>
     <p v-if="state.data.adahandle" class="mt-2 text-lg font-medium wrap-anywhere">{{ state.data.adahandle }}</p>
@@ -29,10 +29,11 @@
       @select="changeTab($event).catch(console.error)">
       <template #activity>
         <AccountActivityFeed :rows="state.tab === 'activity' ? (state.rows ?? []) : []" />
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-2 py-8 text-sm text-slate-500 sm:px-4 dark:text-gray-400">
-          {{ t('account.no_activity') }}
-        </p>
+        <PageError
+          v-if="state.rowErrorCode || state.rows?.length === 0"
+          :code="state.rowErrorCode"
+          scope="inline"
+          :empty-text="t('account.no_activity')" />
         <DataPagination
           class="mt-3 md:mt-9"
           :has-more="state.cursor?.next"
@@ -46,10 +47,11 @@
           :rows="state.tab === 'nfts' ? (state.rows ?? []) : []"
           :loading="state.isLoadingRows"
           @more="(row) => state.tab === 'nfts' && loadMoreAccountNfts(state, row).catch(console.error)" />
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-2 py-8 text-sm text-slate-500 sm:px-4 dark:text-gray-400">
-          {{ t('n.nft_found', { n: 0, across: '' }) }}
-        </p>
+        <PageError
+          v-if="state.rowErrorCode || state.rows?.length === 0"
+          :code="state.rowErrorCode"
+          scope="inline"
+          :empty-text="t('n.nft_found', { n: 0, across: '' })" />
         <DataPagination
           class="mt-8 md:mt-12"
           :has-more="state.cursor?.next"
@@ -60,10 +62,11 @@
       </template>
       <template #fts>
         <AccountTokenTable :rows="state.tab === 'fts' ? (state.rows ?? []) : []" :loading="state.isLoadingRows" />
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-2 py-8 text-sm text-slate-500 sm:px-4 dark:text-gray-400">
-          {{ t('n.ft_found', 0) }}
-        </p>
+        <PageError
+          v-if="state.rowErrorCode || state.rows?.length === 0"
+          :code="state.rowErrorCode"
+          scope="inline"
+          :empty-text="t('n.ft_found', 0)" />
         <DataPagination
           class="mt-8 md:mt-12"
           :has-more="state.cursor?.next"
@@ -79,10 +82,11 @@
           :sorting="state.sorting"
           :sort-handling="state.sortHandling"
           @sort="changeSort(state, $event).catch(console.error)" />
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-2 py-8 text-sm text-slate-500 sm:px-4 dark:text-gray-400">
-          {{ t('account.no_staking') }}
-        </p>
+        <PageError
+          v-if="state.rowErrorCode || state.rows?.length === 0"
+          :code="state.rowErrorCode"
+          scope="inline"
+          :empty-text="t('account.no_staking')" />
         <DataPagination
           class="mt-8 md:mt-12"
           :has-more="state.cursor?.next"
@@ -121,7 +125,7 @@ import AccountNftCollections from '@/components/AccountNftCollections.vue'
 import AccountStakingTable from '@/components/AccountStakingTable.vue'
 import AccountTokenTable from '@/components/AccountTokenTable.vue'
 import DataPagination from '@/components/DataPagination.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
 type AccountPageState =

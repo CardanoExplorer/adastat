@@ -750,7 +750,10 @@ export default {
   },
   outputs: 'Wyjścia',
   owners: 'Właściciele',
-  page: 'Strona',
+  page: {
+    _: 'Strona',
+    not_found: 'Nie znaleziono strony',
+  },
   pct_done: '{pct} wykonane',
   pending: 'Oczekujące',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: 'Ten głos został zastąpiony nowszym: {vote}',
     },
     n: ['głosów', 'głos', 'głosy'],
-    not_found: 'Nie znaleziono głosu.',
+    not_found: 'Nie znaleziono głosu',
     restore_error: 'Nie udało się przywrócić tego głosu. Zamknij to okno i ponownie wybierz głos.',
   },
   voters: {

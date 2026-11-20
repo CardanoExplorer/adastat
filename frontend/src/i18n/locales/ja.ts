@@ -750,7 +750,10 @@ export default {
   },
   outputs: '出力一覧',
   owners: 'オーナー',
-  page: 'ページ',
+  page: {
+    _: 'ページ',
+    not_found: 'ページが見つかりません',
+  },
   pct_done: '{pct} 完了',
   pending: '保留中',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: 'この投票は新しい提出物に置き換えられました: {vote}',
     },
     n: ['票', '票', '票'],
-    not_found: '投票が見つかりません。',
+    not_found: '投票が見つかりません',
     restore_error: 'この投票を復元できませんでした。このウィンドウを閉じて、もう一度投票を選択してください。',
   },
   voters: {

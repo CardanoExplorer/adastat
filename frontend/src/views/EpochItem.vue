@@ -1,5 +1,5 @@
 <template>
-  <NetworkError v-if="state.errorCode" :code="state.errorCode" />
+  <PageError v-if="state.errorCode" :code="state.errorCode" />
   <template v-else-if="state.data">
     <h1 class="text-2xl font-medium">
       {{ t('epoch') }}
@@ -24,10 +24,7 @@
           :sort-handling="state.sortHandling"
           sortable
           @sort="changeSort(state, $event).catch(console.error)" />
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
-          {{ t('search.not_found') }}
-        </p>
+        <PageError v-if="state.rowErrorCode || state.rows?.length === 0" :code="state.rowErrorCode" scope="inline" />
         <DataPagination
           class="mt-8 md:mt-12"
           :has-more="state.cursor?.next"
@@ -44,10 +41,7 @@
           :sort-handling="state.sortHandling"
           sortable
           @sort="changeSort(state, $event).catch(console.error)" />
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
-          {{ t('search.not_found') }}
-        </p>
+        <PageError v-if="state.rowErrorCode || state.rows?.length === 0" :code="state.rowErrorCode" scope="inline" />
         <DataPagination
           class="mt-8 md:mt-12"
           :has-more="state.cursor?.next"
@@ -77,7 +71,7 @@ import type { TransactionRow } from '@/utils/transactions'
 
 import BlockTable from '@/components/BlockTable.vue'
 import DataPagination from '@/components/DataPagination.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import TransactionTable from '@/components/TransactionTable.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 

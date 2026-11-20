@@ -45,10 +45,10 @@
               class="size-4 stroke-2 motion-safe:animate-spin" />
             {{ t('show.more') }}
           </button>
-          <NetworkError
+          <PageError
             v-if="getNftCollectionView(row).errorCode"
-            :code="getNftCollectionView(row).errorCode!"
-            inline />
+            :code="getNftCollectionView(row).errorCode"
+            scope="inline" />
         </div>
       </div>
     </div>
@@ -65,7 +65,7 @@ import { type AccountNft, type AccountNftCollection, getNftCollectionView } from
 import { formatNumber } from '@/utils/formatter'
 
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import VImg from '@/components/VImg.vue'
 
 defineProps<{ rows: AccountNftCollection[]; loading?: boolean }>()

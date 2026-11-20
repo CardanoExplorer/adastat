@@ -1,5 +1,5 @@
 <template>
-  <NetworkError v-if="state.errorCode" :code="state.errorCode" />
+  <PageError v-if="state.errorCode" :code="state.errorCode" />
   <template v-else-if="state.data">
     <h1 class="text-2xl font-medium wrap-anywhere">{{ state.data.title || t('gov_action') }}</h1>
     <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-s">
@@ -87,10 +87,11 @@
           </template>
           <template #meta="{ row }"><DataListMeta :url="row.meta_url" :hash="row.meta_hash" /></template>
         </DataList>
-        <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-        <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
-          {{ t(item.id === 'votes' ? 'poll.no_votes' : 'search.not_found') }}
-        </p>
+        <PageError
+          v-if="state.rowErrorCode || state.rows?.length === 0"
+          :code="state.rowErrorCode"
+          scope="inline"
+          :empty-text="item.id === 'votes' ? t('poll.no_votes') : undefined" />
       </template>
     </VTabs>
   </template>
@@ -118,7 +119,7 @@ import type { PageState } from '@/utils/page'
 
 import DataList from '@/components/DataList.vue'
 import DataListMeta from '@/components/DataListMeta.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import VoteDetailsButton from '@/components/VoteDetailsButton.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 

@@ -750,7 +750,10 @@ export default {
   },
   outputs: 'Saídas',
   owners: 'Proprietários',
-  page: 'Página',
+  page: {
+    _: 'Página',
+    not_found: 'Página não encontrada',
+  },
   pct_done: '{pct} concluído',
   pending: 'Pendente',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: 'Este voto foi substituído por uma submissão mais recente: {vote}',
     },
     n: ['votos', 'voto', 'votos'],
-    not_found: 'Voto não encontrado.',
+    not_found: 'Voto não encontrado',
     restore_error: 'Não foi possível recuperar este voto. Feche esta janela e selecione o voto novamente.',
   },
   voters: {

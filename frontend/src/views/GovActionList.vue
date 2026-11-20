@@ -1,5 +1,5 @@
 <template>
-  <NetworkError v-if="state.errorCode" :code="state.errorCode" />
+  <PageError v-if="state.errorCode" :code="state.errorCode" />
   <template v-else-if="state.data">
     <div class="grid grid-cols-2 gap-2 sm:gap-3 md:gap-4 @3xl:grid-cols-4">
       <MainCard
@@ -104,10 +104,7 @@
         <div class="mt-1 text-xs">{{ t('epoch') }} {{ formatNumber(row.deadline.epoch) }}</div>
       </template>
     </DataList>
-    <NetworkError v-if="state.rowErrorCode" :code="state.rowErrorCode" inline />
-    <p v-else-if="state.rows?.length === 0" class="px-4 py-8 text-sm text-slate-500 dark:text-gray-400">
-      {{ t('search.not_found') }}
-    </p>
+    <PageError v-if="state.rowErrorCode || state.rows?.length === 0" :code="state.rowErrorCode" scope="list" />
 
     <DataPagination
       class="mt-12 md:mt-16"
@@ -150,7 +147,7 @@ import { loadMoreRows, type PageState } from '@/utils/page'
 import DataList from '@/components/DataList.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import MainCard from '@/components/MainCard.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 
 const { state } = defineProps<{ state: PageState<GovActionData, GovActionRow> }>()
 const { page, changeFilter, changeLimit, changeSort } = useNavigation()

@@ -7,7 +7,7 @@
     @scroll="saveScroll">
     <div class="px-2 pt-2 sm:px-0">
       <template v-if="'error' in vote">
-        <NetworkError v-if="typeof vote.error === 'number'" :code="vote.error" inline />
+        <PageError v-if="typeof vote.error === 'number'" :code="vote.error" scope="inline" />
         <p v-else role="alert">{{ t(vote.error === 'restore' ? 'vote.restore_error' : 'vote.not_found') }}</p>
       </template>
       <template v-else>
@@ -30,7 +30,7 @@ import { readVisitVote } from '@/utils/page'
 import type { VoteResult } from '@/utils/votes'
 
 import MarkdownContent from '@/components/MarkdownContent.vue'
-import NetworkError from '@/components/NetworkError.vue'
+import PageError from '@/components/PageError.vue'
 import TopModalPanel from '@/components/TopModalPanel.vue'
 
 defineProps<{ vote: VoteResult }>()

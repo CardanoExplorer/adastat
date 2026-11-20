@@ -37,6 +37,7 @@ import type { VoteResult, VoteSelection } from '@/utils/votes'
 declare module 'vue-router' {
   interface RouteMeta {
     menuSection?: string
+    paginated?: boolean
     tabs?: TabSettings
     preparePage?: () => Promise<void>
     prepareData?: (visit: PageVisit, route: RouteLocationNormalizedLoaded) => Promise<PageState>
@@ -382,14 +383,20 @@ export const whenNavigationReady = (): Promise<void> => {
 
 export const resolvePage = (to: PageLocation, currentLocation = displayedRoute.value) => {
   const resolved = router.resolve(to, currentLocation)
-  return resolved.name
-    ? router.resolve({
-        name: resolved.name,
-        params: { ...resolved.params, ...languageParams.value },
-        query: resolved.query,
-        hash: resolved.hash,
-      })
-    : resolved
+  if (resolved.name) {
+    const firstPage = resolved.meta.paginated && resolved.query.page === '1'
+    const normalized = router.resolve({
+      name: resolved.name,
+      params: { ...resolved.params, ...languageParams.value },
+      query: firstPage ? { ...resolved.query, page: undefined } : resolved.query,
+      hash: resolved.hash,
+    })
+    if (firstPage || normalized.path !== resolved.path) {
+      return normalized
+    }
+  }
+  // Resolving again by name re-encodes the original query (for example, %20 as +).
+  return resolved
 }
 
 export const normalizePage = (to: string, pageStateId?: unknown) => {

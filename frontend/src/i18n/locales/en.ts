@@ -750,7 +750,10 @@ export default {
   },
   outputs: 'Outputs',
   owners: 'Owners',
-  page: 'Page',
+  page: {
+    _: 'Page',
+    not_found: 'Page not found',
+  },
   pct_done: '{pct} done',
   pending: 'Pending',
   pledge: {
@@ -1675,7 +1678,7 @@ export default {
       superseded: 'This vote has been replaced by a newer submission: {vote}',
     },
     n: ['votes', 'vote', 'votes'],
-    not_found: 'Vote not found.',
+    not_found: 'Vote not found',
     restore_error: 'This vote could not be restored. Close this window and select the vote again.',
   },
   voters: {
