@@ -50,7 +50,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   filterHandling?: string
   errorCode?: number
   rowErrorCode?: number
-  voteDetails?: VoteDetails
+  voteDetails?: VoteDetails & { scrollTop?: number }
 }
 
 export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
@@ -236,7 +236,12 @@ const readVisitParameters = (id: string) => {
 export const readVisitTab = (id: unknown) =>
   typeof id === 'string' && id.length > 0 ? readVisitParameters(id).tab : undefined
 
-export const readVisitVote = (id?: string) => (id ? readVisitParameters(id).vote : undefined)
+export const readVisitVote = (id?: string) => {
+  if (id) {
+    const state = currentVisit?.id === id ? currentVisit.state : pageSnapshots.get(id)
+    return { reference: readVisitParameters(id).vote, details: state?.voteDetails }
+  }
+}
 
 const restoreVisitParameters = (id: string, usesApi: boolean) => {
   const parameters = readVisitParameters(id)
@@ -684,8 +689,10 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
         voteRequest = undefined
         state.voteDetails = undefined
       }
-      if (details) {
-        state.voteDetails = details
+      const selected = details ?? state.voteDetails
+      if (selected) {
+        // A new opening starts at the top, including another click on the same row.
+        state.voteDetails = { ...selected, scrollTop: 0 }
       }
       parameters.vote = { txHash, txIndex }
       saveVisitParameters(id, parameters)

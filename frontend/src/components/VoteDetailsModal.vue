@@ -1,5 +1,10 @@
 <template>
-  <TopModalPanel name="vote-details" :title="t('comment')" :trigger-selector="triggerSelector">
+  <TopModalPanel
+    name="vote-details"
+    :title="t('comment')"
+    :trigger-selector="triggerSelector"
+    :initial-scroll-top="details?.scrollTop"
+    @scroll="saveScroll">
     <div class="px-2 pt-2 sm:px-0">
       <template v-if="'error' in vote">
         <NetworkError v-if="typeof vote.error === 'number'" :code="vote.error" inline />
@@ -29,6 +34,11 @@ import NetworkError from '@/components/NetworkError.vue'
 import TopModalPanel from '@/components/TopModalPanel.vue'
 
 defineProps<{ vote: VoteResult }>()
-const reference = readVisitVote(displayedPageStateId.value)
+const { reference, details } = readVisitVote(displayedPageStateId.value) ?? {}
 const triggerSelector = reference ? `[data-vote="${reference.txHash}#${reference.txIndex}"]` : '[data-vote]'
+const saveScroll = (top: number) => {
+  if (details) {
+    details.scrollTop = top
+  }
+}
 </script>
