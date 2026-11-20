@@ -199,35 +199,28 @@
       <AppSettings />
       <Teleport to="body">
         <Transition
-          :css="animateSearch || animateVote"
+          :css="animateTopPanel"
           enter-from-class="opacity-0"
           enter-active-class="ease-out motion-safe:duration-300"
           leave-to-class="opacity-0"
           leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
           <div
-            v-if="modal === 'search' || modal === 'vote_details'"
+            v-if="topPanelOpen"
             aria-hidden="true"
             :inert="isPreparing"
             class="fixed inset-0 z-80 sm:backdrop-brightness-50"
             @click="closeModal" />
         </Transition>
         <Transition
-          :css="animateSearch"
+          :css="animateTopPanel"
           enter-from-class="scale-120 opacity-0"
           enter-active-class="ease-out motion-safe:duration-300"
           leave-to-class="scale-120 opacity-0"
-          leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
+          :leave-active-class="topPanelOpen ? 'invisible' : 'pointer-events-none ease-out motion-safe:duration-300'">
           <SearchForm v-if="entry?.modal === 'search'" :key="entry.position" :position="entry.position" />
-        </Transition>
-        <Transition
-          :css="animateVote"
-          enter-from-class="scale-120 opacity-0"
-          enter-active-class="ease-out motion-safe:duration-300"
-          leave-to-class="scale-120 opacity-0"
-          leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
           <VoteDetailsModal
-            v-if="entry?.modal === 'vote_details' && entry.vote"
-            :key="entry.position"
+            v-else-if="entry?.modal === 'vote_details' && entry.vote"
+            :key="`vote-${entry.position}`"
             :vote="entry.vote" />
         </Transition>
       </Teleport>
@@ -298,11 +291,9 @@ import VoteDetailsModal from '@/components/VoteDetailsModal.vue'
 
 const { route, isPreparing, changeLanguage } = useNavigation()
 const { modal, entry, openModal, closeModal } = useModals()
-const animateSearch = computed(
-  () => !isPreparing.value && !loadError.value && (modal.value === 'search' || modal.value === undefined)
-)
-const animateVote = computed(
-  () => !isPreparing.value && !loadError.value && (modal.value === 'vote_details' || modal.value === undefined)
+const topPanelOpen = computed(() => modal.value === 'search' || modal.value === 'vote_details')
+const animateTopPanel = computed(
+  () => !isPreparing.value && !loadError.value && (topPanelOpen.value || modal.value === undefined)
 )
 const pointerFocus = ref(false)
 
