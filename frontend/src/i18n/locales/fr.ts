@@ -1675,6 +1675,8 @@ export default {
       superseded: 'Ce vote a été remplacé par une nouvelle soumission : {vote}',
     },
     n: ['votes', 'vote', 'votes'],
+    not_found: 'Vote introuvable.',
+    restore_error: 'Impossible de restaurer ce vote. Fermez cette fenêtre et sélectionnez à nouveau le vote.',
   },
   voters: {
     _: 'Électeurs',

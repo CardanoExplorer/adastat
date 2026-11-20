@@ -246,7 +246,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watchPostEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
 import BulbIcon from '@/assets/icons/bulb.svg?component'
 import ChevronIcon from '@/assets/icons/chevron.svg?component'
@@ -256,8 +256,8 @@ import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 import TrashIcon from '@/assets/icons/trash.svg?component'
 
 import { displayedLocale, t } from '@/i18n'
-import { displayedPageStateId, useNavigation } from '@/router/navigation'
-import { useModals } from '@/utils/modals'
+import { useNavigation } from '@/router/navigation'
+import { useModalPanel, useModals } from '@/utils/modals'
 import {
   type SearchActivity,
   type SearchCategory,
@@ -276,7 +276,7 @@ import SearchResult from '@/components/SearchResult.vue'
 
 const { position } = defineProps<{ position: number }>()
 const { isPreparing } = useNavigation()
-const { modal, closeModal } = useModals()
+const { closeModal } = useModals()
 const state = computed(() => (latestSearch.value?.position === position ? latestSearch.value : undefined))
 const draft = ref('')
 const query = computed(() => state.value?.query ?? draft.value)
@@ -363,21 +363,19 @@ const expand = (type: SearchCategory) => {
   }
 }
 
-const pageStateId = displayedPageStateId.value
-let focused = false
-watchPostEffect(() => {
-  if (!focused && !isPreparing.value && input.value) {
-    focused = true
+useModalPanel(
+  panel,
+  () => {
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
       panel.value?.focus({ preventScroll: true })
     } else {
-      input.value.focus({ preventScroll: true })
-      input.value.select()
+      input.value?.focus({ preventScroll: true })
+      input.value?.select()
     }
-  }
-})
+  },
+  '[data-modal-trigger="search"]'
+)
 onMounted(() => {
-  document.addEventListener('keydown', handleKeydown)
   if (results.value && state.value) {
     results.value.scrollTop = state.value.scrollTop
   }
@@ -386,47 +384,8 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleKeydown)
   saveScroll()
   saveTabsScroll()
   rememberInput()
-  if (panel.value) {
-    // The closing panel can remain painted while focus returns to the page.
-    panel.value.inert = true
-    panel.value.setAttribute('aria-hidden', 'true')
-  }
 })
-onUnmounted(() => {
-  if (!modal.value && !isPreparing.value && displayedPageStateId.value === pageStateId) {
-    const trigger = Array.from(document.querySelectorAll<HTMLElement>('[data-modal-trigger="search"]')).find(
-      (element) => element.getClientRects().length
-    )
-    trigger?.focus({ preventScroll: true })
-  }
-})
-
-const handleKeydown = (event: KeyboardEvent) => {
-  if (isPreparing.value || event.defaultPrevented || event.isComposing) {
-    return
-  }
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    closeModal()
-  } else if (event.key === 'Tab' && panel.value) {
-    const controls = Array.from(
-      panel.value.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), textarea')
-    ).filter((element) => element.getClientRects().length)
-    const first = controls[0],
-      last = controls[controls.length - 1]
-    // A control such as Show more can disappear while it has focus.
-    const outside = !panel.value.contains(document.activeElement)
-    if (event.shiftKey && (outside || document.activeElement === first || document.activeElement === panel.value)) {
-      event.preventDefault()
-      last?.focus()
-    } else if (!event.shiftKey && (outside || document.activeElement === last)) {
-      event.preventDefault()
-      first?.focus()
-    }
-  }
-}
 </script>

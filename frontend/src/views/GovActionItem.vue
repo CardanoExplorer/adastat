@@ -65,6 +65,7 @@
               ]">
               {{ t(row.vote ?? 'not_voted') }}
             </span>
+            <VoteDetailsButton :tx-hash="row.tx_hash" :tx-index="row.tx_index" :json="row.json" />
             <div
               v-if="row.invalidation"
               class="mt-1 max-w-52 font-sans text-xs whitespace-normal text-amber-700 dark:text-orange-300">
@@ -118,6 +119,7 @@ import type { PageState } from '@/utils/page'
 import DataList from '@/components/DataList.vue'
 import DataListMeta from '@/components/DataListMeta.vue'
 import NetworkError from '@/components/NetworkError.vue'
+import VoteDetailsButton from '@/components/VoteDetailsButton.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
 type GovActionPageState =

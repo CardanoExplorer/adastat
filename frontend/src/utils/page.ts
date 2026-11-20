@@ -21,6 +21,14 @@ import {
 } from '@/utils/settings'
 import { acceptHttpTip } from '@/utils/socket'
 import { recordSync } from '@/utils/sync'
+import {
+  type VoteDetails,
+  type VoteReference,
+  type VoteResult,
+  type VoteSelection,
+  getTransactionVote,
+  readVoteReference,
+} from '@/utils/votes'
 
 export type PageState<Data = unknown, Row = unknown> = {
   // Prepared panel and pending panel; the requested tab is saved in visit parameters.
@@ -42,6 +50,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   filterHandling?: string
   errorCode?: number
   rowErrorCode?: number
+  voteDetails?: VoteDetails
 }
 
 export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
@@ -148,6 +157,7 @@ let currentVisit: PageVisit | undefined
 const pageSnapshots = new Map<string, PageState>()
 const snapshotLimit = 6
 type VisitParameters = {
+  vote?: VoteReference
   tab?: string
   limit?: Limit
   sorting?: Sorting & { scope: string }
@@ -171,6 +181,12 @@ const readVisitParameters = (id: string) => {
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(`navigation.visit.${id}`) ?? 'null')
       if (typeof saved === 'object' && saved !== null) {
+        if ('vote' in saved && typeof saved.vote === 'object' && saved.vote !== null) {
+          const vote = saved.vote
+          if ('txHash' in vote && 'txIndex' in vote) {
+            parameters.vote = readVoteReference(vote.txHash, vote.txIndex)
+          }
+        }
         if ('tab' in saved && typeof saved.tab === 'string') {
           parameters.tab = saved.tab
         }
@@ -220,6 +236,8 @@ const readVisitParameters = (id: string) => {
 export const readVisitTab = (id: unknown) =>
   typeof id === 'string' && id.length > 0 ? readVisitParameters(id).tab : undefined
 
+export const readVisitVote = (id?: string) => (id ? readVisitParameters(id).vote : undefined)
+
 const restoreVisitParameters = (id: string, usesApi: boolean) => {
   const parameters = readVisitParameters(id)
   if (usesApi) {
@@ -230,12 +248,15 @@ const restoreVisitParameters = (id: string, usesApi: boolean) => {
   return parameters
 }
 
-const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => {
+const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
   const parameters = restoreVisitParameters(id, usesApi)
+  const retained = pageSnapshots.get(id)
+  const snapshot = isRefresh ? undefined : retained
   // During replacement the retained rows still belong to the previous criteria.
   // An interrupted append, in contrast, keeps its already displayed portions.
   const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows && snapshot.tab === parameters.tab
   const state = shallowReactive<PageState>({
+    voteDetails: retained?.voteDetails,
     tab: hasRows ? parameters.tab : undefined,
     data: snapshot?.data,
     dataCurrency: snapshot?.dataCurrency,
@@ -265,6 +286,61 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   // Pending rows are never part of the displayed state or its history snapshot.
   let pendingRows: RowPortion | undefined
   let active = true
+  let voteRequest: { controller: AbortController; result: Promise<VoteResult> } | undefined
+
+  const prepareVote = (): VoteResult | Promise<VoteResult> => {
+    if (state.voteDetails) {
+      return state.voteDetails
+    }
+    const vote = parameters.vote
+    if (!vote) {
+      return { error: 'restore' }
+    }
+    if (voteRequest) {
+      return voteRequest.result
+    }
+
+    const accept = (data: unknown) => {
+      // The row may have supplied these details while its transaction was loading.
+      if (state.voteDetails) {
+        return state.voteDetails
+      }
+      const result = getTransactionVote(data, vote.txIndex)
+      if (!('error' in result)) {
+        state.voteDetails = result
+      }
+      return result
+    }
+    const point = `transactions/${vote.txHash}`
+    const sameTransaction = mainRequest?.point.toLowerCase() === point
+    if (sameTransaction && mainPrepared && !state.errorCode && state.data) {
+      return accept(state.data)
+    }
+
+    const controller = new AbortController()
+    const transaction =
+      sameTransaction && !mainPrepared && initialPreparation
+        ? initialPreparation.then(({ data, errorCode }) => {
+            if (errorCode) {
+              throw new ApiError(errorCode)
+            }
+            return data
+          })
+        : requestApi(point, {}, activeCurrency.value, controller.signal).then(({ data }) => data)
+    const result = transaction
+      .then((data) => {
+        controller.signal.throwIfAborted()
+        return accept(data)
+      })
+      .catch((error: unknown) => ({ error: error instanceof ApiError ? error.code : 500 }))
+      .finally(() => {
+        if (voteRequest?.controller === controller) {
+          voteRequest = undefined
+        }
+      })
+    voteRequest = { controller, result }
+    return result
+  }
 
   const cancelAutomaticUpdate = () => {
     if (automaticRequest) {
@@ -601,6 +677,19 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
   return {
     id,
     state,
+    prepareVote,
+    selectVote({ txHash, txIndex, details }: VoteSelection) {
+      if (parameters.vote?.txHash !== txHash || parameters.vote.txIndex !== txIndex) {
+        voteRequest?.controller.abort()
+        voteRequest = undefined
+        state.voteDetails = undefined
+      }
+      if (details) {
+        state.voteDetails = details
+      }
+      parameters.vote = { txHash, txIndex }
+      saveVisitParameters(id, parameters)
+    },
     selectTab(tab: string | undefined, deferDisplay = false) {
       if (active && parameters.tab !== tab) {
         cancelAutomaticUpdate()
@@ -657,6 +746,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
       }
       if (initialPreparation === undefined || (request.currency && preparedCurrency !== activeCurrency.value)) {
         const initial = initialPreparation === undefined
+        mainPrepared = false
         preparedCurrency = activeCurrency.value
         initialPreparation = loadList(
           { point: request.point, query: {}, currency: { main: request.currency, rows: false } },
@@ -879,6 +969,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
     cancel() {
       active = false
       pendingRows = undefined
+      voteRequest?.controller.abort()
       requests.cancel()
     },
   }
@@ -887,7 +978,7 @@ const createPageVisit = (id: string, usesApi: boolean, snapshot?: PageState) => 
 export const preparePageVisit = (id: string, refresh: boolean, usesApi: boolean) => {
   if (currentVisit?.id !== id || refresh) {
     currentVisit?.cancel()
-    currentVisit = createPageVisit(id, usesApi, refresh ? undefined : pageSnapshots.get(id))
+    currentVisit = createPageVisit(id, usesApi, refresh)
   }
   return currentVisit
 }

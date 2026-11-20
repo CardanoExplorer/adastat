@@ -32,6 +32,7 @@ import {
 } from '@/utils/page'
 import { type TabSettings, getActiveTabOrder, limitList, reorderTabs, selectLimit } from '@/utils/settings'
 import { displayPreparedTip, prepareSocketTip } from '@/utils/socket'
+import type { VoteResult, VoteSelection } from '@/utils/votes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -44,7 +45,12 @@ declare module 'vue-router' {
 
 export type NavigationIntent =
   'initial' | 'page' | 'refresh' | 'language' | 'currency' | 'history' | 'selection' | 'tab' | 'modal'
-export type NavigationContext = { intent: NavigationIntent; scroll: ScrollTarget; operationId?: number }
+export type NavigationContext = {
+  intent: NavigationIntent
+  scroll: ScrollTarget
+  operationId?: number
+  vote?: VoteSelection
+}
 export type NavigationResult = 'ready' | 'cancelled'
 export type LoadError = { kind: 'language' | 'page'; locale: Locale }
 export type PageLocation =
@@ -66,15 +72,20 @@ let router: Router
 let generation = 0
 let initialNavigation = true
 let preparation: AbortController | undefined
-let pending:
-  | (Omit<NavigationContext, 'scroll'> & {
-      route: RouteLocationNormalizedLoaded
-      pageStateId: string
-      position: number
-      modal?: Modal
-      prepareIndicators: boolean
-    })
-  | undefined
+type PreparedPage = { state?: PageState } & (
+  { messages: Awaited<ReturnType<typeof prepareLanguage>> } | { error: LoadError }
+)
+type PendingNavigation = Pick<NavigationContext, 'intent' | 'operationId'> & {
+  route: RouteLocationNormalizedLoaded
+  position: number
+  modal?: Modal
+  prepareIndicators: boolean
+  visit: PageVisit
+  page: Promise<PreparedPage>
+  revealed: boolean
+  vote?: VoteResult | Promise<VoteResult>
+}
+let pending: PendingNavigation | undefined
 const scroll = createScrollController<PageState>()
 let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
@@ -146,7 +157,7 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
     // Restore the scrollbar's layout before scrolling, while the overlay still blocks the page.
     isScrollLocked.value = false
     if (!loadError.value) {
-      retainPageVisit(navigation.pageStateId)
+      retainPageVisit(navigation.visit.id)
     }
     scroll.rendered(loadError.value !== undefined)
     initialNavigation = false
@@ -168,6 +179,49 @@ const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
 
 const prepareRows = (state: PageState) => scroll.prepareRows(state, () => preparePageRows(state))
 
+// Every modal entry waits for the same page work, but only Vote Details waits
+// for its transaction. Back can reveal the page while that transaction continues.
+const presentNavigation = async (navigation: PendingNavigation) => {
+  const { route, visit, modal } = navigation
+  const vote = modal === 'vote_details' ? (navigation.vote ?? visit.prepareVote()) : undefined
+  navigation.vote = vote
+  if (vote instanceof Promise) {
+    isPreparing.value = true
+    isScrollLocked.value = true
+  }
+  const page = await navigation.page
+  const result = 'error' in page ? undefined : await vote
+  if (pending !== navigation || navigation.route !== route) {
+    return
+  }
+
+  navigation.vote = result
+  if (!navigation.revealed) {
+    if ('error' in page) {
+      loadError.value = page.error
+      document.documentElement.lang = page.error.locale.code
+    } else {
+      applyLanguage(page.messages)
+      loadError.value = undefined
+    }
+    displayedPageStateId.value = visit.id
+    displayedPageState.value = page.state
+    if (navigation.prepareIndicators) {
+      displayPreparedTip()
+    }
+    navigation.revealed = true
+  }
+  displayModal(modal, navigation.position, result)
+  displayedRoute.value = route
+  hasPrepared.value = true
+  if (!isPreparing.value && navigation.operationId !== undefined) {
+    await nextTick()
+    if (pending === navigation && navigation.route === route) {
+      navigationOperations.get(navigation.operationId)?.('ready')
+    }
+  }
+}
+
 export const prepareNavigation = async (
   to: RouteLocationNormalizedLoaded,
   history: RouterHistory,
@@ -184,9 +238,9 @@ export const prepareNavigation = async (
   const position = history.state.position as number
   const modal = readModal(history.state.modal)
   activeModal.value = modal
-  const { scroll: target, ...transition } = context
+  const { scroll: target, vote, ...transition } = context
 
-  if (context.intent === 'tab' && pending?.pageStateId === pageStateId && displayedPageState.value) {
+  if (context.intent === 'tab' && pending?.visit.id === pageStateId && displayedPageState.value) {
     const navigation = { ...pending, ...transition, route: to, position, modal, operationId: context.operationId }
     pending = navigation
     scroll.begin({ state: displayedPageState.value, position, target }, 'tab')
@@ -202,25 +256,16 @@ export const prepareNavigation = async (
     return
   }
 
-  if (pending?.pageStateId === pageStateId && (context.intent === 'modal' || context.intent === 'history')) {
+  if (pending?.visit.id === pageStateId && (context.intent === 'modal' || context.intent === 'history')) {
     // Modal history shares the live visit, including unfinished preparation and
     // its original deadlines. Older entries never restore an older page scroll.
-    const previousRoute = pending.route
     scroll.moveEntry(position)
     Object.assign(pending, { route: to, position, modal, operationId: context.operationId })
-    if (!isPreparing.value) {
-      displayedRoute.value = to
-      displayModal(modal, position)
-      await nextTick()
-      if (pending?.route === to && context.operationId !== undefined) {
-        navigationOperations.get(context.operationId)?.('ready')
-      }
-    } else if (displayedRoute.value === previousRoute) {
-      // The prepared layout may already be waiting for onRouteRendered.
-      displayedRoute.value = to
-      displayModal(modal, position)
+    if (vote) {
+      pending.visit.selectVote(vote)
+      pending.vote = undefined
     }
-    return
+    return presentNavigation(pending)
   }
 
   // Language and modal changes preserve the displayed indicators. A language
@@ -238,19 +283,7 @@ export const prepareNavigation = async (
   isPreparing.value = true
   isScrollLocked.value = true
   const locale = activeLocale.value
-  const navigation = {
-    ...transition,
-    route: to,
-    pageStateId,
-    position,
-    modal,
-    prepareIndicators,
-  }
-  const visit = preparePageVisit(
-    navigation.pageStateId,
-    navigation.intent === 'refresh',
-    to.meta.prepareData !== undefined
-  )
+  const visit = preparePageVisit(pageStateId, context.intent === 'refresh', to.meta.prepareData !== undefined)
   if (to.meta.tabs) {
     visit.selectTab(resolveTab(to.meta.tabs, to.hash, readVisitTab(pageStateId)))
   }
@@ -264,58 +297,59 @@ export const prepareNavigation = async (
     // reveals the new context, including when a dictionary is still loading.
     displayedPageState.value = { ...visit.state }
   }
-  pending = navigation
-  let errorKind: LoadError['kind'] = 'page'
+  const preparePage = async (): Promise<PreparedPage> => {
+    let errorKind: LoadError['kind'] = 'page'
+    try {
+      const [messages, , pageState] = await Promise.all([
+        prepareLanguage(locale).catch((error) => {
+          errorKind = 'language'
+          // A page error can already be visible while its dictionary is still loading.
+          if (
+            generation === currentGeneration &&
+            displayedRoute.value === navigation.route &&
+            loadError.value?.kind === 'page'
+          ) {
+            loadError.value = { kind: errorKind, locale }
+          }
+          throw error
+        }),
+        to.meta.preparePage?.(),
+        to.meta.prepareData?.(visit, to),
+        to.meta.prepareData ? undefined : prepareSocketTip(controller.signal),
+      ])
 
-  try {
-    const [messages, , pageState] = await Promise.all([
-      prepareLanguage(locale).catch((error) => {
-        errorKind = 'language'
-        // A page error can already be visible while its dictionary is still loading.
-        if (
-          generation === currentGeneration &&
-          displayedRoute.value === navigation.route &&
-          loadError.value?.kind === 'page'
-        ) {
-          loadError.value = { kind: errorKind, locale }
-        }
-        throw error
-      }),
-      to.meta.preparePage?.(),
-      to.meta.prepareData?.(visit, to),
-      to.meta.prepareData ? undefined : prepareSocketTip(controller.signal),
-    ])
-
-    if (generation === currentGeneration) {
-      applyLanguage(messages)
-      loadError.value = undefined
-      void prepareRows(visit.state)
-      displayedPageStateId.value = navigation.pageStateId
-      displayedPageState.value = pageState ?? (to.meta.tabs ? visit.state : undefined)
-      displayModal(navigation.modal, navigation.position)
-      displayedRoute.value = navigation.route
-      hasPrepared.value = true
-    }
-  } catch (error) {
-    if (generation === currentGeneration) {
-      loadError.value = { kind: errorKind, locale }
-      document.documentElement.lang = locale.code
-      displayedPageStateId.value = navigation.pageStateId
-      displayedPageState.value = to.meta.prepareData || to.meta.tabs ? visit.state : undefined
-      displayModal(navigation.modal, navigation.position)
-      displayedRoute.value = navigation.route
-      hasPrepared.value = true
-      console.error(error)
-    }
-  } finally {
-    if (generation === currentGeneration && navigation.prepareIndicators) {
-      displayPreparedTip()
-    }
-    controller.abort()
-    if (preparation === controller) {
-      preparation = undefined
+      if (generation === currentGeneration) {
+        void prepareRows(visit.state)
+      }
+      return { messages, state: pageState ?? (to.meta.tabs ? visit.state : undefined) }
+    } catch (error) {
+      if (generation === currentGeneration) {
+        console.error(error)
+      }
+      return {
+        error: { kind: errorKind, locale },
+        state: to.meta.prepareData || to.meta.tabs ? visit.state : undefined,
+      }
+    } finally {
+      controller.abort()
+      if (preparation === controller) {
+        preparation = undefined
+      }
     }
   }
+  const navigation: PendingNavigation = {
+    ...transition,
+    route: to,
+    position,
+    modal,
+    prepareIndicators,
+    visit,
+    page: preparePage(),
+    revealed: false,
+    vote: pending?.visit === visit ? pending.vote : undefined,
+  }
+  pending = navigation
+  return presentNavigation(navigation)
 }
 
 export const stopNavigation = () => {

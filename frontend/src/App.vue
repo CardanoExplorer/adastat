@@ -199,13 +199,13 @@
       <AppSettings />
       <Teleport to="body">
         <Transition
-          :css="animateSearch"
+          :css="animateSearch || animateVote"
           enter-from-class="opacity-0"
           enter-active-class="ease-out motion-safe:duration-300"
           leave-to-class="opacity-0"
           leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
           <div
-            v-if="modal === 'search'"
+            v-if="modal === 'search' || modal === 'vote_details'"
             aria-hidden="true"
             :inert="isPreparing"
             class="fixed inset-0 z-80 sm:backdrop-brightness-50"
@@ -218,6 +218,17 @@
           leave-to-class="scale-120 opacity-0"
           leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
           <SearchForm v-if="entry?.modal === 'search'" :key="entry.position" :position="entry.position" />
+        </Transition>
+        <Transition
+          :css="animateVote"
+          enter-from-class="scale-120 opacity-0"
+          enter-active-class="ease-out motion-safe:duration-300"
+          leave-to-class="scale-120 opacity-0"
+          leave-active-class="pointer-events-none ease-out motion-safe:duration-300">
+          <VoteDetailsModal
+            v-if="entry?.modal === 'vote_details' && entry.vote"
+            :key="entry.position"
+            :vote="entry.vote" />
         </Transition>
       </Teleport>
     </template>
@@ -283,11 +294,15 @@ import AppSettings from '@/components/AppSettings.vue'
 import MenuNavbar from '@/components/MenuNavbar.vue'
 import SearchForm from '@/components/SearchForm.vue'
 import SyncedIndicator from '@/components/SyncedIndicator.vue'
+import VoteDetailsModal from '@/components/VoteDetailsModal.vue'
 
 const { route, isPreparing, changeLanguage } = useNavigation()
 const { modal, entry, openModal, closeModal } = useModals()
 const animateSearch = computed(
   () => !isPreparing.value && !loadError.value && (modal.value === 'search' || modal.value === undefined)
+)
+const animateVote = computed(
+  () => !isPreparing.value && !loadError.value && (modal.value === 'vote_details' || modal.value === undefined)
 )
 const pointerFocus = ref(false)
 

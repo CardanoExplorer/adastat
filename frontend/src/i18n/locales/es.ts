@@ -1675,6 +1675,8 @@ export default {
       superseded: 'Este voto ha sido reemplazado por una nueva presentación: {vote}',
     },
     n: ['votos', 'voto', 'votos'],
+    not_found: 'No se ha encontrado el voto.',
+    restore_error: 'No se ha podido recuperar este voto. Cierra esta ventana y vuelve a seleccionar el voto.',
   },
   voters: {
     _: 'Votantes',

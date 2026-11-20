@@ -2,6 +2,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import { formatRatioPercent } from '@/utils/formatter'
 import { type PageVisit, numberedPage } from '@/utils/page'
+import type { VoteMetadata } from '@/utils/votes'
 
 export const govActionTypes = [
   'parameterchange',
@@ -67,12 +68,17 @@ export type GovActionVoterRow = {
   voting_power: string
   vote: 'yes' | 'no' | 'abstain' | null
   tx_hash: string | null
+  tx_index: number | null
   tx_time: number | null
   meta_url: string | null
   meta_hash: string | null
+  json: VoteMetadata | null
 }
 
-export type GovActionVoteRow = Pick<GovActionVoterRow, 'bech32' | 'voting_power' | 'meta_url' | 'meta_hash'> & {
+export type GovActionVoteRow = Pick<
+  GovActionVoterRow,
+  'bech32' | 'voting_power' | 'meta_url' | 'meta_hash' | 'json'
+> & {
   voter_role: 'drep' | 'spo' | 'constitutionalcommittee'
   given_name?: string | null
   pool_name?: string | null

@@ -1675,6 +1675,8 @@ export default {
       superseded: 'Diese Stimme wurde durch eine neuere Einreichung ersetzt: {vote}',
     },
     n: ['Stimmen', 'Stimme', 'Stimmen'],
+    not_found: 'Stimme nicht gefunden.',
+    restore_error: 'Diese Stimme konnte nicht wiederhergestellt werden. Schließen Sie dieses Fenster und wählen Sie die Stimme erneut aus.',
   },
   voters: {
     _: 'Wähler',

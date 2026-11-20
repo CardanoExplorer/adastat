@@ -1675,6 +1675,8 @@ export default {
       superseded: 'This vote has been replaced by a newer submission: {vote}',
     },
     n: ['votes', 'vote', 'votes'],
+    not_found: 'Vote not found.',
+    restore_error: 'This vote could not be restored. Close this window and select the vote again.',
   },
   voters: {
     _: 'Voters',

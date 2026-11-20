@@ -1675,6 +1675,8 @@ export default {
       superseded: 'Ten głos został zastąpiony nowszym: {vote}',
     },
     n: ['głosów', 'głos', 'głosy'],
+    not_found: 'Nie znaleziono głosu.',
+    restore_error: 'Nie udało się przywrócić tego głosu. Zamknij to okno i ponownie wybierz głos.',
   },
   voters: {
     _: 'Głosujący',
