@@ -11,6 +11,16 @@ import { ViteMinifyPlugin } from 'vite-plugin-minify'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { compileTemplate } from 'vue/compiler-sfc'
 
+import locales from './src/i18n/locales'
+
+const startupErrorMessages: Plugin = {
+  name: 'startup-error-messages',
+  transformIndexHtml(html) {
+    const messages = Object.fromEntries(locales.map(({ code, error }) => [code, error]))
+    return html.replace('__STARTUP_ERROR_MESSAGES__', () => JSON.stringify(messages).replaceAll('<', '\\u003c'))
+  },
+}
+
 const svgLoader = (): Plugin => ({
   name: 'vite.svg-loader',
   enforce: 'pre',
@@ -173,7 +183,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [vue(), vueJsx(), vueDevTools(), ViteMinifyPlugin(), tailwindcss(), svgLoader()],
+    plugins: [vue(), vueJsx(), vueDevTools(), ViteMinifyPlugin(), tailwindcss(), svgLoader(), startupErrorMessages],
     define: envWithTypes,
     resolve: {
       alias: {

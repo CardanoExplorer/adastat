@@ -31,5 +31,7 @@ const {
 }>()
 const fullPage = computed(() => scope === 'page')
 const noIndex = computed(() => (fullPage.value && code === 404) || (scope === 'list' && code === undefined))
-const title = computed(() => (code === 404 ? t(fullPage.value ? 'page.not_found' : 'search.not_found') : t('failed')))
+const title = computed(() =>
+  code === 404 ? t(fullPage.value ? 'page.not_found' : 'search.not_found') : t('data.load_failed')
+)
 </script>

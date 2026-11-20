@@ -481,6 +481,7 @@ export default {
   data: {
     active: '活跃数据',
     live: '实时数据',
+    load_failed: '无法加载数据',
   },
   datetime: {
     _: '日期 / 时间',

@@ -12,7 +12,7 @@ Components use `useNavigation` from `@/router/navigation` and the globally regis
 
 `router/navigation.ts` owns navigation state, preparation, commands, and the UI API. `router/index.ts` creates the router, defines routes, and connects its hooks. `main.ts` supplies that router through `initializeNavigation(router)` before installing it and starting the first navigation.
 
-Route names follow `main`, including `dashboard` for `/` and `about` for `/about`. Every route passes its view's filename without the extension to `lazyPage`. For example, the `block` route uses `lazyPage('BlockItem', { menuSection: 'blocks' })`. The helper imports the view from `@/views` inside `preparePage()` after the URL is committed. Pages awaiting content migration show a localized heading. Unmatched URLs open `NotFound`.
+Route names follow `main`, including `dashboard` for `/` and `about` for `/about`. Every route passes its view's filename without the extension to `lazyPage`. For example, the `block` route uses `lazyPage('BlockItem', { menuSection: 'blocks' })`. The helper imports the view from `@/views` inside `preparePage()` after the URL is committed. Pages awaiting content migration show a localized heading. Unmatched URLs open `NotFound` through the named `not_found` route and follow the language-prefix rules in NAV-002.
 
 `useNavigation().route` is a readonly computed ref to the displayed route. Read `route.value` in scripts; Vue unwraps it in templates. `resolve(to)` and `openPage(to)` resolve relative destinations against that displayed route and normalize the active language. `PageLocation` accepts a URL or a route destination with name/path, params, query, and hash. It excludes Vue Router's `state`, `force`, and `replace` options: page opening applies NAV-050, while language and list selections use their dedicated actions.
 
@@ -1163,7 +1163,7 @@ Status: cleanup completed and checked on 2026-11-03.
 
 ### Initial application loading
 
-Agreed behavior: on initial entry and reload, show an opaque overlay before application scripts and styles finish loading, and retain it until the prepared page or an error is visible. Follow the system color scheme. Keep the overlay static; animation is deferred. If the entry JavaScript cannot load, show a message advising the user to reload, without a button. Ordinary SPA transitions do not show this initial overlay again.
+Agreed behavior: on initial entry and reload, show an opaque overlay before application scripts and styles finish loading, and retain it until the prepared page or an error is visible. Follow the system color scheme. Keep the overlay static; animation is deferred. If the entry JavaScript or startup CSS fails to load, advise the user to reload through the browser's native controls in the language selected under NAV-002. The HTML embeds these messages from `locales.ts`. Ordinary SPA transitions do not show this initial overlay again.
 
 Status: implemented and checked on Home and About. Navigation overlays are covered by the shared-preparation step below; the initial overlay remains static.
 
@@ -1825,7 +1825,7 @@ Distinguish invalid pagination syntax and missing routes/items from successful e
 
 Derive SPA noindex reasons from the displayed state: a successful empty standalone list or a full-view 404 under NAV-040. Loading placeholders, failures that clear rows, main-data-only responses, empty Show more appends to nonempty rows, and empty item tables/tabs do not establish an empty-list reason. Add/remove each reason on display and navigation, including snapshot restoration, while preserving other applicable reasons and unrelated robots directives. Keep noindex out of shared HTML and retain the accepted static nginx deployment.
 
-Blocks, Epochs, and Governance Actions show “Nothing found” under a successfully loaded empty table and keep their ordinary pagination. Full-view 404s show “Page not found”. In both cases, `PageError` adds its own `noindex` tag and removes it when the result leaves the screen. Empty item tabs and inline errors use the item's ordinary indexing.
+Blocks, Epochs, and Governance Actions show “Nothing found” under a successfully loaded empty table and keep their ordinary pagination. Full-view 404s show “Page not found”. In both cases, `PageError` adds its own `noindex` tag and removes it when the result leaves the screen. Empty item tabs and inline errors use the item's ordinary indexing. Other API error codes appear with the localized heading “Failed to load data” on the page or next to the affected content.
 
 Chromium checks with intercepted API and WebSocket data cover first-page normalization on all eleven numbered list routes, history traversal, empty snapshots, pending row updates, and request failures. The checks inspect the rendered head and the production HTML. Live crawler behavior was not verified.
 

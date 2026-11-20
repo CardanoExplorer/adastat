@@ -481,6 +481,7 @@ export default {
   data: {
     active: '활성 데이터',
     live: '실시간 데이터',
+    load_failed: '데이터를 불러오지 못했습니다',
   },
   datetime: {
     _: '날짜 / 시간',

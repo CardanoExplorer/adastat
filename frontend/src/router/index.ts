@@ -246,6 +246,7 @@ const router = createRouter({
         },
         {
           path: ':pathMatch(.*)*',
+          name: 'not_found',
           ...lazyPage('NotFound'),
         },
       ],

@@ -72,8 +72,25 @@
   <body>
     <div id="app"></div>
     <div id="app-loader" class="ease-in-out motion-safe:transition-opacity motion-safe:duration-500">
-      <p role="alert">Unable to load AdaStat. Please reload this page to try again.</p>
+      <p role="alert"></p>
     </div>
+    <script>
+      {
+        const messages = __STARTUP_ERROR_MESSAGES__
+        const urlLanguage = location.pathname.slice('%BASE_URL%'.length).split('/')[0]
+        let language = Object.hasOwn(messages, urlLanguage) ? urlLanguage : 'en'
+        try {
+          const savedLanguage = localStorage.getItem('lang')
+          if (Object.hasOwn(messages, savedLanguage)) {
+            language = savedLanguage
+          }
+        } catch {
+          // Use the URL language when storage is unavailable.
+        }
+        document.documentElement.lang = language
+        document.querySelector('#app-loader p').textContent = messages[language]
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

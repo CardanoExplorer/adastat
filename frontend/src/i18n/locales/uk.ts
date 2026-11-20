@@ -481,6 +481,7 @@ export default {
   data: {
     active: 'Активні дані',
     live: 'Дані в реальному часі',
+    load_failed: 'Не вдалося завантажити дані',
   },
   datetime: {
     _: 'Дата / час',

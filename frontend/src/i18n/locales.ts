@@ -59,7 +59,7 @@ export default [
     code: 'de',
     short: 'Deu',
     title: 'Deutsch',
-    error: 'Hoppla, etwas ist schiefgelaufen. Lade die Seite neu, um es erneut zu versuchen.',
+    error: 'Hoppla, etwas ist schiefgelaufen. Bitte laden Sie die Seite neu, um es erneut zu versuchen.',
     loading: 'Wird geladen',
     language: 'Sprache',
   },
