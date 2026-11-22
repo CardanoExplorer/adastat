@@ -40,10 +40,10 @@ const canReplaceRows = (state: PageState) => {
   return firstRecord.contains(document.elementFromPoint((left + right) / 2, rect.top))
 }
 
-const beforeRows = async (state: PageState, signal: AbortSignal) => {
+const waitForRender = async (signal: AbortSignal) => {
   await nextTick()
-  // Language preparation and even a failed dictionary retain this recovery cycle.
-  // Required rows start once the normal page can render, or lose ownership on abort.
+  // A dictionary failure delays dispatch until the page can render again.
+  // Superseding the request also releases the wait.
   if (!signal.aborted && (isPreparing.value || loadError.value)) {
     await new Promise<void>((resolve) => {
       const finish = () => {
@@ -60,7 +60,6 @@ const beforeRows = async (state: PageState, signal: AbortSignal) => {
     })
   }
   await nextTick()
-  return !signal.aborted && canUpdate(state)
 }
 
 export const initializePageUpdates = () => {
@@ -117,8 +116,9 @@ export const initializePageUpdates = () => {
       // A new block can reveal an already accepted portion even if its fresh request fails.
       applyPendingPageRows(state, () => canReplaceRows(state))
       void refreshPage(state, {
+        canUpdate: () => canUpdate(state),
         canReplaceRows: () => canReplaceRows(state),
-        beforeRows: (signal) => beforeRows(state, signal),
+        waitForRender,
       })
     }
   })

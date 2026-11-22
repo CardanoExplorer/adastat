@@ -144,10 +144,17 @@ type ListRequest = {
 }
 
 type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & { currency?: Currency }
+type WaitForRender = (signal: AbortSignal) => Promise<void>
 type PageUpdateContext = {
+  canUpdate: () => boolean
   canReplaceRows: () => boolean
   // Recovery must reveal the normal view before starting its missing rows.
-  beforeRows: (signal: AbortSignal) => Promise<boolean>
+  waitForRender: WaitForRender
+}
+type ListLoadOptions = {
+  selection?: PageSelection
+  rowUpdate?: PageRowUpdate
+  waitForRender?: WaitForRender
 }
 
 export type PageVisit = ReturnType<typeof createPageVisit>
@@ -351,7 +358,6 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     if (automaticRequest) {
       if (automaticRequest.owns('rows')) {
         state.isLoadingRows = false
-        state.loadingTab = undefined
       }
       automaticRequest.cancel()
       automaticRequest = undefined
@@ -442,8 +448,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
   const loadList = async (
     { point, query, currency: dependencies, sorting, filters }: ListRequest,
     mode: 'initial' | 'main' | 'replace' | 'append' | 'rows' | 'tab' | 'row' = 'initial',
-    selection?: PageSelection,
-    rowUpdate?: PageRowUpdate
+    { selection, rowUpdate, waitForRender }: ListLoadOptions = {}
   ) => {
     // Manual work supersedes the entire automatic cycle, even a main-only load.
     // Discard pending results at request start, regardless of its eventual outcome.
@@ -505,6 +510,17 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     }
 
     try {
+      if (waitForRender) {
+        await waitForRender(operation.signal)
+        if (operation.owns('rows') && state.errorCode !== undefined) {
+          // A newer main-only request failed before dispatch. The next recovery owns the first portion.
+          operation.cancel()
+          tabPreparation = undefined
+          state.loadingTab = undefined
+          state.isLoadingRows = false
+          return state
+        }
+      }
       const response = await requestApi(point, query, currency, operation.signal)
       accept(response, withRows)
     } catch (error) {
@@ -580,7 +596,22 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     return state
   }
 
-  const refresh = async ({ canReplaceRows, beforeRows }: PageUpdateContext) => {
+  const prepareTabRows = (request: ListRequest, waitForRender?: WaitForRender) => {
+    preparedRowsCurrency = activeCurrency.value
+    if (state.tab === undefined) {
+      state.loadingTab = parameters.tab
+      state.rowErrorCode = undefined
+    }
+    if (state.loadingTab !== undefined || state.rows === undefined) {
+      const mode = state.loadingTab !== undefined ? 'tab' : 'rows'
+      tabPreparation = loadList({ ...request, query: selectionQuery(request.query) }, mode, { waitForRender })
+    } else {
+      tabPreparation = Promise.resolve(state)
+    }
+    return tabPreparation
+  }
+
+  const refresh = async ({ canUpdate, canReplaceRows, waitForRender }: PageUpdateContext) => {
     // Ignored block notifications never take ownership or schedule catch-up work.
     const request: ListRequest | undefined = mainRequest
       ? { point: mainRequest.point, query: {}, currency: { main: mainRequest.currency, rows: false } }
@@ -591,13 +622,16 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     const operation = requests.start(['main', 'rows'])
     automaticRequest = operation
     const recovering = state.errorCode !== undefined
-    const targetTab = parameters.tab
-    let loadingMissingRows = false
+    let loadingListRows = false
 
     const load = async ({ point, query, currency: dependencies }: ListRequest, withRows: boolean) => {
       const currency = activeCurrency.value
-      const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
       const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
+      return { response, currency, dependencies, withRows }
+    }
+
+    const accept = ({ response, currency, dependencies, withRows }: Awaited<ReturnType<typeof load>>) => {
+      const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
       let accepted = false
       if (owns('main')) {
         state.data = response.data
@@ -625,7 +659,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     }
 
     try {
-      await load(request, !mainRequest && !recovering)
+      accept(await load(request, !mainRequest && !recovering))
       if ((mainRequest || recovering) && operation.owns('rows') && state.data && !state.errorCode) {
         const rowsRequest = getRowsRequest()
         const missingRows =
@@ -637,39 +671,31 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
             state.sorting = prepareSorting(rowsRequest.sorting)
             state.filters = prepareFilters(rowsRequest.filters)
             saveVisitParameters(id, parameters)
-          }
-          loadingMissingRows = Boolean(missingRows && (recovering || (mainRequest && state.tab === undefined)))
-          if (loadingMissingRows) {
+            if (missingRows && (recovering || state.tab === undefined)) {
+              // Give the tab its own request before yielding to render or modal navigation.
+              replaceRows({})
+              await prepareTabRows(rowsRequest, waitForRender)
+              return
+            }
+          } else {
+            loadingListRows = true
             state.isLoadingRows = true
             state.rowErrorCode = undefined
-            if (mainRequest) {
-              // This cycle owns the required portion; language preparation must
-              // not start another request, including after a failure or modal pause.
-              tabPreparation = Promise.resolve(state)
-              preparedRowsCurrency = activeCurrency.value
-              if (state.tab === undefined) {
-                state.loadingTab = targetTab
-              }
-            }
           }
-          // Main and rows share one owner and automatic-update pause boundary.
-          if ((await beforeRows(operation.signal)) && operation.owns('rows')) {
-            await load(rowsRequest, true)
+          await waitForRender(operation.signal)
+          if (operation.owns('rows') && canUpdate()) {
+            accept(await load(rowsRequest, true))
           }
         }
       }
     } catch (error) {
       // Ordinary background failures preserve both displayed and pending rows.
       // Only a required first portion has a visible row-loading/error state.
-      if (loadingMissingRows && operation.owns('rows')) {
+      if (loadingListRows && operation.owns('rows')) {
         state.rowErrorCode = error instanceof ApiError ? error.code : 500
-        if (mainRequest && state.tab === undefined) {
-          state.tab = targetTab
-        }
       }
     } finally {
-      if (loadingMissingRows && operation.owns('rows')) {
-        state.loadingTab = undefined
+      if (loadingListRows && operation.owns('rows')) {
         state.isLoadingRows = false
       }
       operation.finish()
@@ -792,24 +818,10 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
           }
         }
         if (tabPreparation === undefined) {
-          preparedRowsCurrency = activeCurrency.value
           if (state.rows === undefined && state.loadingTab === undefined) {
             state.tab = undefined
-            state.loadingTab = parameters.tab
           }
-          if (state.tab === undefined) {
-            state.rowErrorCode = undefined
-          }
-          tabPreparation =
-            state.loadingTab !== undefined
-              ? loadList(
-                  {
-                    ...request,
-                    query: selectionQuery(request.query),
-                  },
-                  'tab'
-                )
-              : Promise.resolve(state)
+          return prepareTabRows(request)
         }
         return tabPreparation
       }
@@ -924,7 +936,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
         const loading = loadList(
           { ...request, query: selectionQuery(listRequest?.query ?? request.query) },
           'replace',
-          selection
+          { selection }
         )
         const operation = rowRequest
         await loading
@@ -944,7 +956,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
       ) {
         const query = { ...selectionQuery(request.query), ...update.query }
         delete query.page
-        await loadList({ ...request, query }, 'row', undefined, update)
+        await loadList({ ...request, query }, 'row', { rowUpdate: update })
       }
     },
     async loadMore() {
