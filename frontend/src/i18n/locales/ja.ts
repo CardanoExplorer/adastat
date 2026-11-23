@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'このタブはありません',
     reorder: {
       _: '「{tab}」タブを移動',
       hint: 'ドラッグするか、左右の矢印キーを使って移動します',

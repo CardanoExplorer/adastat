@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Tab not found',
     reorder: {
       _: 'Move tab {tab}',
       hint: 'Drag or use the left and right arrow keys',

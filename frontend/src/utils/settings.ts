@@ -100,10 +100,14 @@ export type FilterSettings = {
 }
 const activeFilters = new Map<string, Filters>()
 
-export type TabSettings = { scope: string; ids: readonly string[] }
+export type TabSettings = {
+  scope: string
+  ids: readonly string[]
+  availableWhen?: Record<string, (data: unknown) => boolean>
+}
 const activeTabOrders = shallowReactive(new Map<string, string[]>())
 
-export const getActiveTabOrder = ({ scope, ids }: TabSettings) => {
+export const getActiveTabOrder = ({ scope, ids, availableWhen }: TabSettings, data?: unknown) => {
   let order = activeTabOrders.get(scope)
   if (order === undefined) {
     let saved: unknown
@@ -116,11 +120,12 @@ export const getActiveTabOrder = ({ scope, ids }: TabSettings) => {
     activeTabOrders.set(scope, order)
   }
   // Retain unavailable IDs in memory so a later view can use the same saved order.
-  return [...new Set([...order.filter((id) => ids.includes(id)), ...ids])]
+  const available = availableWhen && data !== undefined ? ids.filter((id) => availableWhen[id]?.(data) ?? true) : ids
+  return [...new Set([...order.filter((id) => available.includes(id)), ...available])]
 }
 
-export const reorderTabs = (settings: TabSettings, from: string, to: string) => {
-  const available = getActiveTabOrder(settings)
+export const reorderTabs = (settings: TabSettings, from: string, to: string, data?: unknown) => {
+  const available = getActiveTabOrder(settings, data)
   if (from !== to && available.includes(from) && available.includes(to)) {
     const target = available.indexOf(to)
     available.splice(available.indexOf(from), 1)
@@ -129,7 +134,7 @@ export const reorderTabs = (settings: TabSettings, from: string, to: string) => 
     // Keep unavailable tabs in their saved slots; reorder only the visible ones.
     const previous = [...new Set([...activeTabOrders.get(settings.scope)!, ...settings.ids])]
     let index = 0
-    const order = previous.map((id) => (settings.ids.includes(id) ? available[index++]! : id))
+    const order = previous.map((id) => (available.includes(id) ? available[index++]! : id))
     activeTabOrders.set(settings.scope, order)
     writePreference(`${settings.scope}.tabs`, JSON.stringify(order))
   }

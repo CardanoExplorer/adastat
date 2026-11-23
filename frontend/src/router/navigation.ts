@@ -172,18 +172,12 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
 export const prepareSelection = (state: PageState, load: () => Promise<PageSelectionResult | undefined>) =>
   scroll.prepareSelection(state, load)
 
-const resolveTab = (tabs: TabSettings, hash: string, savedTab?: string) => {
-  const order = getActiveTabOrder(tabs)
-  const requested = savedTab ?? hash.slice(1)
-  return order.includes(requested) ? requested : order[0]
-}
-
 const prepareRows = (state: PageState) => scroll.prepareRows(state, () => preparePageRows(state))
 
 // Every modal entry waits for the same page work, but only Vote Details waits
 // for its transaction. Back can reveal the page while that transaction continues.
 const presentNavigation = async (navigation: PendingNavigation) => {
-  const { route, visit, modal } = navigation
+  const { visit, modal } = navigation
   const vote = modal === 'vote_details' ? (navigation.vote ?? visit.prepareVote()) : undefined
   navigation.vote = vote
   if (vote instanceof Promise) {
@@ -192,7 +186,7 @@ const presentNavigation = async (navigation: PendingNavigation) => {
   }
   const page = await navigation.page
   const result = 'error' in page ? undefined : await vote
-  if (pending !== navigation || navigation.route !== route) {
+  if (pending !== navigation) {
     return
   }
 
@@ -213,11 +207,11 @@ const presentNavigation = async (navigation: PendingNavigation) => {
     navigation.revealed = true
   }
   displayModal(modal, navigation.position, result)
-  displayedRoute.value = route
+  displayedRoute.value = navigation.route
   hasPrepared.value = true
   if (!isPreparing.value && navigation.operationId !== undefined) {
     await nextTick()
-    if (pending === navigation && navigation.route === route) {
+    if (pending === navigation) {
       navigationOperations.get(navigation.operationId)?.('ready')
     }
   }
@@ -241,11 +235,11 @@ export const prepareNavigation = async (
   activeModal.value = modal
   const { scroll: target, vote, ...transition } = context
 
-  if (context.intent === 'tab' && pending?.visit.id === pageStateId && displayedPageState.value) {
+  if (context.intent === 'tab' && to.meta.tabs && pending?.visit.id === pageStateId && displayedPageState.value) {
     const navigation = { ...pending, ...transition, route: to, position, modal, operationId: context.operationId }
     pending = navigation
     scroll.begin({ state: displayedPageState.value, position, target }, 'tab')
-    selectPageTab(displayedPageState.value, to.hash.slice(1) || undefined)
+    selectPageTab(displayedPageState.value, to.hash.slice(1))
     const rows = prepareRows(displayedPageState.value)
     displayedRoute.value = to
     displayModal(modal, position)
@@ -261,12 +255,13 @@ export const prepareNavigation = async (
     // Modal history shares the live visit, including unfinished preparation and
     // its original deadlines. Older entries never restore an older page scroll.
     scroll.moveEntry(position)
-    Object.assign(pending, { route: to, position, modal, operationId: context.operationId })
+    const navigation = { ...pending, route: to, position, modal, operationId: context.operationId }
+    pending = navigation
     if (vote) {
-      pending.visit.selectVote(vote)
-      pending.vote = undefined
+      navigation.visit.selectVote(vote)
+      navigation.vote = undefined
     }
-    return presentNavigation(pending)
+    return presentNavigation(navigation)
   }
 
   // Language and modal changes preserve the displayed indicators. A language
@@ -284,10 +279,7 @@ export const prepareNavigation = async (
   isPreparing.value = true
   isScrollLocked.value = true
   const locale = activeLocale.value
-  const visit = preparePageVisit(pageStateId, context.intent === 'refresh', to.meta.prepareData !== undefined)
-  if (to.meta.tabs) {
-    visit.selectTab(resolveTab(to.meta.tabs, to.hash, readVisitTab(pageStateId)))
-  }
+  const visit = preparePageVisit(pageStateId, context.intent === 'refresh', to)
   const preserveScroll = context.intent === 'language' || (context.intent === 'currency' && !visit.currency?.rows)
   scroll.begin(
     { state: visit.state, position, target },
@@ -307,7 +299,7 @@ export const prepareNavigation = async (
           // A page error can already be visible while its dictionary is still loading.
           if (
             generation === currentGeneration &&
-            displayedRoute.value === navigation.route &&
+            displayedRoute.value === pending?.route &&
             loadError.value?.kind === 'page'
           ) {
             loadError.value = { kind: errorKind, locale }
@@ -401,9 +393,15 @@ export const resolvePage = (to: PageLocation, currentLocation = displayedRoute.v
 
 export const normalizePage = (to: string, pageStateId?: unknown) => {
   const route = resolvePage(to)
-  if (route.meta.tabs && route.hash) {
-    const tab = resolveTab(route.meta.tabs, route.hash, readVisitTab(pageStateId))
-    return router.resolve({ path: route.path, query: route.query, hash: tab ? `#${tab}` : '' })
+  const { tabs } = route.meta
+  const fragment = route.hash.slice(1)
+  if (tabs?.ids.includes(fragment)) {
+    const savedTab = readVisitTab(pageStateId, tabs)
+    // Reconcile older entries of this visit. Only unconditional tab IDs can also
+    // be canonicalized on entry without consulting this item's main response.
+    if ((savedTab && savedTab !== fragment) || !tabs.availableWhen?.[fragment]) {
+      return router.resolve({ path: route.path, query: route.query, hash: '#' + (savedTab ?? fragment) })
+    }
   }
   return route
 }
@@ -477,7 +475,7 @@ export const changeTab = async (id: string): Promise<NavigationResult> => {
     !isPreparing.value &&
     !loadError.value &&
     id !== (state.loadingTab ?? state.tab) &&
-    getActiveTabOrder(route.meta.tabs).includes(id)
+    tabOrder.value.includes(id)
   ) {
     const history = router.options.history
     return trackNavigation((operationId) =>
@@ -494,8 +492,8 @@ export const changeTab = async (id: string): Promise<NavigationResult> => {
 
 export const changeTabOrder = (from: string, to: string) => {
   const settings = displayedRoute.value.meta.tabs
-  if (settings && !isPreparing.value && !loadError.value) {
-    reorderTabs(settings, from, to)
+  if (settings && tabOrder.value.length && !isPreparing.value && !loadError.value) {
+    reorderTabs(settings, from, to, displayedPageState.value?.data)
   }
 }
 
@@ -554,7 +552,14 @@ const route = computed(() => displayedRoute.value)
 const page = computed(() => numberedPage(route.value.query.page) ?? 1)
 const tab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.tab : undefined))
 const loadingTab = computed(() => (route.value.meta.tabs ? displayedPageState.value?.loadingTab : undefined))
-const tabOrder = computed(() => (route.value.meta.tabs ? getActiveTabOrder(route.value.meta.tabs) : []))
+const tabOrder = computed<string[]>((previous) => {
+  const tabs = route.value.meta.tabs
+  const state = tabs?.availableWhen ? displayedPageState.value : undefined
+  const order =
+    tabs && (!tabs.availableWhen || (state?.data && !state.errorCode)) ? getActiveTabOrder(tabs, state?.data) : []
+  // Refreshing main data should only interrupt a tab drag when the tab order actually changes.
+  return previous?.length === order.length && order.every((id, index) => id === previous[index]) ? previous : order
+})
 const preparing = computed(() => isPreparing.value)
 
 // UI reads the displayed page; Vue Router retains its own URL and navigation lifecycle.

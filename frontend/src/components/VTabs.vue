@@ -1,11 +1,12 @@
 <template>
-  <div v-if="tabs.length" class="min-w-0">
+  <div class="min-w-0">
     <component
       :is="activeTab.icon"
       v-if="activeTab?.icon"
       aria-hidden="true"
       class="pointer-events-none fixed top-1/4 right-4 z-10 h-1/2 stroke-[1.4] text-slate-700 opacity-1 sm:right-8 md:right-10 lg:right-[max(5rem,50%-55rem)] dark:text-gray-400" />
     <div
+      v-if="tabs.length"
       ref="tabList"
       role="tablist"
       :aria-label="label"
@@ -66,6 +67,7 @@
       </TransitionGroup>
     </div>
     <div class="relative">
+      <PageError v-if="selectedTab === undefined" scope="inline" :empty-text="t('tabs.not_found')" />
       <div
         v-for="item in tabs"
         :id="`${id}-panel-${item.id}`"
@@ -97,6 +99,7 @@ import { displayedLocale, t, type I18nKey } from '@/i18n'
 import { useDragAndDrop } from '@/utils/dnd'
 
 import DragButton from '@/components/DragButton.vue'
+import PageError from '@/components/PageError.vue'
 
 export interface Tab<Id extends string = string> {
   id: Id

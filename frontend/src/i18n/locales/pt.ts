@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Esta aba não existe',
     reorder: {
       _: 'Mover a aba {tab}',
       hint: 'Arraste ou use as teclas de seta para a esquerda e para a direita',

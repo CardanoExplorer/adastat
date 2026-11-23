@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: '해당 탭이 없습니다',
     reorder: {
       _: '{tab} 탭 이동',
       hint: '드래그하거나 왼쪽 및 오른쪽 방향키를 사용하세요',

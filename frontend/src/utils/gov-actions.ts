@@ -58,7 +58,10 @@ export type GovActionItemData = Pick<
   | 'enacted_epoch'
   | 'dropped_epoch'
   | 'expired_epoch'
-> & { bech32: string }
+> & {
+  bech32: string
+  withdrawal_recipients?: { base16: string; bech32: string; amount: string }[]
+}
 
 export type GovActionVoterRow = {
   role: 'drep' | 'spo'
@@ -93,7 +96,13 @@ export type GovActionVoteRow = Pick<
     | null
 }
 
-export const govActionTabs = { scope: 'gov_action', ids: ['voters', 'votes'] } as const
+export const govActionTabs = {
+  scope: 'gov_action',
+  ids: ['voters', 'votes', 'recipients'],
+  availableWhen: {
+    recipients: (data: unknown) => Array.isArray((data as GovActionItemData).withdrawal_recipients),
+  },
+} as const
 export const govActionSortKeyMap = { submission_time: 'submission_time', expiry_epoch: 'expiry_epoch' }
 export const govActionTabSortKeyMaps = {
   voters: { voting_power: 'voting_power' },

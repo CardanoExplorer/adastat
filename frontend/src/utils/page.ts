@@ -9,9 +9,11 @@ import {
   type Limit,
   type SortSettings,
   type Sorting,
+  type TabSettings,
   activeLimit,
   getActiveFilters,
   getActiveSorting,
+  getActiveTabOrder,
   limitList,
   normalizeFilters,
   restoreFilters,
@@ -166,6 +168,7 @@ const snapshotLimit = 6
 type VisitParameters = {
   vote?: VoteReference
   tab?: string
+  explicitTab?: boolean
   limit?: Limit
   sorting?: Sorting & { scope: string }
   filters?: { scope: string; values: Filters }
@@ -196,6 +199,9 @@ const readVisitParameters = (id: string) => {
         }
         if ('tab' in saved && typeof saved.tab === 'string') {
           parameters.tab = saved.tab
+          if ('explicitTab' in saved && typeof saved.explicitTab === 'boolean') {
+            parameters.explicitTab = saved.explicitTab
+          }
         }
         if ('limit' in saved) {
           parameters.limit = limitList.find((limit) => limit === saved.limit)
@@ -240,8 +246,12 @@ const readVisitParameters = (id: string) => {
   return parameters
 }
 
-export const readVisitTab = (id: unknown) =>
-  typeof id === 'string' && id.length > 0 ? readVisitParameters(id).tab : undefined
+export const readVisitTab = (id: unknown, tabs: TabSettings) => {
+  if (typeof id === 'string' && id.length > 0) {
+    const { tab, explicitTab } = readVisitParameters(id)
+    return explicitTab === false ? undefined : tabs.ids.find((id) => id === tab)
+  }
+}
 
 export const readVisitVote = (id?: string) => {
   if (id) {
@@ -250,18 +260,33 @@ export const readVisitVote = (id?: string) => {
   }
 }
 
-const restoreVisitParameters = (id: string, usesApi: boolean) => {
+const restoreVisitParameters = (id: string, route: RouteLocationNormalizedLoaded) => {
   const parameters = readVisitParameters(id)
-  if (usesApi) {
+  const { prepareData, tabs } = route.meta
+  if (prepareData) {
     parameters.limit ??= activeLimit.value
     activeLimit.value = parameters.limit
+  }
+  if (tabs) {
+    const fragment = route.hash.slice(1)
+    if (tabs.ids.includes(fragment)) {
+      parameters.tab = fragment
+      parameters.explicitTab = true
+    } else {
+      // Older records could store an unrelated fragment as a tab or guess its default before main data arrived.
+      if ((fragment && parameters.explicitTab === undefined) || !tabs.ids.includes(parameters.tab ?? '')) {
+        parameters.tab = undefined
+      }
+      parameters.explicitTab = parameters.tab !== undefined && parameters.explicitTab === true
+    }
   }
   saveVisitParameters(id, parameters)
   return parameters
 }
 
-const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
-  const parameters = restoreVisitParameters(id, usesApi)
+const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNormalizedLoaded) => {
+  const { tabs } = route.meta
+  const parameters = restoreVisitParameters(id, route)
   const retained = pageSnapshots.get(id)
   const snapshot = isRefresh ? undefined : retained
   // During replacement the retained rows still belong to the previous criteria.
@@ -378,10 +403,25 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     }
   }
 
-  const getRowsRequest = (): ListRequest | undefined => {
+  const getTabRowsSettings = (tab: string | undefined) => {
+    const settings = mainRequest?.tabs
+    if (tab && settings && Object.hasOwn(settings, tab)) {
+      return settings[tab]
+    }
+  }
+
+  const acceptMain = (data: unknown, currency?: Currency) => {
+    state.data = data
+    state.dataCurrency = currency
+    state.errorCode = undefined
+    visit.selectTab()
+  }
+
+  const getRowsRequest = (
+    tab = state.data === undefined ? parameters.tab : (state.loadingTab ?? state.tab)
+  ): ListRequest | undefined => {
     if (mainRequest) {
-      const tab = parameters.tab
-      const settings = mainRequest.tabs?.[tab ?? '']
+      const settings = getTabRowsSettings(tab)
       if (tab && settings) {
         const filters =
           typeof settings.filters === 'function'
@@ -477,9 +517,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     const accept = (response: ApiResponse, withRows: boolean) => {
       let accepted = false
       if (owns('main')) {
-        state.data = response.data
-        state.dataCurrency = dependencies.main ? currency : undefined
-        state.errorCode = undefined
+        acceptMain(response.data, dependencies.main ? currency : undefined)
         accepted = true
       }
       if (withRows && owns('rows')) {
@@ -562,9 +600,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
               const response = await requestApi(point, {}, fallbackCurrency, operation.signal)
               // The fallback may start after an independent currency change.
               if (operation.owns('main')) {
-                state.data = response.data
-                state.dataCurrency = dependencies.main ? fallbackCurrency : undefined
-                state.errorCode = undefined
+                acceptMain(response.data, dependencies.main ? fallbackCurrency : undefined)
                 acceptHttpTip(response.tip, fallbackCurrency)
                 recordSync()
               }
@@ -627,19 +663,17 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     const load = async ({ point, query, currency: dependencies }: ListRequest, withRows: boolean) => {
       const currency = activeCurrency.value
       const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
-      return { response, currency, dependencies, withRows }
+      return { response, currency, dependencies, withRows, tab: query.rows }
     }
 
-    const accept = ({ response, currency, dependencies, withRows }: Awaited<ReturnType<typeof load>>) => {
+    const accept = ({ response, currency, dependencies, withRows, tab }: Awaited<ReturnType<typeof load>>) => {
       const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
       let accepted = false
       if (owns('main')) {
-        state.data = response.data
-        state.dataCurrency = dependencies.main ? currency : undefined
-        state.errorCode = undefined
+        acceptMain(response.data, dependencies.main ? currency : undefined)
         accepted = true
       }
-      if (withRows && owns('rows')) {
+      if (withRows && owns('rows') && (!mainRequest || tab === (state.loadingTab ?? state.tab))) {
         const portion = {
           rows: response.rows,
           cursor: response.cursor,
@@ -705,7 +739,7 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
     }
   }
 
-  return {
+  const visit = {
     id,
     state,
     prepareVote,
@@ -723,33 +757,51 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
       parameters.vote = { txHash, txIndex }
       saveVisitParameters(id, parameters)
     },
-    selectTab(tab: string | undefined, deferDisplay = false) {
-      if (active && parameters.tab !== tab) {
-        cancelAutomaticUpdate()
+    selectTab(choice?: string) {
+      if (active && tabs) {
+        const order = getActiveTabOrder(tabs, state.data)
+        const previous = parameters.tab
+        if (choice !== undefined) {
+          if (!tabs.ids.includes(choice) || choice === previous) {
+            return
+          }
+          cancelAutomaticUpdate()
+          parameters.tab = choice
+          parameters.explicitTab = true
+        } else if (!parameters.explicitTab && !order.includes(previous ?? '')) {
+          parameters.tab = order[0]
+        }
+        if (parameters.tab !== previous) {
+          saveVisitParameters(id, parameters)
+        }
+
+        // An explicit request may remain in history even when the item has no such panel.
+        const tab = order.find((id) => id === parameters.tab)
+        if (tab === (state.loadingTab ?? state.tab)) {
+          return
+        }
         pendingRows = undefined
         rowRequest?.cancel()
         rowRequest = undefined
         tabPreparation = undefined
         preparedRowsCurrency = undefined
-        if (deferDisplay && tab) {
-          state.loadingTab = tab
-        } else {
+        state.loadingTab = getTabRowsSettings(tab) ? tab : undefined
+        if (choice === undefined || state.loadingTab === undefined) {
           replaceRows({})
-          state.tab = undefined
-          state.loadingTab = undefined
+          state.tab = state.loadingTab ? undefined : tab
+          state.sorting = undefined
+          state.filters = undefined
         }
         state.isLoadingRows = false
         state.isLoadingMore = false
         state.sortHandling = undefined
         state.filterHandling = undefined
-        parameters.tab = tab
-        saveVisitParameters(id, parameters)
       }
     },
     refresh,
     get currency() {
       return mainRequest
-        ? { main: mainRequest.currency, rows: mainRequest.tabs?.[parameters.tab ?? '']?.currency ?? false }
+        ? { main: mainRequest.currency, rows: getRowsRequest()?.currency.rows ?? false }
         : listRequest?.currency
     },
     pauseUpdates() {
@@ -773,8 +825,9 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
       mainRequest = request
       if (initialPreparation === undefined) {
         // Restore the visit's scope even if its page module or dictionary fails.
-        state.sorting = prepareSorting(getRowsRequest()?.sorting)
-        state.filters = prepareFilters(getRowsRequest()?.filters)
+        const rows = getRowsRequest(parameters.tab)
+        state.sorting = prepareSorting(rows?.sorting)
+        state.filters = prepareFilters(rows?.filters)
         saveVisitParameters(id, parameters)
       }
       if (initialPreparation === undefined || (request.currency && preparedCurrency !== activeCurrency.value)) {
@@ -824,13 +877,6 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
           return prepareTabRows(request)
         }
         return tabPreparation
-      }
-      if (active && !request && (state.loadingTab !== undefined || state.tab !== parameters.tab)) {
-        replaceRows({})
-        state.tab = parameters.tab
-        state.sorting = undefined
-        state.filters = undefined
-        state.loadingTab = undefined
       }
       return Promise.resolve(state)
     },
@@ -992,12 +1038,16 @@ const createPageVisit = (id: string, usesApi: boolean, isRefresh: boolean) => {
       requests.cancel()
     },
   }
+  if (!route.meta.prepareData) {
+    visit.selectTab()
+  }
+  return visit
 }
 
-export const preparePageVisit = (id: string, refresh: boolean, usesApi: boolean) => {
+export const preparePageVisit = (id: string, refresh: boolean, route: RouteLocationNormalizedLoaded) => {
   if (currentVisit?.id !== id || refresh) {
     currentVisit?.cancel()
-    currentVisit = createPageVisit(id, usesApi, refresh)
+    currentVisit = createPageVisit(id, refresh, route)
   }
   return currentVisit
 }
@@ -1016,9 +1066,9 @@ export const retainPageVisit = (id: string) => {
 
 export const getPageCurrencyDependencies = () => currentVisit?.currency
 
-export const selectPageTab = (state: PageState, tab: string | undefined) => {
+export const selectPageTab = (state: PageState, tab: string) => {
   if (currentVisit?.state === state) {
-    currentVisit.selectTab(tab, true)
+    currentVisit.selectTab(tab)
   }
 }
 

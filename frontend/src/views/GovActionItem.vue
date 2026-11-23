@@ -25,7 +25,7 @@
       :label="`${t('gov_action')} ${state.data.bech32}`"
       @reorder="changeTabOrder"
       @select="changeTab($event).catch(console.error)">
-      <template v-for="item in tabs" :key="item.id" #[item.id]>
+      <template v-for="item in votingTabs" :key="item.id" #[item.id]>
         <DataList
           :cols="cols"
           :caption="item.id"
@@ -93,6 +93,28 @@
           scope="inline"
           :empty-text="item.id === 'votes' ? t('poll.no_votes') : undefined" />
       </template>
+      <template #recipients>
+        <DataList
+          caption="recipients"
+          :cols="recipientCols"
+          :rows="state.data.withdrawal_recipients ?? []"
+          :unique-key="(row) => row.base16">
+          <template #recipient="{ row }">
+            <div class="grid w-48 max-w-[45vw] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 font-sans">
+              <PageLink
+                :to="{ name: 'account', params: { id: row.bech32 } }"
+                class="row-span-2 flex min-w-0 flex-col gap-1">
+                <TextTruncate :text="row.bech32" class="font-medium text-sky-500 underline dark:text-cyan-400" />
+                <TextTruncate :text="row.base16" class="text-xs text-slate-500 dark:text-gray-400" />
+              </PageLink>
+              <CopyToClipboard :text="row.bech32" class="size-6 p-1 text-blue-500 dark:text-sky-400" />
+              <CopyToClipboard :text="row.base16" class="size-6 p-1 text-blue-500 dark:text-sky-400" />
+            </div>
+          </template>
+          <template #amount="{ row }">{{ formatAda(row.amount) }}</template>
+        </DataList>
+        <PageError v-if="state.data.withdrawal_recipients?.length === 0" scope="inline" />
+      </template>
     </VTabs>
   </template>
 </template>
@@ -102,6 +124,7 @@ import { computed } from 'vue'
 
 import VotersIcon from '@/assets/icons/holders.svg?component'
 import VotesIcon from '@/assets/icons/votes.svg?component'
+import RecipientsIcon from '@/assets/icons/wallet_out.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
 import { useNavigation } from '@/router/navigation'
@@ -117,16 +140,18 @@ import {
 } from '@/utils/gov-actions'
 import type { PageState } from '@/utils/page'
 
+import CopyToClipboard from '@/components/CopyToClipboard.vue'
 import DataList from '@/components/DataList.vue'
 import DataListMeta from '@/components/DataListMeta.vue'
 import PageError from '@/components/PageError.vue'
+import TextTruncate from '@/components/TextTruncate.vue'
 import VoteDetailsButton from '@/components/VoteDetailsButton.vue'
 import VTabs, { type Tab } from '@/components/VTabs.vue'
 
 type GovActionPageState =
   | (PageState<GovActionItemData, GovActionVoterRow> & { tab: 'voters' })
   | (PageState<GovActionItemData, GovActionVoteRow> & { tab: 'votes' })
-  | (PageState<GovActionItemData, never> & { tab?: undefined })
+  | (PageState<GovActionItemData, never> & { tab?: 'recipients' })
 
 type GovActionTableRow = Omit<GovActionVoterRow, 'role'> & {
   key: string
@@ -136,27 +161,36 @@ type GovActionTableRow = Omit<GovActionVoterRow, 'role'> & {
 
 const { state } = defineProps<{ state: GovActionPageState }>()
 const { tab, loadingTab, tabOrder, changeTab, changeTabOrder, changeFilter, changeSort } = useNavigation()
-const tabs = [
+const votingTabs = [
   { id: 'voters', name: 'voters', icon: VotersIcon },
   { id: 'votes', name: 'votes', icon: VotesIcon },
+] as const
+const tabs = [
+  ...votingTabs,
+  { id: 'recipients', name: 'recipients', icon: RecipientsIcon },
 ] as const satisfies readonly Tab<(typeof govActionTabs.ids)[number]>[]
 const orderedTabs = computed(() => tabOrder.value.flatMap((id) => tabs.filter((tab) => tab.id === id)))
+const recipientCols = [
+  { id: 'recipient', name: 'table_cols.gov_action.recipients.recipient' },
+  { id: 'amount', name: 'table_cols.gov_action.recipients.amount' },
+] satisfies { id: string; name: I18nKey }[]
 const filterOptions = {
   role: { '': 'voters.all', spo: 'pool', drep: 'drep' },
   vote: { '': 'votes.all', ...Object.fromEntries(govActionVoterFilters.vote.map((vote) => [vote, vote])) },
 } satisfies Record<keyof typeof govActionVoterFilters, Record<string, I18nKey>>
 const columnIds = ['voter', 'role', 'vote', 'voting_power', 'tx', 'meta'] as const
-const cols = computed(() =>
-  columnIds.map((id) => ({
+const cols = computed(() => {
+  const tabId = state.tab === 'votes' ? 'votes' : 'voters'
+  return columnIds.map((id) => ({
     id,
-    name: `table_cols.gov_action.${state.tab ?? 'voters'}.${id}` as const,
-    sort: Object.hasOwn(govActionTabSortKeyMaps[state.tab ?? 'voters'], id),
+    name: `table_cols.gov_action.${tabId}.${id}` as const,
+    sort: Object.hasOwn(govActionTabSortKeyMaps[tabId], id),
     filter:
       state.tab === 'voters' && (id === 'role' || id === 'vote')
         ? { key: id, value: state.filters?.[id] ?? '', options: filterOptions[id] }
         : undefined,
   }))
-)
+})
 const rows = computed<GovActionTableRow[]>(() =>
   state.tab === 'votes'
     ? (state.rows ?? []).map((row) => ({

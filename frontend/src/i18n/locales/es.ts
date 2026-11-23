@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Esta pestaña no existe',
     reorder: {
       _: 'Mover la pestaña {tab}',
       hint: 'Arrastra o usa las teclas de flecha izquierda y derecha',

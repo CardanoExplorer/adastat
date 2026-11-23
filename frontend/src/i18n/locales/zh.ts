@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: '该标签页不存在',
     reorder: {
       _: '移动“{tab}”标签页',
       hint: '拖动或使用左右方向键',

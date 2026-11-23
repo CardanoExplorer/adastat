@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Taka karta nie istnieje',
     reorder: {
       _: 'Przenieś kartę {tab}',
       hint: 'Przeciągnij lub użyj klawiszy strzałek w lewo i w prawo',

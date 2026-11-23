@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Diesen Tab gibt es nicht',
     reorder: {
       _: 'Tab {tab} verschieben',
       hint: 'Ziehen oder die linke und rechte Pfeiltaste verwenden',

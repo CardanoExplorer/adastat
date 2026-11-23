@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Questa scheda non esiste',
     reorder: {
       _: 'Sposta la scheda {tab}',
       hint: 'Trascina o usa i tasti freccia sinistra e destra',

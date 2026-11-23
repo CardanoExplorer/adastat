@@ -1598,6 +1598,7 @@ export default {
     },
   },
   tabs: {
+    not_found: 'Cet onglet n’existe pas',
     reorder: {
       _: 'Déplacer l’onglet {tab}',
       hint: 'Faites glisser ou utilisez les touches fléchées gauche et droite',
