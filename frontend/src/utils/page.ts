@@ -652,7 +652,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     const request: ListRequest | undefined = mainRequest
       ? { point: mainRequest.point, query: {}, currency: { main: mainRequest.currency, rows: false } }
       : listRequest
-    if (!active || !request || requests.isPending() || automaticRequest || state.errorCode === 404) {
+    if (!active || !request || requests.isPending() || automaticRequest) {
       return
     }
     const operation = requests.start(['main', 'rows'])
@@ -660,20 +660,24 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     const recovering = state.errorCode !== undefined
     let loadingListRows = false
 
-    const load = async ({ point, query, currency: dependencies }: ListRequest, withRows: boolean) => {
+    const load = async ({ point, query, currency: dependencies }: ListRequest, target: Part) => {
+      const withRows = target === 'rows' || (!mainRequest && !recovering)
       const currency = activeCurrency.value
-      const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal)
-      return { response, currency, dependencies, withRows, tab: query.rows }
-    }
-
-    const accept = ({ response, currency, dependencies, withRows, tab }: Awaited<ReturnType<typeof load>>) => {
       const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
+      const response = await requestApi(point, withRows ? selectionQuery(query) : {}, currency, operation.signal).catch(
+        (error: unknown) => {
+          if (target === 'main' && error instanceof ApiError && error.code === 404 && owns('main')) {
+            state.errorCode = error.code
+          }
+          throw error
+        }
+      )
       let accepted = false
       if (owns('main')) {
         acceptMain(response.data, dependencies.main ? currency : undefined)
         accepted = true
       }
-      if (withRows && owns('rows') && (!mainRequest || tab === (state.loadingTab ?? state.tab))) {
+      if (withRows && owns('rows') && (!mainRequest || query.rows === (state.loadingTab ?? state.tab))) {
         const portion = {
           rows: response.rows,
           cursor: response.cursor,
@@ -693,7 +697,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     }
 
     try {
-      accept(await load(request, !mainRequest && !recovering))
+      await load(request, 'main')
       if ((mainRequest || recovering) && operation.owns('rows') && state.data && !state.errorCode) {
         const rowsRequest = getRowsRequest()
         const missingRows =
@@ -718,12 +722,11 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
           }
           await waitForRender(operation.signal)
           if (operation.owns('rows') && canUpdate()) {
-            accept(await load(rowsRequest, true))
+            await load(rowsRequest, 'rows')
           }
         }
       }
     } catch (error) {
-      // Ordinary background failures preserve both displayed and pending rows.
       // Only a required first portion has a visible row-loading/error state.
       if (loadingListRows && operation.owns('rows')) {
         state.rowErrorCode = error instanceof ApiError ? error.code : 500
