@@ -19,15 +19,21 @@
     <template #token="{ row }">{{ formatNumber(row.token) }}</template>
     <template #size="{ row }">
       {{ formatBytes(row.size) }}
-      <div class="mt-1 h-1 overflow-hidden rounded bg-sky-100 dark:bg-gray-800" aria-hidden="true">
-        <div
-          class="h-full bg-sky-400 dark:bg-cyan-500"
-          :style="{ width: Math.min(100, (row.size / 16384) * 100) + '%' }" />
+      <div
+        v-if="row.utilization != null"
+        class="mt-1 h-1 overflow-hidden rounded bg-sky-100 dark:bg-gray-800"
+        aria-hidden="true">
+        <div class="h-full bg-sky-400 dark:bg-cyan-500" :style="{ width: row.utilization * 100 + '%' }" />
       </div>
     </template>
     <template #script_size="{ row }">{{ formatBytes(row.script_size) }}</template>
     <template #block_index="{ row }">
-      {{ row.epoch_no === null ? t('block.genesis') : formatNumber(row.block_no) }} /
+      <PageLink
+        :to="{ name: 'block', params: { id: row.block_hash } }"
+        class="font-medium text-sky-500 underline dark:text-cyan-400">
+        {{ row.epoch_no === null ? t('block.genesis') : formatNumber(row.block_no) }}
+      </PageLink>
+      /
       <span class="text-xs">{{ row.epoch_no === null ? '–' : formatNumber(row.block_index) }}</span>
     </template>
     <template #slot_no="{ row }">{{ formatNumber(row.slot_no) }}</template>

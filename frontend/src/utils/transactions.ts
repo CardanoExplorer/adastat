@@ -8,6 +8,7 @@ export type TransactionRow = {
   epoch_slot_no: number | null
   time: number
   size: number
+  utilization: number | null
   amount: string | null
   out_sum: string
   fee: string

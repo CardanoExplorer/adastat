@@ -43,6 +43,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   dataCurrency?: Currency
   rows?: Row[]
   rowsCurrency?: Currency
+  localRows?: LocalRows
   cursor?: ApiCursor
   pageCount?: number
   isLoadingMore?: boolean
@@ -124,9 +125,18 @@ const createRequestOwners = () => {
 }
 
 type ItemFilterSettings = Omit<FilterSettings, 'storage'>
+type LocalTable = {
+  rows: (data: unknown) => unknown[]
+  identity?: (data: unknown) => string
+  sorting?: SortSettings & { sortRows: (rows: readonly unknown[], sorting: Sorting) => unknown[] }
+}
+// Keep the displayed source and its order together for Show more and cached history.
+type LocalRows = { identity?: string; source: unknown[]; ordered: unknown[] }
 type MainRequest = {
   point: string
   currency: boolean
+  stopRefreshingWhen?: (data: unknown) => boolean
+  localTables?: Record<string, LocalTable>
   tabs?: Record<
     string,
     {
@@ -145,7 +155,7 @@ type ListRequest = {
   filters?: FilterSettings
 }
 
-type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & { currency?: Currency }
+type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & { currency?: Currency; localRows?: LocalRows }
 type WaitForRender = (signal: AbortSignal) => Promise<void>
 type PageUpdateContext = {
   canUpdate: () => boolean
@@ -284,6 +294,24 @@ const restoreVisitParameters = (id: string, route: RouteLocationNormalizedLoaded
   return parameters
 }
 
+// API rows contain JSON values. Compare their contents independently of object key order.
+const sameRowData = (a: unknown, b: unknown): boolean => {
+  if (a === b) {
+    return true
+  }
+  if (Array.isArray(a)) {
+    return Array.isArray(b) && a.length === b.length && a.every((value, i) => sameRowData(value, b[i]))
+  }
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(b)) {
+    return false
+  }
+  const entries = Object.entries(a)
+  return (
+    entries.length === Object.keys(b).length &&
+    entries.every(([key, value]) => Object.hasOwn(b, key) && sameRowData(value, (b as Record<string, unknown>)[key]))
+  )
+}
+
 const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNormalizedLoaded) => {
   const { tabs } = route.meta
   const parameters = restoreVisitParameters(id, route)
@@ -300,6 +328,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     errorCode: snapshot?.errorCode,
     rows: hasRows ? snapshot.rows : undefined,
     rowsCurrency: hasRows ? snapshot.rowsCurrency : undefined,
+    localRows: hasRows ? snapshot.localRows : undefined,
     cursor: hasRows ? snapshot.cursor : undefined,
     rowErrorCode: snapshot?.isLoadingRows ? undefined : snapshot?.rowErrorCode,
     limit: parameters.limit ?? activeLimit.value,
@@ -313,6 +342,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
   let preparedCurrency: Currency | undefined
   let mainPrepared = false
   let mainRequest: MainRequest | undefined
+  let refreshStopped = false
   let listRequest: ListRequest | undefined
   let tabPreparation: Promise<PageState> | undefined
   let preparedRowsCurrency: Currency | undefined
@@ -389,17 +419,40 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     }
   }
 
-  const replaceRows = (portion: RowPortion) => {
-    state.rows = portion.rows
+  const discardPendingRows = () => {
+    if (pendingRows?.localRows) {
+      // A manual append may discard the final complete main response for this table.
+      refreshStopped = false
+    }
+    pendingRows = undefined
+  }
+
+  const replaceRows = (portion: RowPortion, pageCount = 1) => {
+    state.localRows = portion.localRows
+    if (portion.localRows) {
+      const { ordered } = portion.localRows
+      state.rows = ordered.slice(0, state.limit * pageCount)
+      state.cursor = { after: state.rows.length, next: state.rows.length < ordered.length }
+    } else {
+      state.rows = portion.rows
+      state.cursor = portion.cursor
+    }
     state.rowsCurrency = portion.currency
-    state.cursor = portion.cursor
-    state.pageCount = 1
+    state.pageCount = pageCount
     state.rowErrorCode = undefined
     pendingRows = undefined
     // An initial panel becomes ready when its successful portion is displayed,
     // including a portion that was previously pending.
-    if (mainRequest && state.tab === undefined && portion.rows !== undefined) {
+    if (mainRequest && state.tab === undefined && state.rows !== undefined) {
       state.tab = parameters.tab
+    }
+  }
+
+  const acceptBackgroundRows = (portion: RowPortion, canReplaceRows?: () => boolean) => {
+    if (canReplaceRows?.()) {
+      replaceRows(portion)
+    } else {
+      pendingRows = portion
     }
   }
 
@@ -410,11 +463,51 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     }
   }
 
-  const acceptMain = (data: unknown, currency?: Currency) => {
+  const getLocalTable = (tab = state.data === undefined ? parameters.tab : (state.loadingTab ?? state.tab)) => {
+    const tables = mainRequest?.localTables
+    if (tab && tables && Object.hasOwn(tables, tab)) {
+      return tables[tab]
+    }
+  }
+
+  const prepareLocalTable = (table: LocalTable, canReplaceRows?: () => boolean) => {
+    if (state.data === undefined || state.errorCode) {
+      return
+    }
+    const source = table.rows(state.data)
+    const identity = table.identity?.(state.data)
+    const displayed = state.localRows
+    const sameTable = displayed && displayed.identity === identity && state.rowsCurrency === state.dataCurrency
+    if (sameTable && sameRowData(displayed.source, source)) {
+      pendingRows = undefined
+      return
+    }
+    if (sameTable && pendingRows?.localRows && sameRowData(pendingRows.localRows.source, source)) {
+      acceptBackgroundRows(pendingRows, canReplaceRows)
+      return
+    }
+    state.sorting = prepareSorting(table.sorting)
+    const ordered = table.sorting && state.sorting ? table.sorting.sortRows(source, state.sorting) : source
+    const portion = { localRows: { identity, source, ordered }, currency: state.dataCurrency }
+    if (sameTable) {
+      // On history entry visibility is checked after the saved scroll has been restored.
+      acceptBackgroundRows(portion, canReplaceRows)
+    } else {
+      replaceRows(portion)
+    }
+    saveVisitParameters(id, parameters)
+  }
+
+  const acceptMain = (data: unknown, currency?: Currency, canReplaceRows?: () => boolean) => {
+    refreshStopped = mainRequest?.stopRefreshingWhen?.(data) === true
     state.data = data
     state.dataCurrency = currency
     state.errorCode = undefined
     visit.selectTab()
+    const table = getLocalTable()
+    if (table) {
+      prepareLocalTable(table, canReplaceRows)
+    }
   }
 
   const getRowsRequest = (
@@ -493,7 +586,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     // Manual work supersedes the entire automatic cycle, even a main-only load.
     // Discard pending results at request start, regardless of its eventual outcome.
     cancelAutomaticUpdate()
-    pendingRows = undefined
+    discardPendingRows()
     const withRows = mode !== 'main'
     const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
     const currency = activeCurrency.value
@@ -655,9 +748,12 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     if (!active || !request || requests.isPending() || automaticRequest) {
       return
     }
+    const recovering = state.errorCode !== undefined
+    if (!recovering && refreshStopped) {
+      return
+    }
     const operation = requests.start(['main', 'rows'])
     automaticRequest = operation
-    const recovering = state.errorCode !== undefined
     let loadingListRows = false
 
     const load = async ({ point, query, currency: dependencies }: ListRequest, target: Part) => {
@@ -674,7 +770,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       )
       let accepted = false
       if (owns('main')) {
-        acceptMain(response.data, dependencies.main ? currency : undefined)
+        acceptMain(response.data, dependencies.main ? currency : undefined, canReplaceRows)
         accepted = true
       }
       if (withRows && owns('rows') && (!mainRequest || query.rows === (state.loadingTab ?? state.tab))) {
@@ -683,11 +779,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
           cursor: response.cursor,
           currency: dependencies.rows ? currency : undefined,
         }
-        if (canReplaceRows()) {
-          replaceRows(portion)
-        } else {
-          pendingRows = portion
-        }
+        acceptBackgroundRows(portion, canReplaceRows)
         accepted = true
       }
       if (accepted) {
@@ -783,7 +875,8 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
         if (tab === (state.loadingTab ?? state.tab)) {
           return
         }
-        pendingRows = undefined
+        state.localRows = undefined
+        discardPendingRows()
         rowRequest?.cancel()
         rowRequest = undefined
         tabPreparation = undefined
@@ -815,7 +908,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
         active &&
         pendingRows &&
         !state.errorCode &&
-        (!getRowsRequest()?.currency.rows || pendingRows.currency === activeCurrency.value) &&
+        (pendingRows.currency === undefined || pendingRows.currency === activeCurrency.value) &&
         canReplaceRows()
       ) {
         replaceRows(pendingRows)
@@ -829,7 +922,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       if (initialPreparation === undefined) {
         // Restore the visit's scope even if its page module or dictionary fails.
         const rows = getRowsRequest(parameters.tab)
-        state.sorting = prepareSorting(rows?.sorting)
+        state.sorting = prepareSorting(getLocalTable(parameters.tab)?.sorting ?? rows?.sorting)
         state.filters = prepareFilters(rows?.filters)
         saveVisitParameters(id, parameters)
       }
@@ -854,6 +947,13 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     },
     prepareRows() {
       if (active && mainRequest && automaticRequest) {
+        return Promise.resolve(state)
+      }
+      const table = getLocalTable()
+      if (active && table) {
+        if (!state.localRows) {
+          prepareLocalTable(table)
+        }
         return Promise.resolve(state)
       }
       const request = getRowsRequest()
@@ -928,7 +1028,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       return initialPreparation!
     },
     selectSort(key: string) {
-      const settings = getRowsRequest()?.sorting
+      const settings = getLocalTable()?.sorting ?? getRowsRequest()?.sorting
       if (active && settings && state.sorting && Object.hasOwn(settings.keyMap, key)) {
         const sorting: Sorting = {
           key,
@@ -966,18 +1066,29 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     },
     async changeSelection(selection: PageSelection): Promise<PageSelectionResult | undefined> {
       const request = getRowsRequest()
-      if (active && request) {
+      const table = getLocalTable()
+      if (active && (request || table)) {
+        const sorting = table?.sorting ?? request?.sorting
         if ('limit' in selection) {
           state.limit = selection.limit
           parameters.limit = selection.limit
-        } else if ('sorting' in selection && request.sorting) {
+        } else if ('sorting' in selection && sorting) {
           state.sorting = selection.sorting
-          parameters.sorting = { scope: request.sorting.scope, ...selection.sorting }
-        } else if ('filters' in selection && request.filters) {
+          parameters.sorting = { scope: sorting.scope, ...selection.sorting }
+        } else if ('filters' in selection && request?.filters) {
           state.filters = selection.filters
           parameters.filters = { scope: request.filters.scope, values: selection.filters }
         }
+        if (table) {
+          cancelAutomaticUpdate()
+          state.localRows = undefined
+          prepareLocalTable(table)
+          const rows = state.rows
+          return { isCurrent: () => active && state.rows === rows }
+        }
         saveVisitParameters(id, parameters)
+      }
+      if (active && request) {
         if (listRequest) {
           listRequest = { ...listRequest, query: { ...listRequest.query, page: 1 } }
         }
@@ -1009,6 +1120,12 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       }
     },
     async loadMore() {
+      if (active && state.localRows && !state.loadingTab && !state.errorCode && state.cursor?.next) {
+        cancelAutomaticUpdate()
+        discardPendingRows()
+        replaceRows({ localRows: state.localRows, currency: state.rowsCurrency }, (state.pageCount ?? 1) + 1)
+        return
+      }
       const request = getRowsRequest()
       if (
         active &&

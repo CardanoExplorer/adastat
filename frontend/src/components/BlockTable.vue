@@ -10,10 +10,10 @@
     :sort-handling="sortHandling"
     @sort="emit('sort', $event)">
     <template #block="{ row }">
-      <div class="w-40 max-w-[30vw] font-sans font-medium">
-        <div class="mb-1 truncate" :title="row.hash">{{ row.hash }}</div>
+      <PageLink :to="{ name: 'block', params: { id: row.hash } }" class="block w-40 max-w-[30vw] font-sans font-medium">
+        <div class="mb-1 truncate text-sky-500 underline dark:text-cyan-400" :title="row.hash">{{ row.hash }}</div>
         <div class="font-normal">{{ row.epoch_no === null ? t('block.genesis') : formatNumber(row.no) }}</div>
-      </div>
+      </PageLink>
     </template>
     <template #time="{ row }">
       <time :datetime="new Date(row.time * 1000).toISOString()">{{ formatDateTime(row.time) }}</time>
@@ -21,10 +21,11 @@
     <template #tx="{ row }">{{ formatNumber(row.tx) }}</template>
     <template #size="{ row }">
       {{ formatBytes(row.size) }}
-      <div class="mt-1 h-1 overflow-hidden rounded bg-sky-100 dark:bg-gray-800" aria-hidden="true">
-        <div
-          class="h-full bg-sky-400 dark:bg-cyan-500"
-          :style="{ width: Math.min(100, (row.size / 90112) * 100) + '%' }" />
+      <div
+        v-if="row.utilization != null"
+        class="mt-1 h-1 overflow-hidden rounded bg-sky-100 dark:bg-gray-800"
+        aria-hidden="true">
+        <div class="h-full bg-sky-400 dark:bg-cyan-500" :style="{ width: row.utilization * 100 + '%' }" />
       </div>
     </template>
     <template #pool="{ row }">

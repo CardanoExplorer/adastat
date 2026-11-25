@@ -3,31 +3,34 @@
     class="relative grid h-5 w-16 place-items-center bg-linear-to-b from-current/50 mask-ocean font-alt text-2xs font-light"
     :class="colors[colorIndex]"
     style="--wave-width: 1rem">
-    <div class="text-black dark:text-white">{{ formatRatioPercent(amount, total, fractionDigits) }}</div>
-    <div class="absolute bottom-0 left-0 h-0.5 rounded bg-current" :style="{ width: ratio * 100 + '%' }" />
+    <div class="text-black dark:text-white">{{ fill.label }}</div>
+    <div class="absolute bottom-0 left-0 h-0.5 rounded bg-current" :style="{ width: fill.ratio * 100 + '%' }" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { formatRatioPercent } from '@/utils/formatter'
+import { formatNumber, formatRatioPercent, formatUnit } from '@/utils/formatter'
 
-const {
-  value,
-  max,
-  fractionDigits = 0,
-  inverted = false,
-} = defineProps<{
-  value: bigint
-  max: bigint
-  fractionDigits?: number
-  inverted?: boolean
-}>()
-const total = computed(() => (max > 0n ? max : 0n))
-const amount = computed(() => (value < 0n ? 0n : value > total.value ? total.value : value))
-// Only this bounded display ratio becomes a number; source amounts remain exact.
-const ratio = computed(() => (total.value > 0n ? Number((amount.value * 10_000n) / total.value) / 10_000 : 0))
+const props = defineProps<
+  { fractionDigits?: number; inverted?: boolean } & (
+    { ratio: number; value?: never; max?: never } | { ratio?: never; value: bigint; max: bigint }
+  )
+>()
+const fill = computed(() => {
+  const digits = props.fractionDigits ?? 0
+  if (props.ratio !== undefined) {
+    const ratio = Math.min(1, Math.max(0, props.ratio))
+    return { ratio, label: formatUnit(formatNumber(ratio * 100, digits), '%') }
+  }
+  const total = props.max > 0n ? props.max : 0n
+  const amount = props.value < 0n ? 0n : props.value > total ? total : props.value
+  return {
+    ratio: total > 0n ? Number((amount * 10_000n) / total) / 10_000 : 0,
+    label: formatRatioPercent(amount, total, digits),
+  }
+})
 const colors = [
   'text-sky-500 dark:text-cyan-400',
   'text-green-500 dark:text-green-400',
@@ -36,7 +39,7 @@ const colors = [
   'text-red-500 dark:text-red-400',
 ]
 const colorIndex = computed(() => {
-  const factor = Math.round((inverted ? 1 - ratio.value : ratio.value) * 10)
+  const factor = Math.round((props.inverted ? 1 - fill.value.ratio : fill.value.ratio) * 10)
   return factor < 2 ? 0 : factor < 8 ? 1 : factor < 9 ? 2 : factor < 10 ? 3 : 4
 })
 </script>

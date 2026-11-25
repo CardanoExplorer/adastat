@@ -4,7 +4,7 @@ import { onRouteRendered } from 'vue-router/experimental'
 
 import locales from '@/i18n/locales'
 import { accountTabs, prepareAccount } from '@/utils/accounts'
-import { prepareBlocks } from '@/utils/blocks'
+import { blockTabs, prepareBlock, prepareBlocks } from '@/utils/blocks'
 import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
 import { govActionTabs, prepareGovAction, prepareGovActions } from '@/utils/gov-actions'
 import { numberedPage } from '@/utils/page'
@@ -101,6 +101,8 @@ const router = createRouter({
           name: 'block',
           ...lazyPage('BlockItem', {
             menuSection: 'blocks',
+            prepareData: prepareBlock,
+            tabs: blockTabs,
           }),
         },
         {
