@@ -11,7 +11,7 @@ import { ViteMinifyPlugin } from 'vite-plugin-minify'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { compileTemplate } from 'vue/compiler-sfc'
 
-import locales from './src/i18n/locales'
+import locales from './src/i18n/locales.ts'
 
 const startupErrorMessages: Plugin = {
   name: 'startup-error-messages',
