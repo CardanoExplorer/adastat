@@ -26,7 +26,7 @@ Item main preparation declares separately requested tabs through `prepareMain`'s
 
 `tab` becomes defined after the current row request completes with rows, an empty result, or an inline error. Compatible cached rows and tabs without a row request can prepare immediately. The requested tab remains in the visit parameters independently of the prepared panel, so URL normalization, history, and reload retain it before any rows arrive. `VTabs` mounts the slot identified by `tab`; while the first panel is pending, its selected-button styling and `aria-selected` use `loadingTab`. During a later switch, retain the prepared panel under the overlay even when the pending target equals that same tab.
 
-An item can declare a table from its main response in `prepareMain`'s `localTables`. Supply a `rows` selector for the full array. Tables can declare an item identity for routes that may resolve to a different item, and a sorting scope with a `sortRows` function. The view renders `state.rows` and uses `state.cursor?.next` for Show more. The visit handles background replacement under NAV-036.
+An item can declare rows embedded in its main response through `prepareMain`'s `localRows`, keyed by tab ID. Supply a `rows` selector for the full array. A declaration can include an item `identity` for routes that may resolve to a different item, `compareFields` for rows that can change, and a sorting scope with a `sortRows` function. Block transactions declare `['hash', 'amount', 'token']`. The view renders `state.rows` in its chosen layout and uses `state.cursor?.next` for Show more. The visit handles replacement under NAV-036.
 
 A route can declare `availableWhen` for tabs whose availability depends on the item's main data. The first successful main response, including recovery from an error, resolves availability before the visit requests tab rows. Only a fragment matching a declared tab ID requests a tab. If the requested tab is unavailable for this item, the fragment stays in the URL. A mounted `VTabs` shows “Tab not found” when both `tab` and `loadingTab` are undefined. The user can still select any available tab. A new visit without a tab request chooses the first available tab in the user's order and preserves the URL, including any unrelated fragment. A view with only conditional tabs uses `v-if` to omit `VTabs` when the visit has neither an available tab nor an explicit tab request.
 
@@ -528,7 +528,9 @@ Pages without their own API requests continue receiving global indicators throug
 
 ### NAV-036: Pending rows and visible content
 
-For a table backed by main data, compare its complete row array with the source of the displayed rows, including values, membership, and order. An equivalent result preserves expansion and supersedes any pending change. A changed array follows the same visibility and first-portion rules as a separately fetched portion. Keep the displayed full array available for local Show more. After Show more discards a pending result, the next eligible new block can fetch a fresh result, including when the discarded result completed indexing.
+For rows embedded in main data, a different item identity starts a new first portion immediately. For the same item, an omitted or empty `compareFields` declares the contents, membership, and order immutable. Reuse the prepared rows without reading the new row array. With a nonempty field list, compare the lengths of the complete source arrays, then compare the declared fields at matching indices in source order, including rows beyond the displayed portion. Include a row identifier when membership or order can change. Compare nested JSON values in a declared field by content.
+
+Apply the same rule to every accepted main response, including a currency refresh. An equivalent result updates the rows' currency tag, preserves the displayed rows, expansion, and cursor, and supersedes any pending change. For changed rows, display the first portion immediately when the currency differs. In the same currency, use the background visibility rules below. Keep the displayed full array available for local Show more. After Show more discards a pending result, the next eligible new block can fetch a fresh result, including when the discarded result completed indexing.
 
 For background row refreshes, replace displayed rows immediately when the list is empty or the beginning of its content is visible, subject to manual priority in NAV-005 and the modal rules in NAV-046. Otherwise, leave the displayed rows, Show more expansion, continuation cursor, and scroll unchanged, and retain the successful response as pending rows.
 
@@ -642,7 +644,9 @@ Changes to appearance and formatting preserve the pagination page, selection cri
 
 ### NAV-042: Currency dependencies of main data and rows
 
-Declare currency dependency separately for the main page data and each list or tab's row data. Main data is dependent when its server-provided values vary with the selected currency. Rows are dependent when their server-provided values, ordering, or membership can vary with that currency.
+Declare currency dependency separately for the main page data and for list or tab rows loaded through row request parameters. Main data is dependent when its server-provided values vary with the selected currency. Rows are dependent when their server-provided values, ordering, or membership can vary with that currency.
+
+Rows embedded in the main response share its request. Declare the main request currency-dependent if any embedded server value, ordering, or membership depends on currency. The visit then compares the local rows under NAV-036.
 
 Blocks rows are independent. Epochs list rows include a currency-specific exchange rate and are dependent. An individual epoch has a dependent exchange rate in its main data, while the rows of its Blocks tab are independent; changing currency refreshes only the main data and retains the expanded list.
 

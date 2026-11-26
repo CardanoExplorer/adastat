@@ -108,10 +108,11 @@ export const prepareBlock = (visit: PageVisit, route: RouteLocationNormalizedLoa
     point: `blocks/${route.params.id}`,
     currency: false,
     stopRefreshingWhen: stopBlockRefresh,
-    localTables: {
+    localRows: {
       transactions: {
         identity: (data) => (data as BlockItemData).hash,
         rows: (data) => (data as BlockItemData).transactions.rows,
+        compareFields: ['hash', 'amount', 'token'] satisfies (keyof BlockTransactionRow)[],
         sorting: { scope: 'blocks.transactions', keyMap: blockTransactionSortKeyMap, sortRows: sortBlockTransactions },
       },
     },
