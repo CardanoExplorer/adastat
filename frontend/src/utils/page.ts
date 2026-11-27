@@ -911,6 +911,9 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       }
     },
     refresh,
+    get hasPageRequest() {
+      return mainRequest !== undefined || listRequest !== undefined
+    },
     get currency() {
       return mainRequest
         ? { main: mainRequest.currency, rows: getRowsRequest()?.currency.rows ?? false }

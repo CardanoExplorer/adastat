@@ -290,6 +290,14 @@ export const prepareNavigation = async (
     // reveals the new context, including when a dictionary is still loading.
     displayedPageState.value = { ...visit.state }
   }
+  const preparePageData = async () => {
+    const state = await to.meta.prepareData?.(visit, to)
+    // A data preparer can resolve invalid pagination locally, before registering a page request.
+    if (!to.meta.prepareData || (prepareIndicators && !visit.hasPageRequest)) {
+      await prepareSocketTip(controller.signal)
+    }
+    return state
+  }
   const preparePage = async (): Promise<PreparedPage> => {
     let errorKind: LoadError['kind'] = 'page'
     try {
@@ -307,8 +315,7 @@ export const prepareNavigation = async (
           throw error
         }),
         to.meta.preparePage?.(),
-        to.meta.prepareData?.(visit, to),
-        to.meta.prepareData ? undefined : prepareSocketTip(controller.signal),
+        preparePageData(),
       ])
 
       if (generation === currentGeneration) {

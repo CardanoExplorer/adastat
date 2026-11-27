@@ -249,6 +249,8 @@ An explicit currency change opens or reconnects WebSocket for the new currency. 
 
 Use the same initial-`tip` operation when initial entry or another transition needs global indicators and makes no HTTP request that supplies them. Use WebSocket alone for this purpose, without a dashboard request or HTTP fallback. Keep the connection for subsequent updates while the application is active.
 
+Invalid pagination detected before a page request follows this rule. Wait for the `tip` alongside view and dictionary loading. When the page API returns a 404, reveal the error as soon as the view and dictionary are ready.
+
 Limit the total foreground wait for connection establishment and the initial `tip` to five seconds from the start of the operation. Establishing the connection does not restart this deadline. On failure or timeout, finish preparation with skeletons for unavailable global indicators under NAV-008 and remove the loading overlay once the page's own content is ready to display. If Synced has never been initialized, display its dash under NAV-038; otherwise retain its existing timestamp. A failed attempt does not reset Synced. A currency change on an already displayed currency-independent page has no foreground wait or overlay; skeletons cover only the unavailable indicators while WS reconnects.
 
 While the application is active, retry failed connections in the background at five-second intervals without blocking the displayed page. The first accepted current-currency `tip` completes this preparation and updates the indicators under NAV-015; further messages follow the same subscription-context and WS-height rules. Inactivity may suspend the connection and retry attempts.
