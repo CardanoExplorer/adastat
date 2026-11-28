@@ -4,7 +4,7 @@
     id="page"
     :inert="isPreparing || modal !== undefined"
     :aria-busy="isPreparing"
-    class="mx-auto flex min-h-dvh max-w-480 flex-col"
+    class="mx-auto flex min-h-dvh max-w-480 flex-col [--app-header-height:--spacing(11)] sm:[--app-header-height:--spacing(16)] md:[--app-header-height:--spacing(20)]"
     :class="{ 'pb-20 lg:pb-0': !loadError, '**:outline-none': pointerFocus }"
     @pointerdown.capture="pointerFocus = true">
     <header v-if="!loadError" class="sticky top-0 z-70 mb-1 lg:m-0">
@@ -18,7 +18,7 @@
           class="hidden aspect-4/1 bg-radial-[farthest-side_at_0_0] from-fuchsia-100/80 to-sky-50 sm:block dark:from-sky-950/80 dark:to-gray-900" />
       </div>
 
-      <div class="relative flex h-11 items-center px-2 sm:h-16 sm:px-4 md:h-20 md:px-5 lg:px-10">
+      <div class="relative flex h-(--app-header-height) items-center px-2 sm:px-4 md:px-5 lg:px-10">
         <div class="flex min-w-fit pl-2 sm:p-0 md:w-50 lg:w-60">
           <PageLink :to="{ name: 'dashboard' }" title="AdaStat Cardano Explorer" class="shrink-0 rounded">
             <img :src="logoLight" alt="AdaStat Cardano Explorer" class="h-6 sm:h-8 dark:hidden" />

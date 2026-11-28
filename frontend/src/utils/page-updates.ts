@@ -22,7 +22,10 @@ const canReplaceRows = (state: PageState) => {
   }
   const rect = firstRecord.getBoundingClientRect()
   const header = document.querySelector('#page > header')?.getBoundingClientRect()
-  const tableHeader = firstRecord.closest('table')?.querySelector('[data-table-header]')?.getBoundingClientRect()
+  const tableHeader = firstRecord
+    .closest('[data-table-list]')
+    ?.querySelector('[data-table-header]')
+    ?.getBoundingClientRect()
   const top = Math.max(0, header?.bottom ?? 0, tableHeader?.bottom ?? 0)
   if (
     rect.height <= 0 ||

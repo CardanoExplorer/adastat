@@ -27,7 +27,7 @@ export type ScrollEnvironment = {
 
 const resolveTarget = (target: ScrollTarget): ScrollPosition => {
   const anchor = document.querySelector(
-    target.tabBarTop === undefined ? 'main [data-table-header]' : 'main [data-tab-bar]'
+    target.tabBarTop === undefined ? 'main [data-table-header-anchor]' : 'main [data-tab-bar]'
   )
   const anchorTop = target.tabBarTop ?? target.tableHeaderTop
   const top =
@@ -39,7 +39,7 @@ const browserEnvironment: ScrollEnvironment = {
   readPosition: () => ({ left: window.scrollX, top: window.scrollY }),
   captureAnchor: (kind) => {
     const target: ScrollTarget = { left: window.scrollX, top: window.scrollY }
-    const anchor = document.querySelector(kind === 'table' ? 'main [data-table-header]' : 'main [data-tab-bar]')
+    const anchor = document.querySelector(kind === 'table' ? 'main [data-table-header-anchor]' : 'main [data-tab-bar]')
     if (anchor) {
       if (kind === 'table') {
         const headerBottom = document.querySelector('#page > header')?.getBoundingClientRect().bottom ?? 0

@@ -369,7 +369,9 @@ Language-only changes, and currency changes that retain independent rows or refr
 
 When switching tabs, preserve the tab bar's vertical position in the viewport where the new content height allows it. When changing sorting, filters, or page size, preserve the visible table header's vertical position in the viewport.
 
-If a non-sticky table header has already scrolled above the visible area, bring the beginning of the table below the application header after the replacement is rendered. This also covers the current Blocks table, whose header is not yet sticky.
+In `DataList`, use native CSS sticky positioning to pin the column headers directly below the application header throughout vertical scrolling. Size the header tracks from the table's own column headers and synchronize horizontal scrolling in either direction. Keep the first column pinned and keyboard-focused row controls visible below both headers. The column headers scroll away with the end of the table.
+
+If a non-sticky table header has already scrolled above the visible area, bring the beginning of the table below the application header after the replacement is rendered.
 
 If the header was sticky and old rows were scrolled beneath it, position the new table at the sticky activation boundary: keep the header at the same viewport position with the first new row immediately below it. Do not retain a scroll depth that hides the first new rows beneath the header.
 
