@@ -241,6 +241,21 @@
     text-underline-offset: 0.125rem;
   }
 
+  html:has(#page > header) {
+    --page-scroll-padding-top: calc(var(--app-header-height) + var(--table-header-overlap, 0px));
+    scroll-padding-top: var(--page-scroll-padding-top);
+  }
+
+  /* Tabbing across a sticky header should keep the rows beneath it in place. */
+  #page > header :focus {
+    scroll-margin-top: calc(0px - var(--page-scroll-padding-top));
+  }
+
+  [data-table-header]:focus,
+  [data-table-header] :focus {
+    scroll-margin-top: calc(0px - var(--table-header-overlap, 0px));
+  }
+
   body {
     @apply bg-sky-50 text-slate-950 dark:bg-gray-900 dark:text-gray-100;
   }

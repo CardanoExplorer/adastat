@@ -66,30 +66,51 @@ const waitForRender = async (signal: AbortSignal) => {
 }
 
 export const initializePageUpdates = () => {
+  const rootStyle = document.documentElement.style
+  let appHeader: Element | null = null
+  let tableHeaders: Element[] = []
+  const updateTableHeaderOverlap = () => {
+    let overlap = 0
+    if (appHeader && tableHeaders.length) {
+      const appBottom = appHeader.getBoundingClientRect().bottom
+      for (const header of tableHeaders) {
+        const rect = header.getBoundingClientRect()
+        if (rect.top <= appBottom) {
+          overlap = Math.max(overlap, rect.bottom - appBottom)
+        }
+      }
+    }
+    const value = overlap ? `${overlap}px` : ''
+    if (rootStyle.getPropertyValue('--table-header-overlap') !== value) {
+      rootStyle.setProperty('--table-header-overlap', value)
+    }
+  }
+
   let frame: number | undefined
-  const applyPending = () => {
+  let checkPendingRows = false
+  const checkVisibility = () => {
     frame = undefined
+    updateTableHeaderOverlap()
     const state = displayedPageState.value
-    if (state) {
+    if (checkPendingRows && state) {
       applyPendingPageRows(state, () => canReplaceRows(state))
     }
   }
-  const scheduleVisibilityCheck = () => {
-    if (!isModalOpen.value && frame === undefined) {
-      frame = requestAnimationFrame(applyPending)
+  const queueVisibilityCheck = (checkRows: boolean) => {
+    checkPendingRows = checkRows
+    if (frame === undefined) {
+      frame = requestAnimationFrame(checkVisibility)
     }
   }
+  const scheduleVisibilityCheck = () => queueVisibilityCheck(!isModalOpen.value)
   const stopModal = watch(
     isModalOpen,
     (open) => {
-      if (frame !== undefined) {
-        cancelAnimationFrame(frame)
-        frame = undefined
-      }
+      // The scroll lock can move a sticky header. Closing alone must not apply pending rows.
+      queueVisibilityCheck(false)
       if (open) {
         pausePageUpdates()
       }
-      // Closing alone neither requests data nor applies a previously pending portion.
     },
     { flush: 'sync' }
   )
@@ -99,13 +120,18 @@ export const initializePageUpdates = () => {
       displayedPageState,
       isPreparing,
       loadError,
+      () => displayedPageState.value?.tab,
       () => displayedPageState.value?.rows,
       () => displayedPageState.value?.errorCode,
     ],
     () => {
       resizeObserver.disconnect()
-      for (const element of document.querySelectorAll('#page > header, main, main [data-table-header]')) {
-        resizeObserver.observe(element)
+      appHeader = document.querySelector('#page > header')
+      tableHeaders = Array.from(document.querySelectorAll('main [data-table-header]'))
+      for (const element of [appHeader, document.querySelector('main'), ...tableHeaders]) {
+        if (element) {
+          resizeObserver.observe(element)
+        }
       }
       // completeNavigation restores the destination's saved scroll before clearing
       // isPreparing. Never measure the temporary layout underneath its overlay.
@@ -136,6 +162,7 @@ export const initializePageUpdates = () => {
     if (frame !== undefined) {
       cancelAnimationFrame(frame)
     }
+    rootStyle.removeProperty('--table-header-overlap')
     window.removeEventListener('scroll', scheduleVisibilityCheck, true)
     window.removeEventListener('resize', scheduleVisibilityCheck)
   }

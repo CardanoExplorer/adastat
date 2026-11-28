@@ -4,7 +4,7 @@
     id="page"
     :inert="isPreparing || modal !== undefined"
     :aria-busy="isPreparing"
-    class="mx-auto flex min-h-dvh max-w-480 flex-col [--app-header-height:--spacing(11)] sm:[--app-header-height:--spacing(16)] md:[--app-header-height:--spacing(20)]"
+    class="mx-auto flex min-h-dvh max-w-480 flex-col"
     :class="{ 'pb-20 lg:pb-0': !loadError, '**:outline-none': pointerFocus }"
     @pointerdown.capture="pointerFocus = true">
     <header v-if="!loadError" class="sticky top-0 z-70 mb-1 lg:m-0">

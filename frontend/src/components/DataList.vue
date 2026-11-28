@@ -85,7 +85,8 @@
               </th>
             </tr>
           </thead>
-          <tbody class="**:focus-visible:scroll-mt-[calc(var(--app-header-height)+var(--table-header-height)+0.5rem)]">
+          <tbody
+            class="**:focus-visible:scroll-mt-[calc(var(--table-header-height)-var(--table-header-overlap,0px)+0.5rem)]">
             <tr
               v-for="(row, rowIndex) of rows"
               :key="uniqueKey(row)"
