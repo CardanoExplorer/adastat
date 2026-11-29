@@ -1,14 +1,21 @@
 import { nextTick } from 'vue'
 
-export type ScrollPosition = { left: number; top: number }
-export type ScrollTarget = ScrollPosition & { tableHeaderTop?: number; tabBarTop?: number }
+import { type TableControlPosition, displayedTable } from '../utils/table-scroll.ts'
+
+export type ScrollPosition = { left: number; top: number; tableLeft?: number }
+export type ScrollTarget = ScrollPosition & {
+  tableHeaderTop?: number
+  tabBarTop?: number
+  control?: TableControlPosition
+}
 export type ScrollBehavior = 'top' | 'history' | 'preserve' | 'table' | 'tab'
+type Display = 'page' | 'page-error' | 'frontend-error'
 type ScrollOwner = { isCurrent: () => boolean }
 type ScrollEntry<State> = { state: State; position: number; target: ScrollTarget }
 type DeferredScroll<State> = {
   state: State
   target: ScrollTarget
-  kind: 'rows' | 'selection'
+  kind: 'tab' | 'selection'
   ready: boolean
   owner?: ScrollOwner
   originPosition?: number
@@ -19,10 +26,31 @@ export type ScrollEnvironment = {
   readPosition: () => ScrollPosition
   captureAnchor: (anchor: 'table' | 'tab') => ScrollTarget
   resolveTarget: (target: ScrollTarget) => ScrollPosition
-  applyPosition: (position: ScrollPosition) => void
+  applyPosition: (position: ScrollPosition, control?: TableControlPosition) => void
   readStored: (key: string) => string | null
   writeStored: (key: string, value: string) => void
   afterRender: () => Promise<unknown>
+}
+
+const origin: ScrollPosition = { left: 0, top: 0, tableLeft: 0 }
+
+const numericPosition = (value: unknown): ScrollPosition | undefined => {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'left' in value &&
+    typeof value.left === 'number' &&
+    Number.isFinite(value.left) &&
+    'top' in value &&
+    typeof value.top === 'number' &&
+    Number.isFinite(value.top)
+  ) {
+    const position: ScrollPosition = { left: value.left, top: value.top }
+    if ('tableLeft' in value && typeof value.tableLeft === 'number' && Number.isFinite(value.tableLeft)) {
+      position.tableLeft = value.tableLeft
+    }
+    return position
+  }
 }
 
 const resolveTarget = (target: ScrollTarget): ScrollPosition => {
@@ -32,11 +60,11 @@ const resolveTarget = (target: ScrollTarget): ScrollPosition => {
   const anchorTop = target.tabBarTop ?? target.tableHeaderTop
   const top =
     anchorTop !== undefined && anchor ? window.scrollY + anchor.getBoundingClientRect().top - anchorTop : target.top
-  return { left: target.left, top: Math.max(0, top) }
+  return { left: target.left, top: Math.max(0, top), tableLeft: target.tableLeft }
 }
 
 const browserEnvironment: ScrollEnvironment = {
-  readPosition: () => ({ left: window.scrollX, top: window.scrollY }),
+  readPosition: () => ({ left: window.scrollX, top: window.scrollY, tableLeft: displayedTable()?.region.scrollLeft }),
   captureAnchor: (kind) => {
     const target: ScrollTarget = { left: window.scrollX, top: window.scrollY }
     const anchor = document.querySelector(kind === 'table' ? 'main [data-table-header-anchor]' : 'main [data-tab-bar]')
@@ -52,23 +80,31 @@ const browserEnvironment: ScrollEnvironment = {
     return target
   },
   resolveTarget,
-  applyPosition: (position) => window.scrollTo({ ...position, behavior: 'instant' }),
+  applyPosition: ({ left, top, tableLeft }, control) => {
+    window.scrollTo({ left, top, behavior: 'instant' })
+    const table = displayedTable()
+    if (tableLeft !== undefined) {
+      table?.scrollTo(tableLeft)
+    }
+    if (control) {
+      table?.layout(control)
+    }
+  },
   readStored: (key) => sessionStorage.getItem(key),
   writeStored: (key, value) => sessionStorage.setItem(key, value),
   afterRender: () => nextTick(),
 }
 
 export const createScrollController = <State>(environment: ScrollEnvironment = browserEnvironment) => {
-  const savedTargets = new Map<number, ScrollTarget>()
+  const savedPositions = new Map<number, ScrollPosition>()
   let entry: ScrollEntry<State> | undefined
   let displayedPosition: number | undefined
-  let layout: 'preparing' | 'ready' | 'error' = 'preparing'
-  // One deferred effect owns row/selection scrolling. Page reveal may temporarily
-  // apply the entry target before rows arrive, without completing that effect.
+  let layout: 'preparing' | 'history' | 'preserving-error' | 'ready' | 'page-error' | 'frontend-error' = 'preparing'
   let deferred: DeferredScroll<State> | undefined
 
-  const save = (position: number, target: ScrollTarget) => {
-    savedTargets.set(position, target)
+  const save = (position: number, { left, top, tableLeft }: ScrollPosition) => {
+    const target = { left, top, tableLeft }
+    savedPositions.set(position, target)
     try {
       environment.writeStored(`navigation.scroll.${position}`, JSON.stringify(target))
     } catch {
@@ -76,31 +112,15 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
     }
   }
 
-  const read = (position: number): ScrollTarget | undefined => {
-    const cached = savedTargets.get(position)
+  const read = (position: number): ScrollPosition | undefined => {
+    const cached = savedPositions.get(position)
     if (cached) {
       return cached
     }
     try {
-      const stored: unknown = JSON.parse(environment.readStored(`navigation.scroll.${position}`) ?? 'null')
-      if (
-        typeof stored === 'object' &&
-        stored !== null &&
-        'left' in stored &&
-        typeof stored.left === 'number' &&
-        Number.isFinite(stored.left) &&
-        'top' in stored &&
-        typeof stored.top === 'number' &&
-        Number.isFinite(stored.top)
-      ) {
-        const target: ScrollTarget = { left: stored.left, top: stored.top }
-        for (const key of ['tableHeaderTop', 'tabBarTop'] as const) {
-          const value: unknown = Reflect.get(stored, key)
-          if (typeof value === 'number' && Number.isFinite(value)) {
-            target[key] = value
-          }
-        }
-        savedTargets.set(position, target)
+      const target = numericPosition(JSON.parse(environment.readStored(`navigation.scroll.${position}`) ?? 'null'))
+      if (target) {
+        savedPositions.set(position, target)
         return target
       }
     } catch {
@@ -117,34 +137,58 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
 
   const canCapture = () => {
     const effect = currentEffect()
-    // Retained rows remain interactive during an unfinished selection. A history
-    // or tab restoration, and an accepted selection awaiting layout, keep their target.
+    // Retained rows remain interactive during an unfinished selection.
     return layout === 'ready' && (!effect || (effect.kind === 'selection' && !effect.ready))
   }
 
   const saveEffect = (effect: DeferredScroll<State>, target: ScrollTarget) => {
     if (entry?.state === effect.state) {
       entry.target = target
-      save(entry.position, target)
+      const position = { ...target, tableLeft: target.tableLeft ?? environment.readPosition().tableLeft }
+      save(entry.position, position)
       if (effect.originPosition !== undefined && effect.originPosition !== entry.position) {
-        save(effect.originPosition, target)
+        save(effect.originPosition, position)
       }
     }
   }
 
   const apply = (expected?: DeferredScroll<State>) => {
-    if (entry && layout === 'ready') {
-      const effect = currentEffect()
-      if ((!expected || expected === effect) && (effect?.ready || !expected)) {
-        const position = environment.resolveTarget(effect?.ready ? effect.target : entry.target)
-        environment.applyPosition(position)
-        if (effect?.ready) {
-          saveEffect(effect, position)
-          deferred = undefined
-        } else {
-          save(entry.position, position)
-        }
+    if (!entry || layout !== 'ready') {
+      return
+    }
+    const effect = currentEffect()
+    if (expected && (expected !== effect || !expected.ready)) {
+      return
+    }
+    const target = effect?.ready ? effect.target : entry.target
+    environment.applyPosition(environment.resolveTarget(target), target.control)
+    const position = environment.readPosition()
+    if (effect?.ready) {
+      saveEffect(effect, position)
+      deferred = undefined
+    } else {
+      if (!effect) {
+        entry.target = position
       }
+      save(entry.position, position)
+    }
+    return target.control?.focused ? target.control.key : undefined
+  }
+
+  const showError = (display: 'page-error' | 'frontend-error') => {
+    if (entry) {
+      // Translating an already displayed API error preserves its own reading position.
+      const target = layout === 'preserving-error' && display === 'page-error' ? entry.target : origin
+      if (deferred) {
+        saveEffect(deferred, origin)
+        deferred = undefined
+      }
+      entry.target = origin
+      save(entry.position, origin)
+      if (layout !== display) {
+        environment.applyPosition(target)
+      }
+      layout = display
     }
   }
 
@@ -156,30 +200,35 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
         save(displayedPosition, observed)
       }
       if (behavior === 'history') {
-        return read(position) ?? (browserFallback || { left: 0, top: 0 })
+        return read(position) ?? numericPosition(browserFallback) ?? origin
       }
       if (behavior === 'preserve') {
-        return capture && displayedPosition === position ? observed : (entry?.target ?? { left: 0, top: 0 })
+        return (capture || layout === 'page-error') && displayedPosition === position
+          ? observed
+          : (entry?.target ?? origin)
       }
       if (behavior === 'table' || behavior === 'tab') {
         return environment.captureAnchor(behavior)
       }
-      return { left: 0, top: 0 }
+      return origin
     },
     begin(next: ScrollEntry<State>, mode: 'page' | 'history' | 'preserve' | 'tab') {
-      const previous = currentEffect()
-      entry = { ...next }
-      if (mode === 'history' || mode === 'tab') {
-        deferred = { state: next.state, target: next.target, kind: 'rows', ready: false }
-      } else {
-        deferred = mode === 'preserve' && previous?.state === next.state ? previous : undefined
+      const sameVisit = mode === 'preserve' && entry?.state === next.state
+      if (!sameVisit) {
+        deferred = undefined
       }
+      entry = { ...next }
       if (mode === 'tab') {
+        deferred = { state: next.state, target: next.target, kind: 'tab', ready: false }
         displayedPosition = next.position
+      } else if (mode === 'history' || (sameVisit && layout === 'history')) {
+        layout = 'history'
+      } else if (sameVisit && (layout === 'page-error' || layout === 'preserving-error')) {
+        layout = 'preserving-error'
       } else {
         layout = 'preparing'
       }
-      save(next.position, next.target)
+      save(next.position, layout === 'preserving-error' ? origin : next.target)
     },
     moveEntry(position: number) {
       if (entry) {
@@ -187,20 +236,37 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
           entry.target = environment.readPosition()
         }
         entry.position = position
-        save(position, entry.target)
-        if (layout !== 'preparing') {
+        save(position, layout === 'preserving-error' ? origin : entry.target)
+        if (layout === 'ready' || layout === 'page-error' || layout === 'frontend-error') {
           displayedPosition = position
         }
       }
     },
-    rendered(error: boolean) {
+    rendered(display: Display, canRestoreHistory: boolean) {
       if (entry) {
         displayedPosition = entry.position
-        layout = error ? 'error' : 'ready'
-        if (error) {
-          environment.applyPosition({ left: 0, top: 0 })
-        } else {
-          apply()
+        if (display !== 'page') {
+          showError(display)
+          return
+        }
+        if (layout === 'history') {
+          const complete = entry.target.tableLeft !== undefined || environment.readPosition().tableLeft === undefined
+          if (!canRestoreHistory || !complete) {
+            entry.target = origin
+          }
+        } else if (layout === 'preserving-error') {
+          entry.target = origin
+        }
+        layout = 'ready'
+        return apply()
+      }
+    },
+    pageErrorChanged(state: State, failed: boolean) {
+      if (entry?.state === state) {
+        if (failed && layout === 'ready') {
+          showError('page-error')
+        } else if (!failed && layout === 'page-error') {
+          layout = 'ready'
         }
       }
     },
@@ -213,16 +279,18 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
         originPosition: displayedPosition,
       }
       deferred = effect
-      const owner = await load()
-      if (deferred === effect) {
-        if (owner?.isCurrent() && entry?.state === state) {
+      try {
+        const owner = await load()
+        if (deferred === effect && owner?.isCurrent() && entry?.state === state) {
           effect.owner = owner
           effect.ready = true
-          // Accepted results retain their target even behind a frontend error.
+          // A modal can move the entry while the accepted result waits for layout.
           saveEffect(effect, effect.target)
           await environment.afterRender()
           apply(effect)
-        } else {
+        }
+      } finally {
+        if (deferred === effect && !effect.ready) {
           deferred = undefined
         }
       }
@@ -230,7 +298,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
     async prepareRows(state: State, load: () => Promise<unknown>) {
       const effect = currentEffect()
       const attempt = Symbol()
-      if (effect?.kind === 'rows' && effect.state === state) {
+      if (effect?.kind === 'tab' && effect.state === state) {
         effect.attempt = attempt
         effect.ready = false
       }

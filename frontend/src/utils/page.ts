@@ -911,6 +911,18 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       }
     },
     refresh,
+    get canRestoreHistoryScroll() {
+      const previous = pageSnapshots.get(id)
+      if (state.errorCode !== undefined || state.loadingTab !== undefined || (previous && previous.tab !== state.tab)) {
+        return false
+      }
+      if (listRequest || getTabRowsSettings(state.tab) || getLocalRows(state.tab)) {
+        // The previous displayed snapshot is still retained until this visit is revealed.
+        return state.rows !== undefined && state.rows === previous?.rows && previous.errorCode === undefined
+      }
+      // Main data also resolves an unavailable requested tab to its finished "Tab not found" panel.
+      return true
+    },
     get hasPageRequest() {
       return mainRequest !== undefined || listRequest !== undefined
     },

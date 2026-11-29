@@ -32,6 +32,7 @@ import {
 } from '@/utils/page'
 import { type TabSettings, getActiveTabOrder, limitList, reorderTabs, selectLimit } from '@/utils/settings'
 import { displayPreparedTip, prepareSocketTip } from '@/utils/socket'
+import { displayedTable } from '@/utils/table-scroll'
 import type { VoteResult, VoteSelection } from '@/utils/votes'
 
 declare module 'vue-router' {
@@ -50,6 +51,7 @@ export type NavigationContext = {
   intent: NavigationIntent
   scroll: ScrollTarget
   operationId?: number
+  sortKey?: string
   vote?: VoteSelection
 }
 export type NavigationResult = 'ready' | 'cancelled'
@@ -90,10 +92,20 @@ let pending: PendingNavigation | undefined
 const scroll = createScrollController<PageState>()
 let nextOperationId = 0
 const navigationOperations = new Map<number, (result: NavigationResult) => void>()
+let stopWatchingErrors: (() => void) | undefined
 
 // Supply the router before installation starts the first navigation.
 export const initializeNavigation = (instance: Router) => {
   router = instance
+  stopWatchingErrors = watch(
+    [displayedPageState, () => displayedPageState.value?.errorCode],
+    ([state, error], [previous, previousError]) => {
+      if (state && state === previous && error !== previousError) {
+        scroll.pageErrorChanged(state, error !== undefined)
+      }
+    },
+    { flush: 'post' }
+  )
 }
 
 export const trackNavigation = (
@@ -157,12 +169,24 @@ export const completeNavigation = async (to: RouteLocationNormalizedLoaded) => {
   if (isPreparing.value && navigation?.route === to && displayedRoute.value === to) {
     // Restore the scrollbar's layout before scrolling, while the overlay still blocks the page.
     isScrollLocked.value = false
+    const display = loadError.value
+      ? 'frontend-error'
+      : document.querySelector('main [data-page-error]')
+        ? 'page-error'
+        : 'page'
+    const focusKey = scroll.rendered(display, navigation.visit.canRestoreHistoryScroll)
     if (!loadError.value) {
       retainPageVisit(navigation.visit.id)
     }
-    scroll.rendered(loadError.value !== undefined)
     initialNavigation = false
     isPreparing.value = false
+    if (focusKey) {
+      // The newly mounted header becomes focusable once Vue removes inert.
+      await nextTick()
+      if (pending === navigation) {
+        displayedTable()?.focusControl(focusKey)
+      }
+    }
     if (navigation.operationId !== undefined) {
       navigationOperations.get(navigation.operationId)?.('ready')
     }
@@ -233,7 +257,7 @@ export const prepareNavigation = async (
   const position = history.state.position as number
   const modal = readModal(history.state.modal)
   activeModal.value = modal
-  const { scroll: target, vote, ...transition } = context
+  const { scroll: target, sortKey, vote, ...transition } = context
 
   if (context.intent === 'tab' && to.meta.tabs && pending?.visit.id === pageStateId && displayedPageState.value) {
     const navigation = { ...pending, ...transition, route: to, position, modal, operationId: context.operationId }
@@ -276,6 +300,12 @@ export const prepareNavigation = async (
   preparation?.abort()
   const controller = new AbortController()
   preparation = controller
+  if (context.intent === 'selection') {
+    // This page-1 reset will replace the table. Measure it before the overlay takes focus.
+    const table = displayedTable()
+    target.tableLeft = table?.region.scrollLeft
+    target.control = table?.captureControl(sortKey)
+  }
   isPreparing.value = true
   isScrollLocked.value = true
   const locale = activeLocale.value
@@ -283,7 +313,7 @@ export const prepareNavigation = async (
   const preserveScroll = context.intent === 'language' || (context.intent === 'currency' && !visit.currency?.rows)
   scroll.begin(
     { state: visit.state, position, target },
-    context.intent === 'history' && to.meta.tabs ? 'history' : preserveScroll ? 'preserve' : 'page'
+    context.intent === 'history' ? 'history' : preserveScroll ? 'preserve' : 'page'
   )
   if (context.intent === 'currency' && displayedPageState.value === visit.state) {
     // Keep the covered page's values and currency labels together until preparation
@@ -357,6 +387,7 @@ export const stopNavigation = () => {
   preparation?.abort()
   preparation = undefined
   pending = undefined
+  stopWatchingErrors?.()
   scroll.stop()
   for (const finish of navigationOperations.values()) {
     finish('cancelled')
@@ -512,14 +543,15 @@ const changeSelection = async (state: PageState, selection: PageSelection) => {
   const route = displayedRoute.value
   if (!route.meta.tabs && Number(route.query.page ?? 1) > 1) {
     // The reset creates a new visit; the source retains its previous selection.
-    const history = router.options.history
+    const navigation = captureNavigation('selection', router.options.history)
+    const sortKey = 'sorting' in selection ? selection.sorting.key : undefined
     await trackNavigation((operationId) =>
       router.push({
         name: route.name!,
         params: route.params,
         query: { ...route.query, page: undefined },
         hash: route.hash,
-        state: { navigation: { ...captureNavigation('selection', history), operationId } },
+        state: { navigation: { ...navigation, sortKey, operationId } },
       })
     )
   } else {

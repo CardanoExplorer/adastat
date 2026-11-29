@@ -31,8 +31,7 @@
         role="group"
         :aria-label="t(caption)"
         tabindex="0"
-        class="sticky top-(--app-header-height) z-5 col-start-1 row-start-1 mt-3 min-w-0 scrollbar-none self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 focus-visible:*:relative focus-visible:*:-z-1 dark:focus-visible:outline-cyan-400 print:hidden"
-        @scroll.passive="syncScroll($event, tableRegion)">
+        class="sticky top-(--app-header-height) z-5 col-start-1 row-start-1 mt-3 min-w-0 scrollbar-none self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 focus-visible:*:relative focus-visible:*:-z-1 dark:focus-visible:outline-cyan-400 print:hidden">
         <!-- Keep the pinned first column below the strip's inset keyboard focus outline. -->
         <div ref="headerRow" class="grid w-max auto-cols-max grid-flow-col select-none">
           <div
@@ -54,9 +53,9 @@
       </div>
       <div
         ref="tableRegion"
+        data-table-scroll
         tabindex="-1"
-        class="col-start-1 row-start-1 min-w-0 scrollbar-thin self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2"
-        @scroll.passive="syncScroll($event, headerRegion)">
+        class="col-start-1 row-start-1 min-w-0 scrollbar-thin self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2">
         <table class="w-full border-separate border-spacing-y-1 pt-2 font-alt text-sm font-light whitespace-nowrap">
           <caption class="sr-only">
             {{
@@ -116,17 +115,18 @@
 </template>
 
 <script setup lang="ts" generic="Row">
-import { computed, useId, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUpdate, onMounted, onUnmounted, onUpdated, useId, useTemplateRef, watch } from 'vue'
 
 import CloseIcon from '@/assets/icons/close.svg?component'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { type I18nKey, displayedLocale, t } from '@/i18n'
 import type { SortDir } from '@/utils/settings'
+import { bindTableScroll } from '@/utils/table-scroll'
 
 import DataListHeaderCell, { type DataListColumn } from '@/components/DataListHeaderCell.vue'
 
-const { cols } = defineProps<{
+const { cols, sortKey } = defineProps<{
   caption: I18nKey
   cols: DataListColumn[]
   rows: Row[]
@@ -149,61 +149,24 @@ const headerRegion = useTemplateRef('headerRegion')
 const headerRow = useTemplateRef('headerRow')
 const sizingRow = useTemplateRef('sizingRow')
 
-const pendingScrollLeft = new WeakMap<HTMLElement, number>()
-const setScrollLeft = (target: HTMLElement, left: number) => {
-  if (target.scrollLeft !== left) {
-    target.scrollLeft = left
-    pendingScrollLeft.set(target, target.scrollLeft)
-  }
-}
-
-const syncScroll = (event: Event, other: HTMLElement | null) => {
-  const source = event.currentTarget as HTMLElement,
-    left = source.scrollLeft,
-    pending = pendingScrollLeft.get(source)
-  pendingScrollLeft.delete(source)
-  // A scroll event from our own write can arrive after the user's gesture has moved on.
-  if (other && left !== pending) {
-    setScrollLeft(other, left)
-  }
-}
-
+let tableScroll: ReturnType<typeof bindTableScroll> | undefined
+onMounted(() => {
+  tableScroll = bindTableScroll(
+    tableRegion.value!,
+    headerRegion.value!,
+    headerRow.value!,
+    sizingRow.value!,
+    () => sortKey
+  )
+})
+onBeforeUpdate(() => tableScroll?.beforeUpdate())
+onUpdated(() => tableScroll?.afterUpdate())
 watch(
-  [sizingRow, () => cols.map((col) => col.id)],
-  ([row, ids], _previous, onCleanup) => {
-    const grid = headerRow.value,
-      strip = headerRegion.value,
-      region = tableRegion.value
-    if (row && grid && strip && region) {
-      // Only the native table participates in column sizing, including when it has no rows.
-      const widths = new Map<string, number>()
-      const observer = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          if (entry.target === region) {
-            // The sticky strip stops at the table, above its horizontal scrollbar.
-            strip.style.marginBottom = `${entry.borderBoxSize[0]!.blockSize - entry.contentBoxSize[0]!.blockSize}px`
-          } else {
-            const cell = entry.target as HTMLTableCellElement
-            widths.set(ids[cell.cellIndex]!, entry.borderBoxSize[0]!.inlineSize)
-          }
-        }
-        if (widths.size === ids.length) {
-          const tracks = ids.map((key) => `${widths.get(key)}px`)
-          grid.style.gridTemplateColumns = tracks.join(' ')
-          // Keyboard focus in the scrolled header must clear the pinned first column.
-          strip.style.scrollPaddingLeft = tracks[0] ?? ''
-          setScrollLeft(strip, region.scrollLeft)
-        }
-      })
-      for (const cell of row.cells) {
-        observer.observe(cell, { box: 'border-box' })
-      }
-      observer.observe(region, { box: 'border-box' })
-      onCleanup(() => observer.disconnect())
-    }
-  },
+  () => cols.map((col) => col.id),
+  () => tableScroll?.observeColumns(),
   { flush: 'post' }
 )
+onUnmounted(() => tableScroll?.stop())
 
 const clearFilter = (key: string) => {
   // The chip disappears immediately; keep keyboard focus on its surviving control.

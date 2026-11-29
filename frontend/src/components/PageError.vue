@@ -1,5 +1,6 @@
 <template>
   <div
+    :data-page-error="fullPage && code !== undefined ? '' : undefined"
     :role="code === undefined ? 'status' : 'alert'"
     :class="code !== undefined && (fullPage ? 'py-10' : 'mt-4 text-sm')">
     <Teleport v-if="noIndex" to="head">

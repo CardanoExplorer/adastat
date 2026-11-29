@@ -6,6 +6,7 @@
       :is="sizing ? 'span' : 'button'"
       v-if="col.sort"
       :type="sizing ? undefined : 'button'"
+      :data-table-control="sizing ? undefined : `sort-${col.id}`"
       :aria-busy="col.id === sortHandling"
       class="flex items-center capitalize hover:text-slate-950 dark:hover:text-gray-100"
       @click="!sizing && emit('sort', col.id)">
@@ -23,6 +24,7 @@
       <select
         v-if="!sizing"
         :data-filter="col.filter.key"
+        :data-table-control="`filter-${col.filter.key}`"
         :value="col.filter.value"
         :aria-label="t('filters') + ': ' + t(col.name)"
         :aria-busy="filterHandling === col.filter.key || filterHandling === 'all'"
