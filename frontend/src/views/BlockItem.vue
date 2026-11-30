@@ -66,6 +66,7 @@
       @select="changeTab">
       <template #transactions>
         <DataList
+          view="block.transactions"
           :cols="cols"
           caption="transactions"
           :rows="state.rows ?? []"

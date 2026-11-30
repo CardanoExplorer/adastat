@@ -27,6 +27,7 @@
       @select="changeTab($event).catch(console.error)">
       <template v-for="item in votingTabs" :key="item.id" #[item.id]>
         <DataList
+          :view="`gov_action.${item.id}`"
           :cols="cols"
           :caption="item.id"
           :rows="rows"
@@ -95,6 +96,7 @@
       </template>
       <template #recipients>
         <DataList
+          view="gov_action.recipients"
           caption="recipients"
           :cols="recipientCols"
           :rows="state.data.withdrawal_recipients ?? []"

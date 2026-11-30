@@ -1,5 +1,6 @@
 <template>
   <DataList
+    :view="view"
     :cols="cols"
     caption="transactions"
     :rows="rows"
@@ -62,6 +63,7 @@ import { transactionSortKeyMap, type TransactionRow } from '@/utils/transactions
 import DataList from '@/components/DataList.vue'
 
 const { sortable } = defineProps<{
+  view: string
   rows: TransactionRow[]
   loading?: boolean
   sorting?: Sorting

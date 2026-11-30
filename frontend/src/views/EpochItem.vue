@@ -18,6 +18,7 @@
       @select="changeTab($event).catch(console.error)">
       <template #blocks>
         <BlockTable
+          view="epoch.blocks"
           :rows="state.tab === 'blocks' ? (state.rows ?? []) : []"
           :loading="state.isLoadingRows && state.rows === undefined && state.loadingTab === undefined"
           :sorting="state.sorting"
@@ -35,6 +36,7 @@
       </template>
       <template #transactions>
         <TransactionTable
+          view="epoch.transactions"
           :rows="state.tab === 'transactions' ? (state.rows ?? []) : []"
           :loading="state.isLoadingRows && state.rows === undefined && state.loadingTab === undefined"
           :sorting="state.sorting"

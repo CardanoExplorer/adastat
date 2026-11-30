@@ -128,6 +128,12 @@
   }
 }
 
+@property --table-column-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @theme {
   --breakpoint-*: initial;
   --breakpoint-sm: 40rem;
@@ -147,6 +153,16 @@
   --text-shadow-stroke: 1px 1px #0001, 1px -1px #0001, -1px 1px #0001, -1px -1px #0001;
   --animate-navbar-indicator: navbarIndicator 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   --animate-loadbar-indicator: loadbarIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  --animate-table-columns: tableColumns 500ms var(--ease-in-out);
+
+  @keyframes tableColumns {
+    from {
+      --table-column-progress: 1;
+    }
+    to {
+      --table-column-progress: 0;
+    }
+  }
 
   @keyframes navbarIndicator {
     0% {

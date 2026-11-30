@@ -3,11 +3,21 @@ import { type Ref, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 type Options<Id extends string> = {
   scrollContainer: Ref<HTMLElement | null>
   ids: () => readonly Id[]
+  pinnedFirst?: boolean
   onReorder: (from: Id, to: Id) => void
   reveal: (element: HTMLElement) => void
 }
 
-export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReorder, reveal }: Options<Id>) => {
+export const horizontalRevealOffset = (bounds: Pick<DOMRect, 'left' | 'right'>, left: number, right: number) =>
+  left < bounds.left ? left - bounds.left : Math.max(0, right - bounds.right)
+
+export const useDragAndDrop = <Id extends string>({
+  scrollContainer,
+  ids,
+  pinnedFirst,
+  onReorder,
+  reveal,
+}: Options<Id>) => {
   const drag = shallowRef<{ from: Id; to: Id }>()
   const expandedHandle = shallowRef<{ id: Id; element: HTMLElement }>()
   const dropZones = new Map<Id, HTMLElement>()
@@ -38,15 +48,16 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
     }
   }
 
-  const reorder = async (from: Id, to: Id, button?: HTMLElement) => {
+  const reorder = async (from: Id, to: Id, button: HTMLElement | undefined, restoreFocus = false) => {
     onReorder(from, to)
     await nextTick()
-    if (button?.isConnected) {
+    if (restoreFocus && button?.isConnected && document.activeElement !== button) {
       button.focus({ preventScroll: true })
-    }
-    const zone = dropZones.get(from)
-    if (zone) {
-      reveal(zone)
+    } else {
+      const element = button?.isConnected ? button : dropZones.get(from)
+      if (element) {
+        reveal(element)
+      }
     }
   }
 
@@ -69,7 +80,7 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
     window.removeEventListener('blur', cancelDrag)
     window.removeEventListener('keydown', cancelWithEscape)
     if (commit && selection && selection.from !== selection.to) {
-      void reorder(selection.from, selection.to)
+      void reorder(selection.from, selection.to, capturedHandle)
     }
   }
 
@@ -93,10 +104,15 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
         bounds = container.getBoundingClientRect()
       let target = from
       if (x >= bounds.left && x <= bounds.right) {
+        const first = order[0]
+        const pinnedRight =
+          pinnedFirst && first !== undefined ? dropZones.get(first)?.getBoundingClientRect().right : undefined
         order.forEach((id, index) => {
           const rect = dropZones.get(id)?.getBoundingClientRect()
           if (
             rect &&
+            // Scrolled columns underneath the pinned header cannot be drop targets.
+            (index === 0 || pinnedRight === undefined || (x > pinnedRight && rect.right > pinnedRight)) &&
             y + ghostHeight >= rect.top &&
             y <= rect.bottom &&
             ((index < from && x < rect.left + rect.width / 2) || (index > from && x > rect.left + rect.width / 2))
@@ -152,7 +168,6 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
       offsetY = y - rect.top
       const content = source.cloneNode(true) as HTMLElement,
         handleButton = handle.cloneNode(true) as HTMLElement
-      content.style.background = 'none'
       handleButton.setAttribute('data-expanded', '')
       Object.assign(handleButton.style, {
         display: 'block',
@@ -165,7 +180,7 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
       ghost.setAttribute('aria-hidden', 'true')
       ghost.inert = true
       ghost.className =
-        'pointer-events-none fixed z-90 rounded-md bg-blue-100/50 motion-safe:rotate-1 dark:bg-gray-700/50'
+        'pointer-events-none fixed z-90 rounded-md bg-blue-100/50 motion-safe:rotate-1 dark:bg-gray-700/50 [&>:first-child]:h-full [&>:first-child]:rounded-[inherit]'
       Object.assign(ghost.style, {
         left: `${rect.left}px`,
         top: `${rect.top}px`,
@@ -220,7 +235,7 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
         index = order.indexOf(id),
         target = order[index + (event.key === 'ArrowLeft' ? -1 : 1)]
       if (target !== undefined) {
-        await reorder(id, target, event.currentTarget as HTMLElement)
+        await reorder(id, target, event.currentTarget as HTMLElement, true)
       }
     }
   }
@@ -238,6 +253,7 @@ export const useDragAndDrop = <Id extends string>({ scrollContainer, ids, onReor
     onPointercancel: cancelPointer,
     onLostpointercapture: cancelPointer,
     onKeydown: (event: KeyboardEvent) => onKeydown(id, event),
+    onFocus: (event: FocusEvent) => reveal(event.currentTarget as HTMLElement),
   })
 
   const getDropZoneClass = (id: Id) => {

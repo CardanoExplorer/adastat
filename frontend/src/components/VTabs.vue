@@ -23,7 +23,7 @@
           :key="item.id"
           role="presentation"
           data-tab-item
-          class="group/tab relative shrink-0 rounded-t-md hover:bg-sky-300/10 dark:hover:bg-gray-800/50"
+          class="group/drag relative shrink-0 rounded-t-md hover:bg-sky-300/10 dark:hover:bg-gray-800/50"
           :class="tabDnd.getDropZoneClass(item.id)">
           <button
             :id="`${id}-tab-${item.id}`"
@@ -60,9 +60,7 @@
             v-if="tabs.length > 1"
             v-bind="tabDnd.getDragHandleProps(item.id)"
             :active="item.id === selectedTab"
-            :aria-label="t('tabs.reorder', { tab: t(item.name) })"
-            :title="t('tabs.reorder.hint')"
-            @focus="revealTab($event.currentTarget as HTMLElement)" />
+            :aria-label="t('tabs.reorder', { tab: t(item.name) })" />
         </div>
       </TransitionGroup>
     </div>
@@ -96,7 +94,7 @@ import { computed, useId, useTemplateRef, watchPostEffect, type Component } from
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { displayedLocale, t, type I18nKey } from '@/i18n'
-import { useDragAndDrop } from '@/utils/dnd'
+import { horizontalRevealOffset, useDragAndDrop } from '@/utils/dnd'
 
 import DragButton from '@/components/DragButton.vue'
 import PageError from '@/components/PageError.vue'
@@ -133,8 +131,7 @@ const revealTab = (button: HTMLElement) => {
     const bounds = list.getBoundingClientRect()
     // Use the final layout position, independent of the move animation's transform.
     const targetLeft = item.parentElement.getBoundingClientRect().left + item.offsetLeft
-    const targetRight = targetLeft + item.offsetWidth
-    const left = targetLeft < bounds.left ? targetLeft - bounds.left : Math.max(0, targetRight - bounds.right)
+    const left = horizontalRevealOffset(bounds, targetLeft, targetLeft + item.offsetWidth)
     // Reveal horizontal overflow without changing the page's navigation scroll target.
     list.scrollBy({ left, behavior: 'instant' })
   }

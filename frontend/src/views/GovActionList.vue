@@ -32,6 +32,7 @@
     </div>
 
     <DataList
+      view="gov_actions"
       :cols="cols"
       caption="gov_actions"
       :rows="rows"

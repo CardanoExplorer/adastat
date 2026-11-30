@@ -1,5 +1,11 @@
 <template>
-  <DataList :cols="cols" caption="tokens" :rows="rows" :loading="loading" :unique-key="(row) => row.fingerprint">
+  <DataList
+    view="account.fts"
+    :cols="cols"
+    caption="tokens"
+    :rows="rows"
+    :loading="loading"
+    :unique-key="(row) => row.fingerprint">
     <template #token="{ row }">
       <div class="flex w-max max-w-52 gap-2.5 font-sans md:max-w-60">
         <VImg

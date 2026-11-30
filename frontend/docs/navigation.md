@@ -375,6 +375,8 @@ When a selection changes numbered pagination to page 1, capture the same control
 
 In `DataList`, use native CSS sticky positioning to pin the column headers directly below the application header throughout vertical scrolling. Size the header tracks from the table's own column headers and synchronize horizontal scrolling in either direction. Keep the first column pinned and keyboard-focused row controls visible below both headers. The column headers scroll away with the end of the table.
 
+Users can move a column with the handle centered on the top edge of its header using a pointer or the Left/Right arrow keys. On drop or a keyboard move, slide the header and its cells together for 500 ms. Apply the new order immediately under reduced motion. Pin whichever column is now first and keep the moved handle in view. Save the order in the existing `<view>.cols` preference for that table, so the Blocks list and an epoch's Blocks tab retain separate orders. Reordering is local to the table and preserves its rows, sorting, filters and pagination.
+
 If a non-sticky table header has already scrolled above the visible area, bring the beginning of the table below the application header after the replacement is rendered.
 
 If the header was sticky and old rows were scrolled beneath it, position the new table at the sticky activation boundary: keep the header at the same viewport position with the first new row immediately below it. Do not retain a scroll depth that hides the first new rows beneath the header.

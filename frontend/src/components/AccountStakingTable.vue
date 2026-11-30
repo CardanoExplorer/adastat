@@ -1,5 +1,6 @@
 <template>
   <DataList
+    view="account.staking"
     :cols="cols"
     caption="staking"
     :rows="rows"

@@ -55,6 +55,7 @@
     </div>
 
     <BlockTable
+      view="blocks"
       :rows="state.rows ?? []"
       :loading="state.isLoadingRows && state.rows === undefined"
       :sorting="state.sorting"

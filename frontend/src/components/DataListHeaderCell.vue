@@ -17,7 +17,7 @@
         <SortIcon v-else stroke-width="1.5" :class="{ '-scale-y-100': sortDir === 'asc' }" />
       </span>
     </component>
-    <template v-else>{{ t(col.name) }}</template>
+    <span v-else>{{ t(col.name) }}</span>
     <span
       v-if="col.filter"
       class="relative ml-2 size-4 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-sky-500 has-focus-visible:outline-dashed dark:has-focus-visible:outline-cyan-400">

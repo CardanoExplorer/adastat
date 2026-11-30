@@ -1,6 +1,11 @@
+import { horizontalRevealOffset } from '@/utils/dnd'
+
 export type TableControlPosition = Readonly<{ key: string; x: number; visibleWidth: number; focused: boolean }>
 
 const tables = new WeakMap<HTMLElement, ReturnType<typeof bindTableScroll>>()
+
+const columnOffset = (index: number) => `--table-column-${index}-x`
+export const columnMoveStyle = (index: number) => ({ translate: `var(${columnOffset(index)})` })
 
 export const displayedTable = () => {
   const region = document.querySelector<HTMLElement>('main [data-table-scroll]')
@@ -107,6 +112,45 @@ export const bindTableScroll = (
     captureControl,
     layout,
     observeColumns,
+    captureColumnMove() {
+      const list = region.parentElement!
+      const positions = new Map(Array.from(grid.children, (header) => [header, header.getBoundingClientRect().left]))
+      // An interrupted move starts at its current visual position.
+      list.removeAttribute('data-moving-columns')
+      return () => {
+        const offsets = Array.from(grid.children, (header) => {
+          const left = header.getBoundingClientRect().left
+          return (positions.get(header) ?? left) - left
+        })
+        // One animation on the list keeps even newly arrived rows aligned with their headers.
+        offsets.forEach((distance, index) =>
+          list.style.setProperty(columnOffset(index), `calc(${distance}px * var(--table-column-progress))`)
+        )
+        list.setAttribute('data-moving-columns', '')
+        const finish = () => {
+          if (!list.getAnimations().length) {
+            list.removeAttribute('data-moving-columns')
+            offsets.forEach((_, index) => list.style.removeProperty(columnOffset(index)))
+          }
+        }
+        const [move] = list.getAnimations()
+        if (move) {
+          void move.finished.then(finish, finish)
+        } else {
+          finish()
+        }
+      }
+    },
+    revealControl(control: HTMLElement) {
+      if (!grid.firstElementChild?.contains(control)) {
+        const bounds = visibleBounds(control),
+          rect = control.getBoundingClientRect()
+        const delta = horizontalRevealOffset(bounds, rect.left, rect.right)
+        if (delta) {
+          scrollTo(region.scrollLeft + delta)
+        }
+      }
+    },
     afterUpdate(position?: TableControlPosition) {
       layout(position)
       if (position?.focused && !findControl(position.key) && document.activeElement === document.body) {

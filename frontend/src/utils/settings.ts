@@ -105,40 +105,60 @@ export type TabSettings = {
   ids: readonly string[]
   availableWhen?: Record<string, (data: unknown) => boolean>
 }
-const activeTabOrders = shallowReactive(new Map<string, string[]>())
+const activeOrders = shallowReactive(new Map<string, string[]>())
 
-export const getActiveTabOrder = ({ scope, ids, availableWhen }: TabSettings, data?: unknown) => {
-  let order = activeTabOrders.get(scope)
-  if (order === undefined) {
-    let saved: unknown
-    try {
-      saved = JSON.parse(readPreference(`${scope}.tabs`) ?? 'null')
-    } catch {
-      // An invalid preference leaves the view's default order available.
-    }
-    order = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
-    activeTabOrders.set(scope, order)
+const readOrder = (key: string): unknown[] => {
+  try {
+    const saved: unknown = JSON.parse(readPreference(key) ?? 'null')
+    return Array.isArray(saved) ? saved : []
+  } catch {
+    return []
   }
-  // Retain unavailable IDs in memory so a later view can use the same saved order.
-  const available = availableWhen && data !== undefined ? ids.filter((id) => availableWhen[id]?.(data) ?? true) : ids
-  return [...new Set([...order.filter((id) => available.includes(id)), ...available])]
 }
 
-export const reorderTabs = (settings: TabSettings, from: string, to: string, data?: unknown) => {
-  const available = getActiveTabOrder(settings, data)
+export const getOrderedIds = (key: string, ids: readonly string[]) => {
+  let order = activeOrders.get(key)
+  if (order === undefined) {
+    const saved = readOrder(key)
+    order = saved.filter((id): id is string => typeof id === 'string')
+    if (!order.length && key.endsWith('.cols')) {
+      // Older table preferences stored { k, v } records under the API's plural scope.
+      const legacyKey = key.replace(/^(account|block|epoch|gov_action)\./, '$1s.')
+      for (const item of legacyKey === key ? saved : readOrder(legacyKey)) {
+        if (item && typeof item === 'object' && 'k' in item && typeof item.k === 'string') {
+          order.push(item.k)
+        }
+      }
+    }
+    activeOrders.set(key, order)
+  }
+  return [...new Set([...order.filter((id) => ids.includes(id)), ...ids])]
+}
+
+export const reorderIds = (key: string, ids: readonly string[], from: string, to: string, visible = ids) => {
+  const available = getOrderedIds(key, visible)
   if (from !== to && available.includes(from) && available.includes(to)) {
     const target = available.indexOf(to)
     available.splice(available.indexOf(from), 1)
     available.splice(target, 0, from)
 
-    // Keep unavailable tabs in their saved slots; reorder only the visible ones.
-    const previous = [...new Set([...activeTabOrders.get(settings.scope)!, ...settings.ids])]
+    // Keep unavailable items in their saved slots when reordering the visible ones.
+    const previous = [...new Set([...activeOrders.get(key)!, ...ids])]
     let index = 0
     const order = previous.map((id) => (available.includes(id) ? available[index++]! : id))
-    activeTabOrders.set(settings.scope, order)
-    writePreference(`${settings.scope}.tabs`, JSON.stringify(order))
+    activeOrders.set(key, order)
+    writePreference(key, JSON.stringify(order))
   }
 }
+
+const availableTabIds = ({ ids, availableWhen }: TabSettings, data?: unknown) =>
+  availableWhen && data !== undefined ? ids.filter((id) => availableWhen[id]?.(data) ?? true) : ids
+
+export const getActiveTabOrder = (settings: TabSettings, data?: unknown) =>
+  getOrderedIds(`${settings.scope}.tabs`, availableTabIds(settings, data))
+
+export const reorderTabs = (settings: TabSettings, from: string, to: string, data?: unknown) =>
+  reorderIds(`${settings.scope}.tabs`, settings.ids, from, to, availableTabIds(settings, data))
 
 export const normalizeFilters = ({ options }: FilterSettings, value: unknown): Filters => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

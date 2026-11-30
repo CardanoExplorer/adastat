@@ -1,5 +1,6 @@
 <template>
   <DataList
+    :view="view"
     :cols="cols"
     caption="blocks"
     :rows="rows"
@@ -59,6 +60,7 @@ import type { Sorting } from '@/utils/settings'
 import DataList from '@/components/DataList.vue'
 
 const { sortable } = defineProps<{
+  view: string
   rows: BlockRow[]
   loading?: boolean
   sorting?: Sorting

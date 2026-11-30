@@ -55,6 +55,7 @@
         class="pointer-events-none fixed top-1/4 right-4 z-10 h-1/2 text-sky-800 opacity-1 sm:right-8 md:right-10 lg:right-[max(5rem,50%-55rem)] dark:text-gray-400" />
     </div>
     <DataList
+      view="epochs"
       :cols="cols"
       caption="epochs"
       :rows="state.rows ?? []"
