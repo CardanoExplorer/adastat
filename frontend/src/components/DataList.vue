@@ -64,7 +64,7 @@
         ref="tableRegion"
         data-table-scroll
         tabindex="-1"
-        class="col-start-1 row-start-1 min-w-0 scrollbar-thin self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2 after:block after:w-(--table-width)">
+        class="col-start-1 row-start-1 min-w-0 scrollbar-thin self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2 after:block after:w-(--table-width) has-[td:not(:first-child):focus-within]:scroll-pl-(--table-pinned-width)">
         <table
           data-table-header-anchor
           class="w-full border-separate border-spacing-y-1 pt-2 font-alt text-sm font-light whitespace-nowrap">

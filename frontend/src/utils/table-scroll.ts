@@ -75,10 +75,12 @@ export const bindTableScroll = (
 
   const layout = (position?: TableControlPosition) => {
     const tracks = Array.from(row.cells, (cell) => `${cell.getBoundingClientRect().width}px`)
+    const pinnedWidth = tracks[0] ?? ''
     // The scroller's ::after keeps scrollLeft in range while Vue measures the next row moves.
     region.style.setProperty('--table-width', `${row.getBoundingClientRect().width}px`)
+    region.style.setProperty('--table-pinned-width', pinnedWidth)
     grid.style.gridTemplateColumns = tracks.join(' ')
-    strip.style.scrollPaddingLeft = tracks[0] ?? ''
+    strip.style.scrollPaddingLeft = pinnedWidth
     strip.style.marginBottom = `${region.offsetHeight - region.clientHeight}px`
     setLeft(strip, region.scrollLeft)
     if (position) {
