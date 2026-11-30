@@ -134,13 +134,18 @@ export const useDragAndDrop = <Id extends string>({
       cancelDrag()
       return
     }
+    // Pinch zoom can put the strip's layout edges outside the visible viewport.
     const bounds = container.getBoundingClientRect(),
-      edge = Math.min(60, bounds.width / 3)
-    if (y + ghostHeight >= bounds.top && y <= bounds.bottom) {
-      if (x < bounds.left + edge) {
-        container.scrollLeft -= 8 * Math.min(1, (bounds.left + edge - x) / edge)
-      } else if (x > bounds.right - edge) {
-        container.scrollLeft += 8 * Math.min(1, (x - bounds.right + edge) / edge)
+      viewport = window.visualViewport,
+      viewportLeft = viewport?.offsetLeft ?? 0,
+      left = Math.max(bounds.left, viewportLeft),
+      right = Math.min(bounds.right, viewportLeft + (viewport?.width ?? window.innerWidth)),
+      edge = Math.min(60, (right - left) / 3)
+    if (edge > 0 && y + ghostHeight >= bounds.top && y <= bounds.bottom) {
+      if (x < left + edge) {
+        container.scrollLeft -= 8 * Math.min(1, (left + edge - x) / edge)
+      } else if (x > right - edge) {
+        container.scrollLeft += 8 * Math.min(1, (x - right + edge) / edge)
       }
     }
     updateTarget()
