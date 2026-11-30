@@ -55,7 +55,7 @@
         ref="tableRegion"
         data-table-scroll
         tabindex="-1"
-        class="col-start-1 row-start-1 min-w-0 scrollbar-thin self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2">
+        class="col-start-1 row-start-1 min-w-0 scrollbar-thin self-start overflow-x-auto overflow-y-hidden mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pr-2 after:block after:w-(--table-width)">
         <table class="w-full border-separate border-spacing-y-1 pt-2 font-alt text-sm font-light whitespace-nowrap">
           <caption class="sr-only">
             {{
@@ -84,7 +84,12 @@
               </th>
             </tr>
           </thead>
-          <tbody
+          <TransitionGroup
+            tag="tbody"
+            enter-from-class="motion-safe:-translate-y-full"
+            enter-active-class="ease-in-out motion-safe:duration-500"
+            move-class="ease-in-out motion-safe:duration-500"
+            leave-active-class="hidden"
             class="**:focus-visible:scroll-mt-[calc(var(--table-header-height)-var(--table-header-overlap,0px)+0.5rem)]">
             <tr
               v-for="(row, rowIndex) of rows"
@@ -94,16 +99,16 @@
               <td
                 v-for="(col, index) of cols"
                 :key="col.id"
-                class="bg-sky-50 bg-linear-to-r from-100% p-2 sm:p-3 md:p-4 dark:bg-gray-900"
+                class="bg-sky-50 bg-linear-to-r from-100% p-2 align-top sm:p-3 md:p-4 dark:bg-gray-900"
                 :class="{
                   'sticky left-0 z-4 rounded-l-md md:rounded-l-lg': index === 0,
                   'rounded-r-md md:rounded-r-lg': index === cols.length - 1,
-                  'from-white/60 dark:from-gray-800/30': rowIndex % 2 === 0,
+                  'from-white/60 dark:from-gray-800/30': rowIndex % 2 === firstStripedIndex,
                 }">
                 <slot :name="col.id" :row="row" />
               </td>
             </tr>
-          </tbody>
+          </TransitionGroup>
         </table>
       </div>
     </div>
@@ -115,7 +120,7 @@
 </template>
 
 <script setup lang="ts" generic="Row">
-import { computed, onBeforeUpdate, onMounted, onUnmounted, onUpdated, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUpdate, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 
 import CloseIcon from '@/assets/icons/close.svg?component'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
@@ -126,7 +131,7 @@ import { bindTableScroll } from '@/utils/table-scroll'
 
 import DataListHeaderCell, { type DataListColumn } from '@/components/DataListHeaderCell.vue'
 
-const { cols, sortKey } = defineProps<{
+const { cols, rows, sortKey, uniqueKey } = defineProps<{
   caption: I18nKey
   cols: DataListColumn[]
   rows: Row[]
@@ -138,6 +143,18 @@ const { cols, sortKey } = defineProps<{
   filterHandling?: string
 }>()
 const emit = defineEmits<{ sort: [key: string]; filter: [key: string, value: string] }>()
+const firstStripedIndex = ref(0)
+watch(
+  () => rows.map(uniqueKey),
+  (keys, previousKeys) => {
+    const previousStripes = new Map(previousKeys.map((key, index) => [key, index % 2 === firstStripedIndex.value]))
+    const wouldRecolor = keys.some((key, index) => {
+      const wasStriped = previousStripes.get(key)
+      return wasStriped !== undefined && wasStriped !== (index % 2 === 0)
+    })
+    firstStripedIndex.value = wouldRecolor ? 1 : 0
+  }
+)
 const activeFilters = computed(() =>
   cols.filter((col): col is DataListColumn & { filter: NonNullable<DataListColumn['filter']> } =>
     Boolean(col.filter?.value)
@@ -159,8 +176,11 @@ onMounted(() => {
     () => sortKey
   )
 })
-onBeforeUpdate(() => tableScroll?.beforeUpdate())
-onUpdated(() => tableScroll?.afterUpdate())
+onBeforeUpdate(() => {
+  const position = tableScroll?.captureControl()
+  // Let TransitionGroup measure the row moves before correcting horizontal scroll.
+  nextTick(() => tableScroll?.afterUpdate(position))
+})
 watch(
   () => cols.map((col) => col.id),
   () => tableScroll?.observeColumns(),

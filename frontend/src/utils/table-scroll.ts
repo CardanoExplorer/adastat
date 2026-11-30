@@ -69,11 +69,12 @@ export const bindTableScroll = (
     visiblePosition(document.activeElement) ?? (sortKey ? visiblePosition(findControl(`sort-${sortKey}`)) : undefined)
 
   const layout = (position?: TableControlPosition) => {
-    const tracks = Array.from(row.cells, (cell) => `${cell.getBoundingClientRect().width}px`),
-      scrollbar = region.offsetHeight - region.clientHeight
+    const tracks = Array.from(row.cells, (cell) => `${cell.getBoundingClientRect().width}px`)
+    // The scroller's ::after keeps scrollLeft in range while Vue measures the next row moves.
+    region.style.setProperty('--table-width', `${row.getBoundingClientRect().width}px`)
     grid.style.gridTemplateColumns = tracks.join(' ')
     strip.style.scrollPaddingLeft = tracks[0] ?? ''
-    strip.style.marginBottom = `${scrollbar}px`
+    strip.style.marginBottom = `${region.offsetHeight - region.clientHeight}px`
     setLeft(strip, region.scrollLeft)
     if (position) {
       const control = findControl(position.key)
@@ -100,22 +101,17 @@ export const bindTableScroll = (
     observer.observe(region, { box: 'border-box' })
   }
 
-  let beforeUpdate: TableControlPosition | undefined
   const table = {
     region,
     scrollTo,
     captureControl,
     layout,
     observeColumns,
-    beforeUpdate() {
-      beforeUpdate = captureControl()
-    },
-    afterUpdate() {
-      layout(beforeUpdate)
-      if (beforeUpdate?.focused && !findControl(beforeUpdate.key) && document.activeElement === document.body) {
+    afterUpdate(position?: TableControlPosition) {
+      layout(position)
+      if (position?.focused && !findControl(position.key) && document.activeElement === document.body) {
         strip.focus({ preventScroll: true })
       }
-      beforeUpdate = undefined
     },
     focusControl(key: string) {
       if (document.activeElement === document.body && !strip.closest('[inert]')) {
