@@ -1,10 +1,14 @@
-import { nextTick, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 
 import { displayedPageState, isPreparing, loadError } from '@/router/navigation'
-import { isActive } from '@/utils/activity'
+import { isActive, tabVisibleSince } from '@/utils/activity'
 import { isModalOpen } from '@/utils/modals'
 import { type PageState, applyPendingPageRows, pausePageUpdates, refreshPage } from '@/utils/page'
 import { onNewBlock } from '@/utils/socket'
+
+export const animateTableRows = computed(
+  () => tabVisibleSince.value !== undefined && displayedPageState.value?.animateRows !== false
+)
 
 const canUpdate = (state: PageState) =>
   isActive.value && !isModalOpen.value && !isPreparing.value && !loadError.value && displayedPageState.value === state
@@ -20,7 +24,8 @@ const canReplaceRows = (state: PageState) => {
   if (!firstRecord) {
     return false
   }
-  const rect = firstRecord.getBoundingClientRect()
+  // A sliding row can cross the sticky header while its place in the table stays visible.
+  const rect = (firstRecord.closest('tbody') ?? firstRecord).getBoundingClientRect()
   const header = document.querySelector('#page > header')?.getBoundingClientRect()
   const tableHeader = firstRecord
     .closest('[data-table-list]')
@@ -40,7 +45,8 @@ const canReplaceRows = (state: PageState) => {
   // Sample the top edge within the horizontally visible part of the record.
   const left = Math.max(0, rect.left),
     right = Math.min(window.innerWidth, rect.right)
-  return firstRecord.contains(document.elementFromPoint((left + right) / 2, rect.top))
+  const content = firstRecord.closest('[data-table-scroll]') ?? firstRecord
+  return content.contains(document.elementFromPoint((left + right) / 2, rect.top))
 }
 
 const waitForRender = async (signal: AbortSignal) => {
@@ -120,6 +126,7 @@ export const initializePageUpdates = () => {
       displayedPageState,
       isPreparing,
       loadError,
+      tabVisibleSince,
       () => displayedPageState.value?.tab,
       () => displayedPageState.value?.rows,
       () => displayedPageState.value?.errorCode,
@@ -139,14 +146,17 @@ export const initializePageUpdates = () => {
     },
     { flush: 'post' }
   )
-  const stopBlocks = onNewBlock(() => {
+  const stopBlocks = onNewBlock((_tip, initialTip) => {
     const state = displayedPageState.value
     if (state && canUpdate(state)) {
       // A new block can reveal an already accepted portion even if its fresh request fails.
       applyPendingPageRows(state, () => canReplaceRows(state))
+      // Animate a live notification only if the reader stayed on the tab until its rows arrived.
+      const visibleSince = tabVisibleSince.value
       void refreshPage(state, {
         canUpdate: () => canUpdate(state),
         canReplaceRows: () => canReplaceRows(state),
+        animateRows: () => !initialTip && visibleSince !== undefined && visibleSince === tabVisibleSince.value,
         waitForRender,
       })
     }

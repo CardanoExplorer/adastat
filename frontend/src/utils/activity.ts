@@ -1,9 +1,11 @@
 import { readonly, ref } from 'vue'
 
 const active = ref(false)
+const visibleSince = ref<number>()
 let stopLifecycle: (() => void) | undefined
 
 export const isActive = readonly(active)
+export const tabVisibleSince = readonly(visibleSince)
 
 export const initializeActivity = () => {
   if (stopLifecycle) {
@@ -32,8 +34,13 @@ export const initializeActivity = () => {
     }
   }
 
+  const updateVisibility = () => {
+    visibleSince.value = document.hidden ? undefined : performance.now()
+  }
+
   const visibilityChanged = () => {
-    if (!document.hidden) {
+    updateVisibility()
+    if (visibleSince.value !== undefined) {
       startActivity()
     }
   }
@@ -43,6 +50,7 @@ export const initializeActivity = () => {
   document.addEventListener('keydown', startActivity)
   document.addEventListener('click', startActivity)
   window.addEventListener('popstate', startActivity)
+  updateVisibility()
   startActivity()
 
   const stop = () => {
@@ -57,6 +65,7 @@ export const initializeActivity = () => {
     document.removeEventListener('click', startActivity)
     window.removeEventListener('popstate', startActivity)
     active.value = false
+    visibleSince.value = undefined
     stopLifecycle = undefined
   }
   stopLifecycle = stop

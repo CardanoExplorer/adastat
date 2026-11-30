@@ -84,12 +84,14 @@
               </th>
             </tr>
           </thead>
+          <!-- TransitionGroup detects row moves from CSS even when enter and leave are disabled. -->
           <TransitionGroup
             tag="tbody"
-            enter-from-class="motion-safe:-translate-y-full"
-            enter-active-class="ease-in-out motion-safe:duration-500"
+            :css="animateTableRows"
+            enter-active-class="ease-in-out motion-safe:duration-500 motion-safe:starting:-translate-y-full"
             move-class="ease-in-out motion-safe:duration-500"
             leave-active-class="hidden"
+            :class="{ '*:transition-none!': !animateTableRows }"
             class="**:focus-visible:scroll-mt-[calc(var(--table-header-height)-var(--table-header-overlap,0px)+0.5rem)]">
             <tr
               v-for="(row, rowIndex) of rows"
@@ -126,6 +128,7 @@ import CloseIcon from '@/assets/icons/close.svg?component'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { type I18nKey, displayedLocale, t } from '@/i18n'
+import { animateTableRows } from '@/utils/page-updates'
 import type { SortDir } from '@/utils/settings'
 import { bindTableScroll } from '@/utils/table-scroll'
 

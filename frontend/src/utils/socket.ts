@@ -17,11 +17,13 @@ export type SocketData = {
   coin_volume?: number
 }
 
+type NewBlockListener = (data: SocketData, initialTip: boolean) => void
+
 const currentTip = shallowRef<{ currency: Currency; data: SocketData }>()
 const httpTip = shallowRef<{ currency: Currency; data: SocketData }>()
 const displayedTip = shallowRef<{ currency: Currency; data: SocketData }>()
 const connectionState = ref<'inactive' | 'connecting' | 'open' | 'retrying'>('inactive')
-const newBlockListeners = new Set<(data: SocketData) => void>()
+const newBlockListeners = new Set<NewBlockListener>()
 const initialTipTimeout = 5000
 const reconnectInterval = 5000
 
@@ -98,7 +100,7 @@ export const acceptHttpTip = (value: unknown, currency: Currency) => {
   }
 }
 
-export const onNewBlock = (listener: (data: SocketData) => void) => {
+export const onNewBlock = (listener: NewBlockListener) => {
   newBlockListeners.add(listener)
   return () => newBlockListeners.delete(listener)
 }
@@ -180,6 +182,7 @@ export const initializeSocket = () => {
           }
           const data = parseTip(value)
           if (data) {
+            const initialTip = firstTipTimer !== undefined
             clearTimeout(firstTipTimer)
             firstTipTimer = undefined
             currentTip.value = { currency, data }
@@ -194,7 +197,7 @@ export const initializeSocket = () => {
             }
             if (isNewBlock) {
               for (const listener of newBlockListeners) {
-                listener(data)
+                listener(data, initialTip)
               }
             }
           }

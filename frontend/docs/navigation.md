@@ -544,6 +544,8 @@ For background row refreshes, replace displayed rows immediately when the list i
 
 The content beginning is the top edge of the first record: the first table row or the first entry in a feed. That edge must be visible within the viewport below fixed or sticky headers. Seeing only the lower part of the first record after its top has moved above the visible area or behind a header does not qualify. A visible table header or tab bar alone does not qualify either.
 
+For a table, measure the first row's position in the layout throughout row animations. Apply the same reading-position rule while the browser tab is hidden and recheck pending rows when the tab becomes visible. Show missed updates in place, including rows refreshed from the initial tip after a WebSocket reconnect. Animate a live block update when the tab stays visible from notification through receipt of its rows.
+
 An empty displayed list accepts fresh rows regardless of scroll position; no visibility check of its empty-state message is required. Manual loading and an open modal still block automatic replacement under NAV-005 and NAV-046.
 
 During history restoration, evaluate visibility only after the destination rows and saved history scroll have been restored. A temporary position at the top during preparation must not apply pending rows before the saved reading position is restored.

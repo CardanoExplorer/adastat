@@ -42,6 +42,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   data?: Data
   dataCurrency?: Currency
   rows?: Row[]
+  animateRows?: boolean
   rowsCurrency?: Currency
   localRowsData?: LocalRowsData
   cursor?: ApiCursor
@@ -157,11 +158,16 @@ type ListRequest = {
   filters?: FilterSettings
 }
 
-type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & { currency?: Currency; localRowsData?: LocalRowsData }
+type RowPortion = Pick<ApiResponse, 'rows' | 'cursor'> & {
+  currency?: Currency
+  localRowsData?: LocalRowsData
+  animateRows?: boolean
+}
 type WaitForRender = (signal: AbortSignal) => Promise<void>
 type PageUpdateContext = {
   canUpdate: () => boolean
   canReplaceRows: () => boolean
+  animateRows: () => boolean
   // Recovery must reveal the normal view before starting its missing rows.
   waitForRender: WaitForRender
 }
@@ -440,6 +446,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
   }
 
   const replaceRows = (portion: RowPortion, pageCount = 1) => {
+    state.animateRows = portion.animateRows
     state.localRowsData = portion.localRowsData
     if (portion.localRowsData) {
       const { ordered } = portion.localRowsData
@@ -482,7 +489,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     }
   }
 
-  const prepareLocalRows = (settings: LocalRows, canReplaceRows?: () => boolean) => {
+  const prepareLocalRows = (settings: LocalRows, update?: PageUpdateContext) => {
     if (state.data === undefined || state.errorCode) {
       return
     }
@@ -499,22 +506,26 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
 
     const sameContext = sameItem && state.rowsCurrency === state.dataCurrency
     if (sameContext && pendingRows?.localRowsData && sameLocalRows(pendingRows.localRowsData.source, source, fields)) {
-      acceptBackgroundRows(pendingRows, canReplaceRows)
+      acceptBackgroundRows(pendingRows, update?.canReplaceRows)
       return
     }
     state.sorting = prepareSorting(settings.sorting)
     const ordered = settings.sorting && state.sorting ? settings.sorting.sortRows(source, state.sorting) : source
-    const portion = { localRowsData: { identity, source, ordered }, currency: state.dataCurrency }
+    const portion = {
+      localRowsData: { identity, source, ordered },
+      currency: state.dataCurrency,
+      animateRows: update?.animateRows(),
+    }
     if (sameContext) {
       // On history entry visibility is checked after the saved scroll has been restored.
-      acceptBackgroundRows(portion, canReplaceRows)
+      acceptBackgroundRows(portion, update?.canReplaceRows)
     } else {
       replaceRows(portion)
     }
     saveVisitParameters(id, parameters)
   }
 
-  const acceptMain = (data: unknown, currency?: Currency, canReplaceRows?: () => boolean) => {
+  const acceptMain = (data: unknown, currency?: Currency, update?: PageUpdateContext) => {
     refreshStopped = mainRequest?.stopRefreshingWhen?.(data) === true
     state.data = data
     state.dataCurrency = currency
@@ -522,7 +533,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     visit.selectTab()
     const localRows = getLocalRows()
     if (localRows) {
-      prepareLocalRows(localRows, canReplaceRows)
+      prepareLocalRows(localRows, update)
     }
   }
 
@@ -630,6 +641,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
         accepted = true
       }
       if (withRows && owns('rows')) {
+        state.animateRows = undefined
         if (rowUpdate) {
           // Nested continuation replaces only its owning row. Its response cursor
           // belongs to that subset, not to the displayed list of groups.
@@ -756,7 +768,8 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     return tabPreparation
   }
 
-  const refresh = async ({ canUpdate, canReplaceRows, waitForRender }: PageUpdateContext) => {
+  const refresh = async (update: PageUpdateContext) => {
+    const { canUpdate, canReplaceRows, waitForRender } = update
     // Ignored block notifications never take ownership or schedule catch-up work.
     const request: ListRequest | undefined = mainRequest
       ? { point: mainRequest.point, query: {}, currency: { main: mainRequest.currency, rows: false } }
@@ -786,7 +799,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
       )
       let accepted = false
       if (owns('main')) {
-        acceptMain(response.data, dependencies.main ? currency : undefined, canReplaceRows)
+        acceptMain(response.data, dependencies.main ? currency : undefined, update)
         accepted = true
       }
       if (withRows && owns('rows') && (!mainRequest || query.rows === (state.loadingTab ?? state.tab))) {
@@ -794,6 +807,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
           rows: response.rows,
           cursor: response.cursor,
           currency: dependencies.rows ? currency : undefined,
+          animateRows: update.animateRows(),
         }
         acceptBackgroundRows(portion, canReplaceRows)
         accepted = true
