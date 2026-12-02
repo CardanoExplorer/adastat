@@ -47,6 +47,7 @@ export const initializeActivity = () => {
 
   document.addEventListener('visibilitychange', visibilityChanged)
   document.addEventListener('pointermove', startActivity, { passive: true })
+  document.addEventListener('wheel', startActivity, { passive: true })
   document.addEventListener('keydown', startActivity)
   document.addEventListener('click', startActivity)
   window.addEventListener('popstate', startActivity)
@@ -61,6 +62,7 @@ export const initializeActivity = () => {
     clearInterval(idleTimer)
     document.removeEventListener('visibilitychange', visibilityChanged)
     document.removeEventListener('pointermove', startActivity)
+    document.removeEventListener('wheel', startActivity)
     document.removeEventListener('keydown', startActivity)
     document.removeEventListener('click', startActivity)
     window.removeEventListener('popstate', startActivity)
