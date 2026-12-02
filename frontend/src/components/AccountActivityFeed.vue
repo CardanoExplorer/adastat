@@ -65,7 +65,7 @@
         </div>
         <div v-if="entry.row.tokens.rows.length" class="text-3xs mt-1 ml-11 flex flex-wrap gap-1 leading-4 sm:ml-13">
           <span
-            v-for="token in entry.expanded.value || entry.row.tokens.rows.length <= 3
+            v-for="token in tokensExpanded(entry.key) || entry.row.tokens.rows.length <= 3
               ? entry.row.tokens.rows
               : entry.row.tokens.rows.slice(0, 2)"
             :key="token.policy + token.asset_name_hex"
@@ -75,12 +75,12 @@
             {{ formatQuantity(token) }} {{ tokenName(token) }}
           </span>
           <button
-            v-if="entry.row.tokens.rows.length > 3"
+            v-if="entry.row.tx_hash && entry.row.tokens.rows.length > 3"
             type="button"
-            :aria-expanded="entry.expanded.value"
+            :aria-expanded="tokensExpanded(entry.key)"
             class="underline decoration-dashed underline-offset-2 opacity-90"
-            @click="entry.expanded.value = !entry.expanded.value">
-            {{ entry.expanded.value ? t('show.less') : t('more.n', { n: entry.row.tokens.rows.length - 2 }) }}
+            @click="emit('toggleTokens', entry.row.tx_hash)">
+            {{ tokensExpanded(entry.key) ? t('show.less') : t('more.n', { n: entry.row.tokens.rows.length - 2 }) }}
           </button>
         </div>
         <p v-if="entry.row.desc" class="mt-1 ml-11 text-2xs wrap-anywhere whitespace-pre-line opacity-80 sm:ml-13">
@@ -101,15 +101,15 @@ import WalletRewardIcon from '@/assets/icons/wallet_reward.svg?component'
 import WalletSwapIcon from '@/assets/icons/wallet_swap.svg?component'
 
 import { t } from '@/i18n'
-import {
-  type AccountActivityRow,
-  type AccountActivityToken,
-  getAccountActivityType,
-  getAccountTokenExpansion,
-} from '@/utils/accounts'
+import { type AccountActivityRow, type AccountActivityToken, getAccountActivityType } from '@/utils/accounts'
 import { formatAda, formatDate, formatDecimal, formatNumber, formatTime } from '@/utils/formatter'
 
-const { rows } = defineProps<{ rows: AccountActivityRow[] }>()
+const { rows, expandedTransactions } = defineProps<{
+  rows: AccountActivityRow[]
+  expandedTransactions?: ReadonlySet<string>
+}>()
+const emit = defineEmits<{ toggleTokens: [txHash: string] }>()
+const tokensExpanded = (hash: string) => expandedTransactions?.has(hash) ?? false
 const activityTypes = {
   in: { icon: WalletInIcon, class: 'text-up-600 dark:text-up-400' },
   out: { icon: WalletOutIcon, class: 'text-down-600 dark:text-down-400' },
@@ -130,7 +130,6 @@ const groups = computed(() => {
     key: string
     first: boolean
     type: ReturnType<typeof getAccountActivityType>
-    expanded: ReturnType<typeof getAccountTokenExpansion>
   }
   const result: { key: string; date: string; entries: Entry[] }[] = []
   for (const [index, row] of rows.entries()) {
@@ -146,7 +145,6 @@ const groups = computed(() => {
       key,
       first: index === 0,
       type: getAccountActivityType(row),
-      expanded: getAccountTokenExpansion(row),
     })
   }
   return result

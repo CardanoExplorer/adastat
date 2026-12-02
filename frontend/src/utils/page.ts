@@ -55,6 +55,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   errorCode?: number
   rowErrorCode?: number
   voteDetails?: VoteDetails & { scrollTop?: number }
+  expandedActivityTransactions?: Set<string>
 }
 
 export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
@@ -355,6 +356,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
   const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows && snapshot.tab === parameters.tab
   const state = shallowReactive<PageState>({
     voteDetails: retained?.voteDetails,
+    expandedActivityTransactions: retained?.expandedActivityTransactions,
     tab: hasRows ? parameters.tab : undefined,
     data: snapshot?.data,
     dataCurrency: snapshot?.dataCurrency,

@@ -28,7 +28,10 @@
       @reorder="changeTabOrder"
       @select="changeTab($event).catch(console.error)">
       <template #activity>
-        <AccountActivityFeed :rows="state.tab === 'activity' ? (state.rows ?? []) : []" />
+        <AccountActivityFeed
+          :rows="state.tab === 'activity' ? (state.rows ?? []) : []"
+          :expanded-transactions="state.expandedActivityTransactions"
+          @toggle-tokens="toggleAccountActivityTokens(state, $event)" />
         <PageError
           v-if="state.rowErrorCode || state.rows?.length === 0"
           :code="state.rowErrorCode"
@@ -116,6 +119,7 @@ import {
   type AccountStakingRow,
   type AccountTokenRow,
   loadMoreAccountNfts,
+  toggleAccountActivityTokens,
 } from '@/utils/accounts'
 import { formatAda, formatNumber } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'

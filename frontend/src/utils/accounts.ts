@@ -1,4 +1,4 @@
-import { type Ref, ref, shallowReactive } from 'vue'
+import { shallowReactive } from 'vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import type { ApiCursor } from '@/utils/api'
@@ -113,16 +113,13 @@ export const getAccountActivityType = (row: AccountActivityRow) => {
   return positive ? 'in' : negative ? 'out' : 'intra'
 }
 
-// Expansion belongs to the displayed record: cached history retains it, while
-// new portions start collapsed and evicted records can be garbage-collected.
-const tokenExpansion = new WeakMap<AccountActivityRow, Ref<boolean>>()
-export const getAccountTokenExpansion = (row: AccountActivityRow) => {
-  let expanded = tokenExpansion.get(row)
-  if (expanded === undefined) {
-    expanded = ref(false)
-    tokenExpansion.set(row, expanded)
+export const toggleAccountActivityTokens = (state: PageState, txHash: string) => {
+  const expanded = (state.expandedActivityTransactions ??= shallowReactive(new Set<string>()))
+  if (expanded.has(txHash)) {
+    expanded.delete(txHash)
+  } else {
+    expanded.add(txHash)
   }
-  return expanded
 }
 
 type NftCollectionView = { loading: boolean; errorCode?: number; scrollLeft: number }
