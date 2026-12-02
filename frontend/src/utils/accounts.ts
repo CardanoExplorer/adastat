@@ -147,6 +147,7 @@ export const loadMoreAccountNfts = async (
     try {
       await updatePageRow(state, {
         row,
+        key: row.policy,
         query: { policy: row.policy, after: row.tokens.cursor.after },
         apply: (rows) => {
           const portion = rows.find((collection) => collection.policy === row.policy)

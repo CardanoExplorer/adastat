@@ -62,6 +62,7 @@ export type PageSelectionResult = { isCurrent: () => boolean }
 
 export type PageRowUpdate<Row = unknown> = {
   row: Row
+  key: string
   query: Record<string, string | number>
   apply: (rows: Row[]) => Row
   onError: (code: number) => void
@@ -77,18 +78,26 @@ export const numberedPage = (value: RouteLocationNormalizedLoaded['query']['page
 }
 
 type Part = 'main' | 'rows'
+type RequestPart = Part | `row:${string}`
 
-// A combined response can own main data and rows independently. Losing both owners
-// cancels its transport; losing one must not discard the other part's valid result.
-// Ownership outlives the request so deferred display effects can check the same
-// validity as its data. Only unfinished requests block automatic updates.
+// Each response competes for main data and for the list or individual row it loads.
+// List ownership outlives the request for deferred display effects.
 const createRequestOwners = () => {
-  type Operation = { controller: AbortController; parts: Set<Part>; pending: boolean }
-  const owners = new Map<Part, Operation>()
+  type Operation = { controller: AbortController; parts: Set<RequestPart>; pending: boolean }
+  const owners = new Map<RequestPart, Operation>()
+
+  const cancel = (operation: Operation) => {
+    operation.controller.abort()
+    for (const part of operation.parts) {
+      if (owners.get(part) === operation) {
+        owners.delete(part)
+      }
+    }
+  }
 
   return {
     isPending: () => [...owners.values()].some((operation) => operation.pending),
-    start(parts: Part[]) {
+    start(parts: RequestPart[]) {
       const operation: Operation = { controller: new AbortController(), parts: new Set(parts), pending: true }
       for (const part of parts) {
         const previous = owners.get(part)
@@ -102,18 +111,24 @@ const createRequestOwners = () => {
       }
       return {
         signal: operation.controller.signal,
-        owns: (part: Part) => owners.get(part) === operation && !operation.controller.signal.aborted,
+        owns: (part: RequestPart) => owners.get(part) === operation && !operation.controller.signal.aborted,
         finish() {
           operation.pending = false
-        },
-        cancel() {
-          operation.controller.abort()
           for (const part of operation.parts) {
-            if (owners.get(part) === operation) {
+            if (part.startsWith('row:') && owners.get(part) === operation) {
               owners.delete(part)
+              operation.parts.delete(part)
             }
           }
         },
+        cancel: () => cancel(operation),
+      }
+    },
+    cancelRowUpdates() {
+      for (const [part, operation] of owners) {
+        if (part.startsWith('row:')) {
+          cancel(operation)
+        }
       }
     },
     cancel() {
@@ -615,17 +630,23 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
     cancelAutomaticUpdate()
     discardPendingRows()
     const withRows = mode !== 'main'
-    const operation = requests.start(withRows ? ['main', 'rows'] : ['main'])
-    const currency = activeCurrency.value
-    const owns = (part: Part) => operation.owns(part) && (!dependencies[part] || currency === activeCurrency.value)
     const append = mode === 'append'
+    const loadsList = withRows && !rowUpdate
+    if (loadsList && !append) {
+      requests.cancelRowUpdates()
+    }
+    const rowPart: RequestPart = rowUpdate ? `row:${rowUpdate.key}` : 'rows'
+    const operation = requests.start(withRows ? ['main', rowPart] : ['main'])
+    const currency = activeCurrency.value
+    const owns = (part: Part) =>
+      operation.owns(part === 'rows' ? rowPart : part) && (!dependencies[part] || currency === activeCurrency.value)
     const targetTab = state.loadingTab
     const targetSorting =
       sorting && parameters.sorting?.scope === sorting.scope
         ? { key: parameters.sorting.key, dir: parameters.sorting.dir }
         : undefined
     const targetFilters = filters?.scope === parameters.filters?.scope ? parameters.filters?.values : undefined
-    if (withRows) {
+    if (loadsList) {
       rowRequest = { ...operation, isCurrent: () => owns('rows') }
       state.isLoadingMore = append
       state.isLoadingRows = mode === 'replace' || mode === 'rows' || mode === 'tab'
@@ -641,12 +662,12 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
         accepted = true
       }
       if (withRows && owns('rows')) {
-        state.animateRows = undefined
         if (rowUpdate) {
           // Nested continuation replaces only its owning row. Its response cursor
           // belongs to that subset, not to the displayed list of groups.
           state.rows = state.rows?.map((row) => (row === rowUpdate.row ? rowUpdate.apply(response.rows ?? []) : row))
         } else {
+          state.animateRows = undefined
           if (append) {
             if (response.rows?.length) {
               state.rows = [...(state.rows ?? []), ...response.rows]
@@ -908,6 +929,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
         state.localRowsData = undefined
         discardPendingRows()
         rowRequest?.cancel()
+        requests.cancelRowUpdates()
         rowRequest = undefined
         tabPreparation = undefined
         preparedRowsCurrency = undefined
