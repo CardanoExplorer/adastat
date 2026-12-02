@@ -12,7 +12,13 @@ import { activeLocale, applyLanguage, prepareLanguage, selectLanguage } from '@/
 import type { Locale } from '@/i18n'
 import { activeCurrency, selectCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
-import { type ScrollBehavior, type ScrollPosition, type ScrollTarget, createScrollController } from '@/router/scroll'
+import {
+  type ScrollBehavior,
+  type ScrollPosition,
+  type ScrollTarget,
+  createScrollController,
+  getScrollEntryKey,
+} from '@/router/scroll'
 import { type Modal, activeModal, displayModal, readModal } from '@/utils/modals'
 import {
   type PageSelection,
@@ -134,7 +140,11 @@ export const trackNavigation = (
   })
 }
 
-export const captureNavigation = (intent: NavigationIntent, history: RouterHistory): NavigationContext => {
+export const captureNavigation = (
+  intent: NavigationIntent,
+  history: RouterHistory,
+  pageStateId = history.state.pageStateId
+): NavigationContext => {
   let behavior: ScrollBehavior = 'top'
   if (intent === 'history') {
     behavior = 'history'
@@ -149,13 +159,11 @@ export const captureNavigation = (intent: NavigationIntent, history: RouterHisto
   } else if (intent === 'tab') {
     behavior = 'tab'
   }
+  const entryKey =
+    typeof pageStateId === 'string' ? getScrollEntryKey(pageStateId, history.state.position as number) : undefined
   return {
     intent,
-    scroll: scroll.capture(
-      behavior,
-      history.state.position as number,
-      history.state.scroll as ScrollPosition | null | false
-    ),
+    scroll: scroll.capture(behavior, entryKey, history.state.scroll as ScrollPosition | null | false),
   }
 }
 
@@ -255,6 +263,7 @@ export const prepareNavigation = async (
   }
   const pageStateId = history.state.pageStateId as string
   const position = history.state.position as number
+  const entryKey = getScrollEntryKey(pageStateId, position)
   const modal = readModal(history.state.modal)
   activeModal.value = modal
   const { scroll: target, sortKey, vote, ...transition } = context
@@ -262,7 +271,7 @@ export const prepareNavigation = async (
   if (context.intent === 'tab' && to.meta.tabs && pending?.visit.id === pageStateId && displayedPageState.value) {
     const navigation = { ...pending, ...transition, route: to, position, modal, operationId: context.operationId }
     pending = navigation
-    scroll.begin({ state: displayedPageState.value, position, target }, 'tab')
+    scroll.begin({ state: displayedPageState.value, key: entryKey, target }, 'tab')
     selectPageTab(displayedPageState.value, to.hash.slice(1))
     const rows = prepareRows(displayedPageState.value)
     displayedRoute.value = to
@@ -278,7 +287,7 @@ export const prepareNavigation = async (
   if (pending?.visit.id === pageStateId && (context.intent === 'modal' || context.intent === 'history')) {
     // Modal history shares the live visit, including unfinished preparation and
     // its original deadlines. Older entries never restore an older page scroll.
-    scroll.moveEntry(position)
+    scroll.moveEntry(entryKey)
     const navigation = { ...pending, route: to, position, modal, operationId: context.operationId }
     pending = navigation
     if (vote) {
@@ -312,7 +321,7 @@ export const prepareNavigation = async (
   const visit = preparePageVisit(pageStateId, context.intent === 'refresh', to)
   const preserveScroll = context.intent === 'language' || (context.intent === 'currency' && !visit.currency?.rows)
   scroll.begin(
-    { state: visit.state, position, target },
+    { state: visit.state, key: entryKey, target },
     context.intent === 'history' ? 'history' : preserveScroll ? 'preserve' : 'page'
   )
   if (context.intent === 'currency' && displayedPageState.value === visit.state) {

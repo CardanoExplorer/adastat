@@ -46,13 +46,14 @@ export const createNavigationHistory = (base: string, normalize: (to: string, pa
 
   history.listen = (listener) =>
     listen((to, from, info) => {
-      const context = captureNavigation('history', history)
-      const pageStateId = readPageStateId(history.state.pageStateId)
-      const destination = normalize(to, pageStateId)
-      if (destination !== to || pageStateId === undefined) {
+      const savedId = readPageStateId(history.state.pageStateId)
+      const pageStateId = savedId ?? createPageStateId()
+      const context = captureNavigation('history', history, pageStateId)
+      const destination = normalize(to, savedId)
+      if (destination !== to || savedId === undefined) {
         // Normalize this traversed entry before Router starts its navigation. This
         // remains the same history operation, with its captured restoration target.
-        replace(destination, { pageStateId: pageStateId ?? createPageStateId(), scroll: history.state.scroll })
+        replace(destination, { pageStateId, scroll: history.state.scroll })
       }
       navigation = context
       listener(destination, from, info)

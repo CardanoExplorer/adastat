@@ -11,14 +11,14 @@ export type ScrollTarget = ScrollPosition & {
 export type ScrollBehavior = 'top' | 'history' | 'preserve' | 'table' | 'tab'
 type Display = 'page' | 'page-error' | 'frontend-error'
 type ScrollOwner = { isCurrent: () => boolean }
-type ScrollEntry<State> = { state: State; position: number; target: ScrollTarget }
+type ScrollEntry<State> = { state: State; key: string; target: ScrollTarget }
 type DeferredScroll<State> = {
   state: State
   target: ScrollTarget
   kind: 'tab' | 'selection'
   ready: boolean
   owner?: ScrollOwner
-  originPosition?: number
+  originEntryKey?: string
   attempt?: symbol
 }
 
@@ -33,6 +33,10 @@ export type ScrollEnvironment = {
 }
 
 const origin: ScrollPosition = { left: 0, top: 0, tableLeft: 0 }
+
+// Native fragment navigation can reuse a router position across visits. Modal entries share a visit ID.
+export const getScrollEntryKey = (pageStateId: string, position: number) =>
+  `navigation.scroll.${pageStateId}.${position}`
 
 const numericPosition = (value: unknown): ScrollPosition | undefined => {
   if (
@@ -96,31 +100,31 @@ const browserEnvironment: ScrollEnvironment = {
 }
 
 export const createScrollController = <State>(environment: ScrollEnvironment = browserEnvironment) => {
-  const savedPositions = new Map<number, ScrollPosition>()
+  const savedPositions = new Map<string, ScrollPosition>()
   let entry: ScrollEntry<State> | undefined
-  let displayedPosition: number | undefined
+  let displayedEntryKey: string | undefined
   let layout: 'preparing' | 'history' | 'preserving-error' | 'ready' | 'page-error' | 'frontend-error' = 'preparing'
   let deferred: DeferredScroll<State> | undefined
 
-  const save = (position: number, { left, top, tableLeft }: ScrollPosition) => {
+  const save = (key: string, { left, top, tableLeft }: ScrollPosition) => {
     const target = { left, top, tableLeft }
-    savedPositions.set(position, target)
+    savedPositions.set(key, target)
     try {
-      environment.writeStored(`navigation.scroll.${position}`, JSON.stringify(target))
+      environment.writeStored(key, JSON.stringify(target))
     } catch {
       // Failed persistence must not discard this document's latest target.
     }
   }
 
-  const read = (position: number): ScrollPosition | undefined => {
-    const cached = savedPositions.get(position)
+  const read = (key: string): ScrollPosition | undefined => {
+    const cached = savedPositions.get(key)
     if (cached) {
       return cached
     }
     try {
-      const target = numericPosition(JSON.parse(environment.readStored(`navigation.scroll.${position}`) ?? 'null'))
+      const target = numericPosition(JSON.parse(environment.readStored(key) ?? 'null'))
       if (target) {
-        savedPositions.set(position, target)
+        savedPositions.set(key, target)
         return target
       }
     } catch {
@@ -145,9 +149,9 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
     if (entry?.state === effect.state) {
       entry.target = target
       const position = { ...target, tableLeft: target.tableLeft ?? environment.readPosition().tableLeft }
-      save(entry.position, position)
-      if (effect.originPosition !== undefined && effect.originPosition !== entry.position) {
-        save(effect.originPosition, position)
+      save(entry.key, position)
+      if (effect.originEntryKey !== undefined && effect.originEntryKey !== entry.key) {
+        save(effect.originEntryKey, position)
       }
     }
   }
@@ -170,7 +174,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
       if (!effect) {
         entry.target = position
       }
-      save(entry.position, position)
+      save(entry.key, position)
     }
     return target.control?.focused ? target.control.key : undefined
   }
@@ -184,7 +188,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
         deferred = undefined
       }
       entry.target = origin
-      save(entry.position, origin)
+      save(entry.key, origin)
       if (layout !== display) {
         environment.applyPosition(target)
       }
@@ -193,17 +197,22 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
   }
 
   return {
-    capture(behavior: ScrollBehavior, position: number, browserFallback?: ScrollPosition | null | false): ScrollTarget {
+    capture(
+      behavior: ScrollBehavior,
+      entryKey: string | undefined,
+      browserFallback?: ScrollPosition | null | false
+    ): ScrollTarget {
       const observed = environment.readPosition()
       const capture = canCapture()
-      if (capture && displayedPosition !== undefined) {
-        save(displayedPosition, observed)
+      if (capture && displayedEntryKey !== undefined) {
+        save(displayedEntryKey, observed)
       }
       if (behavior === 'history') {
-        return read(position) ?? numericPosition(browserFallback) ?? origin
+        const saved = entryKey === undefined ? undefined : read(entryKey)
+        return saved ?? numericPosition(browserFallback) ?? origin
       }
       if (behavior === 'preserve') {
-        return (capture || layout === 'page-error') && displayedPosition === position
+        return (capture || layout === 'page-error') && displayedEntryKey === entryKey
           ? observed
           : (entry?.target ?? origin)
       }
@@ -220,7 +229,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
       entry = { ...next }
       if (mode === 'tab') {
         deferred = { state: next.state, target: next.target, kind: 'tab', ready: false }
-        displayedPosition = next.position
+        displayedEntryKey = next.key
       } else if (mode === 'history' || (sameVisit && layout === 'history')) {
         layout = 'history'
       } else if (sameVisit && (layout === 'page-error' || layout === 'preserving-error')) {
@@ -228,23 +237,23 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
       } else {
         layout = 'preparing'
       }
-      save(next.position, layout === 'preserving-error' ? origin : next.target)
+      save(next.key, layout === 'preserving-error' ? origin : next.target)
     },
-    moveEntry(position: number) {
+    moveEntry(key: string) {
       if (entry) {
         if (canCapture()) {
           entry.target = environment.readPosition()
         }
-        entry.position = position
-        save(position, layout === 'preserving-error' ? origin : entry.target)
+        entry.key = key
+        save(key, layout === 'preserving-error' ? origin : entry.target)
         if (layout === 'ready' || layout === 'page-error' || layout === 'frontend-error') {
-          displayedPosition = position
+          displayedEntryKey = key
         }
       }
     },
     rendered(display: Display, canRestoreHistory: boolean) {
       if (entry) {
-        displayedPosition = entry.position
+        displayedEntryKey = entry.key
         if (display !== 'page') {
           showError(display)
           return
@@ -276,7 +285,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
         target: environment.captureAnchor('table'),
         kind: 'selection',
         ready: false,
-        originPosition: displayedPosition,
+        originEntryKey: displayedEntryKey,
       }
       deferred = effect
       try {
@@ -312,7 +321,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
     stop() {
       entry = undefined
       deferred = undefined
-      displayedPosition = undefined
+      displayedEntryKey = undefined
       layout = 'preparing'
     },
   }
