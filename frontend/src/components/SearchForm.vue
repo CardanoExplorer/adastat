@@ -21,7 +21,7 @@
           :aria-label="t('search')"
           aria-autocomplete="none"
           aria-controls="search-results"
-          :value="query"
+          :value="draft"
           :placeholder="`${t('search.placeholder')}…`"
           autocomplete="off"
           autocorrect="off"
@@ -30,6 +30,7 @@
           data-lpignore="true"
           data-gramm="false"
           class="min-w-0 flex-1 resize-none overflow-hidden leading-7 whitespace-nowrap selection:bg-fuchsia-50 placeholder:text-slate-400 placeholder:italic focus:outline-hidden dark:selection:bg-sky-950 dark:placeholder:text-gray-600"
+          @beforeinput="onBeforeInput"
           @input="onInput"
           @blur="rememberInput"
           @keydown.enter="finishInput" />
@@ -39,7 +40,7 @@
             <span class="sr-only">{{ displayedLocale.loading }}</span>
           </span>
           <button
-            v-else-if="query"
+            v-else-if="draft"
             type="button"
             :aria-label="t('clear')"
             class="size-8 rounded-md p-2 text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-100"
@@ -213,6 +214,7 @@ import {
   categoryLabel,
   latestSearch,
   rememberSearch,
+  removeLineBreaks,
   removeSearchActivity,
   search,
   searchActivity,
@@ -225,8 +227,7 @@ import TopModalPanel from '@/components/TopModalPanel.vue'
 
 const { position } = defineProps<{ position: number }>()
 const state = computed(() => (latestSearch.value?.position === position ? latestSearch.value : undefined))
-const draft = ref('')
-const query = computed(() => state.value?.query ?? draft.value)
+const draft = ref(state.value?.draft ?? '')
 const groups = computed(() => state.value?.groups ?? [])
 const moreGroups = computed(() => groups.value.filter(({ items }) => items.length > 1))
 const selectedGroup = computed(() => groups.value.find(({ type }) => type === state.value?.category))
@@ -252,20 +253,48 @@ const saveTabsScroll = () => {
     state.value.tabsScrollLeft = tabs.value.scrollLeft
   }
 }
-const startQuery = (text: string) => {
-  edited = true
-  draft.value = text
-  search(position, text)
-  panel.value?.scrollToTop()
+const updateInput = (text: string) => {
+  draft.value = removeLineBreaks(text)
+  if (search(position, draft.value)) {
+    edited = true
+    panel.value?.scrollToTop()
+  }
 }
 const onInput = (event: Event) => {
-  const text = (event.target as HTMLTextAreaElement).value.trim().replace(/[\r\n]/g, '')
-  if (text !== query.value) {
-    startQuery(text)
+  const field = event.currentTarget as HTMLTextAreaElement
+  const { value } = field
+  updateInput(value)
+  if (value !== draft.value) {
+    const { selectionStart, selectionEnd, selectionDirection } = field
+    const start = removeLineBreaks(value.slice(0, selectionStart)).length
+    const end = start + removeLineBreaks(value.slice(selectionStart, selectionEnd)).length
+    field.value = draft.value
+    field.setSelectionRange(start, end, selectionDirection)
+  }
+}
+const onBeforeInput = (event: InputEvent) => {
+  const isTransfer = event.inputType === 'insertFromDrop' || event.inputType === 'insertFromPaste'
+  if (!isTransfer || !event.cancelable || event.defaultPrevented || event.isComposing) {
+    return
+  }
+
+  const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? ''
+  const line = removeLineBreaks(text)
+  if (line !== text) {
+    const field = event.currentTarget as HTMLTextAreaElement
+    // Chromium ends the current typing group when the selection is reapplied.
+    field.setSelectionRange(field.selectionStart, field.selectionEnd, field.selectionDirection)
+    if (document.execCommand?.('insertText', false, line)) {
+      const end = field.selectionEnd
+      field.setSelectionRange(end, end)
+      // Firefox can skip the input event for dropped text inserted this way.
+      updateInput(field.value)
+      event.preventDefault()
+    }
   }
 }
 const clearInput = () => {
-  startQuery('')
+  updateInput('')
   input.value?.focus({ preventScroll: true })
 }
 const finishInput = (event: KeyboardEvent) => {
@@ -276,11 +305,11 @@ const finishInput = (event: KeyboardEvent) => {
 }
 const rememberInput = () => {
   if (edited && !state.value?.error) {
-    rememberSearch(query.value)
+    rememberSearch(draft.value)
   }
 }
 const selectActivity = (text: string) => {
-  startQuery(text)
+  updateInput(text)
   rememberSearch(text)
   panel.value?.focus()
 }

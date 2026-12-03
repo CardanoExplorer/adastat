@@ -3,6 +3,7 @@ import { ref, shallowReactive, shallowRef } from 'vue'
 import { activeCurrency } from '@/i18n/currency'
 import type { AccountTokenRow } from '@/utils/accounts'
 import { ApiError, requestApi } from '@/utils/api'
+import { readPreference, writePreference } from '@/utils/settings'
 
 export const searchRoutes = {
   epochs: 'epoch',
@@ -102,7 +103,7 @@ const resultGroups = (data: Partial<SearchData>) =>
 
 type SearchState = {
   position: number
-  query: string
+  draft: string
   loading: boolean
   error?: number
   groups?: SearchGroup[]
@@ -113,6 +114,7 @@ type SearchState = {
 }
 
 export const latestSearch = shallowRef<SearchState>()
+
 let debounce: number | undefined
 let request: AbortController | undefined
 
@@ -134,16 +136,27 @@ export const discardForwardSearch = (position: number) => {
   }
 }
 
-export const search = (position: number, query: string) => {
+export const removeLineBreaks = (text: string) => text.replace(/[\r\n\v\f\u0085\u2028\u2029]/g, '')
+
+const normalizeQuery = (text: string) => removeLineBreaks(text).trim()
+
+export const search = (position: number, draft: string) => {
+  const query = normalizeQuery(draft)
+  const current = latestSearch.value?.position === position ? latestSearch.value : undefined
+  if (current && normalizeQuery(current.draft) === query) {
+    current.draft = draft
+    return false
+  }
+
   const canSearch = query.length >= 3
-  if (!canSearch && latestSearch.value?.position !== position) {
-    return
+  if (!canSearch && !current) {
+    return false
   }
 
   cancelRequest()
   const state = shallowReactive<SearchState>({
     position,
-    query,
+    draft,
     loading: canSearch,
     expanded: [],
     scrollTop: 0,
@@ -172,62 +185,75 @@ export const search = (position: number, query: string) => {
       }
     }, 500)
   }
+  return true
 }
 
 export type SearchActivity = { text: string; name?: string; id?: string | number }
 const activityKey = 'search_activity'
 const itemRoutes: ReadonlySet<string> = new Set([...Object.values(searchRoutes), 'poll'])
-const readActivity = (): SearchActivity[] => {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(activityKey) ?? '[]')
-    if (Array.isArray(saved)) {
-      const items: SearchActivity[] = []
-      for (const item of saved) {
-        if (typeof item?.text === 'string' && item.text.length) {
-          const { text, name, id } = item
-          items.push(
-            itemRoutes.has(name) && ((typeof id === 'string' && id) || typeof id === 'number')
-              ? { text, name, id }
-              : { text }
-          )
-        }
-        if (items.length === 5) {
-          break
-        }
-      }
-      return items
-    }
-  } catch {
-    // Unavailable storage or old malformed activity does not prevent searching.
+const sameActivity = (a: SearchActivity, b: SearchActivity) =>
+  a.name === b.name && (a.name ? String(a.id) === String(b.id) : a.text === b.text)
+
+const normalizeActivity = (saved: unknown): SearchActivity[] => {
+  if (!Array.isArray(saved)) {
+    return []
   }
-  return []
+
+  const items: SearchActivity[] = []
+  for (const item of saved) {
+    if (typeof item?.text !== 'string' || !item.text) {
+      continue
+    }
+
+    const { name, id } = item
+    const isLink = itemRoutes.has(name) && ((typeof id === 'string' && id.length > 0) || Number.isFinite(id))
+    const text = isLink ? item.text : normalizeQuery(item.text)
+    if (!isLink && (text.length < 3 || text.length > 200)) {
+      continue
+    }
+
+    const entry: SearchActivity = isLink ? { text, name, id } : { text }
+    if (!items.some((other) => sameActivity(other, entry))) {
+      items.push(entry)
+      if (items.length === 5) {
+        break
+      }
+    }
+  }
+  return items
+}
+
+const serializeActivity = (items: SearchActivity[]) => (items.length ? JSON.stringify(items) : null)
+
+const readActivity = (): SearchActivity[] => {
+  const stored = readPreference(activityKey)
+  try {
+    const items = normalizeActivity(JSON.parse(stored ?? '[]'))
+    const value = serializeActivity(items)
+    if (value !== stored) {
+      writePreference(activityKey, value)
+    }
+    return items
+  } catch {
+    // Old malformed activity does not prevent searching.
+    return []
+  }
 }
 
 export const searchActivity = ref(readActivity())
+
 const saveActivity = (items: SearchActivity[]) => {
-  searchActivity.value = items
-  try {
-    if (items.length) {
-      localStorage.setItem(activityKey, JSON.stringify(items))
-    } else {
-      localStorage.removeItem(activityKey)
-    }
-  } catch {
-    // Keep this tab's history usable when storage is unavailable.
+  const value = serializeActivity(items)
+  if (value !== serializeActivity(searchActivity.value)) {
+    searchActivity.value = items
+    writePreference(activityKey, value)
   }
 }
 
 export const rememberSearch = (text: string) => {
-  if (text.length >= 3 && text.length <= 200 && searchActivity.value[0]?.text !== text) {
-    saveActivity([{ text }, ...searchActivity.value.filter((item) => item.name || item.text !== text)].slice(0, 5))
-  }
+  saveActivity(normalizeActivity([{ text }, ...searchActivity.value]))
 }
 
 export const removeSearchActivity = (item?: SearchActivity) => {
-  const items = item
-    ? searchActivity.value.filter(({ text, name, id }) => text !== item.text || name !== item.name || id !== item.id)
-    : []
-  if (items.length !== searchActivity.value.length) {
-    saveActivity(items)
-  }
+  saveActivity(item ? searchActivity.value.filter((entry) => !sameActivity(entry, item)) : [])
 }
