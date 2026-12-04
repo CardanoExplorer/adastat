@@ -14,6 +14,7 @@
     </p>
     <div
       :ref="(element) => restoreScroll(element as HTMLElement | null, row)"
+      data-nft-strip
       tabindex="0"
       role="region"
       :aria-label="`${t('nfts')} ${row.policy}`"

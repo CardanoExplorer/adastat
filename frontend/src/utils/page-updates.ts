@@ -13,40 +13,52 @@ export const animateTableRows = computed(
 const canUpdate = (state: PageState) =>
   isActive.value && !isModalOpen.value && !isPreparing.value && !loadError.value && displayedPageState.value === state
 
-const canReplaceRows = (state: PageState) => {
-  if (!canUpdate(state)) {
-    return false
-  }
+const isAtReadingStart = (state: PageState, offsets?: number[]) => {
   if (!state.rows?.length) {
     return true
   }
   const firstRecord = document.querySelector('main [data-first-record]')
   if (!firstRecord) {
-    return false
+    return
   }
-  // A sliding row can cross the sticky header while its place in the table stays visible.
+  const checkOffset = (offset: number) => {
+    offsets?.push(offset)
+    return offset >= 0
+  }
+  // Express the visual viewport's page position in the same client coordinates as the records.
+  const viewport = window.visualViewport
+  const root = document.documentElement.getBoundingClientRect()
+  const viewportTop = viewport ? root.top + viewport.pageTop : 0
+  // The tbody stays at the first row's layout position while individual rows slide.
   const rect = (firstRecord.closest('tbody') ?? firstRecord).getBoundingClientRect()
-  const header = document.querySelector('#page > header')?.getBoundingClientRect()
-  const tableHeader = firstRecord
-    .closest('[data-table-list]')
-    ?.querySelector('[data-table-header]')
-    ?.getBoundingClientRect()
-  const top = Math.max(0, header?.bottom ?? 0, tableHeader?.bottom ?? 0)
-  if (
-    rect.height <= 0 ||
-    rect.top < top ||
-    rect.top >= window.innerHeight ||
-    rect.right <= 0 ||
-    rect.left >= window.innerWidth
-  ) {
+  if (!checkOffset(rect.top - viewportTop)) {
     return false
   }
-  // Viewport coordinates alone also count rows covered by the fixed mobile menu.
-  // Sample the top edge within the horizontally visible part of the record.
-  const left = Math.max(0, rect.left),
-    right = Math.min(window.innerWidth, rect.right)
-  const content = firstRecord.closest('[data-table-scroll]') ?? firstRecord
-  return content.contains(document.elementFromPoint((left + right) / 2, rect.top))
+  const header =
+    firstRecord.closest('[data-table-list]')?.querySelector('[data-table-header]') ??
+    firstRecord.parentElement?.querySelector(':scope > [data-feed-heading]') ??
+    document.querySelector('#page > header')
+  if (header && !checkOffset(rect.top - header.getBoundingClientRect().bottom)) {
+    return false
+  }
+  const firstStrip = firstRecord.closest<HTMLElement>('[data-nft-strip]')
+  if (firstStrip) {
+    const viewportLeft = viewport ? root.left + viewport.pageLeft : 0
+    const isStripAtStart = (strip: HTMLElement, left: number) =>
+      checkOffset(left - viewportLeft) && checkOffset(left - (strip.getBoundingClientRect().left + strip.clientLeft))
+    if (!isStripAtStart(firstStrip, rect.left)) {
+      return false
+    }
+    for (const strip of document.querySelectorAll<HTMLElement>('main [data-nft-strip]')) {
+      if (strip !== firstStrip) {
+        const card = strip.querySelector('article')
+        if (card && !isStripAtStart(strip, card.getBoundingClientRect().left)) {
+          return false
+        }
+      }
+    }
+  }
+  return true
 }
 
 const waitForRender = async (signal: AbortSignal) => {
@@ -92,46 +104,86 @@ export const initializePageUpdates = () => {
     }
   }
 
+  const viewport = window.visualViewport
+  const positionSnapshot = (offsets: number[]) => [
+    ...offsets,
+    viewport?.pageLeft ?? window.scrollX,
+    viewport?.pageTop ?? window.scrollY,
+    viewport?.width ?? document.documentElement.clientWidth,
+    viewport?.height ?? document.documentElement.clientHeight,
+  ]
+  let positionOnClose: number[] | 'awaiting-layout' | undefined
+  const canReplaceRows = (state: PageState) => {
+    if (!canUpdate(state) || positionOnClose === 'awaiting-layout') {
+      return false
+    }
+    if (!positionOnClose) {
+      return isAtReadingStart(state) === true
+    }
+    const offsets: number[] = []
+    const atStart = isAtReadingStart(state, offsets)
+    if (atStart === undefined) {
+      return false
+    }
+    if (atStart) {
+      const position = positionSnapshot(offsets)
+      if (position.length === positionOnClose.length && positionOnClose.every((value, i) => value === position[i])) {
+        return false
+      }
+    }
+    // Passing an edge also releases the snapshot, so returning to the same start can apply rows.
+    positionOnClose = undefined
+    return atStart
+  }
+
   let frame: number | undefined
-  let checkPendingRows = false
-  const checkVisibility = () => {
+  const checkPosition = () => {
     frame = undefined
     updateTableHeaderOverlap()
     const state = displayedPageState.value
-    if (checkPendingRows && state) {
+    if (state) {
       applyPendingPageRows(state, () => canReplaceRows(state))
     }
   }
-  const queueVisibilityCheck = (checkRows: boolean) => {
-    checkPendingRows = checkRows
+  const schedulePositionCheck = () => {
+    // Scroll and resize notifications from every source share one check per frame.
     if (frame === undefined) {
-      frame = requestAnimationFrame(checkVisibility)
+      frame = requestAnimationFrame(checkPosition)
     }
   }
-  const scheduleVisibilityCheck = () => queueVisibilityCheck(!isModalOpen.value)
   const stopModal = watch(
     isModalOpen,
     (open) => {
-      // The scroll lock can move a sticky header. Closing alone must not apply pending rows.
-      queueVisibilityCheck(false)
       if (open) {
         pausePageUpdates()
       }
     },
     { flush: 'sync' }
   )
-  const resizeObserver = new ResizeObserver(scheduleVisibilityCheck)
+  const resizeObserver = new ResizeObserver(schedulePositionCheck)
   const stopWatch = watch(
     [
       displayedPageState,
+      isModalOpen,
+      tabVisibleSince,
       isPreparing,
       loadError,
-      tabVisibleSince,
       () => displayedPageState.value?.tab,
       () => displayedPageState.value?.rows,
       () => displayedPageState.value?.errorCode,
     ],
-    () => {
+    ([state, open, visibleSince, preparing, error], [previousState, wasOpen, previousVisibleSince]) => {
+      if (wasOpen && !open && state && state === previousState) {
+        positionOnClose = 'awaiting-layout'
+      } else if (state !== previousState || (visibleSince !== undefined && visibleSince !== previousVisibleSince)) {
+        positionOnClose = undefined
+      }
+      if (positionOnClose === 'awaiting-layout' && state && !open && !preparing && !error) {
+        // Back can close Vote Details while navigation still owns the scroll lock.
+        // Capture the restored layout before the next scroll or resize event.
+        const offsets: number[] = []
+        positionOnClose = isAtReadingStart(state, offsets) ? positionSnapshot(offsets) : undefined
+      }
       resizeObserver.disconnect()
       appHeader = document.querySelector('#page > header')
       tableHeaders = Array.from(document.querySelectorAll('main [data-table-header]'))
@@ -142,13 +194,14 @@ export const initializePageUpdates = () => {
       }
       // completeNavigation restores the destination's saved scroll before clearing
       // isPreparing. Never measure the temporary layout underneath its overlay.
-      scheduleVisibilityCheck()
+      schedulePositionCheck()
     },
     { flush: 'post' }
   )
   const stopBlocks = onNewBlock((_tip, initialTip) => {
     const state = displayedPageState.value
     if (state && canUpdate(state)) {
+      positionOnClose = undefined
       // A new block can reveal an already accepted portion even if its fresh request fails.
       applyPendingPageRows(state, () => canReplaceRows(state))
       // Animate a live notification only if the reader stayed on the tab until its rows arrived.
@@ -161,8 +214,10 @@ export const initializePageUpdates = () => {
       })
     }
   })
-  window.addEventListener('scroll', scheduleVisibilityCheck, { capture: true, passive: true })
-  window.addEventListener('resize', scheduleVisibilityCheck)
+  window.addEventListener('scroll', schedulePositionCheck, { capture: true, passive: true })
+  window.addEventListener('resize', schedulePositionCheck)
+  viewport?.addEventListener('scroll', schedulePositionCheck)
+  viewport?.addEventListener('resize', schedulePositionCheck)
 
   return () => {
     stopBlocks()
@@ -173,7 +228,9 @@ export const initializePageUpdates = () => {
       cancelAnimationFrame(frame)
     }
     rootStyle.removeProperty('--table-header-overlap')
-    window.removeEventListener('scroll', scheduleVisibilityCheck, true)
-    window.removeEventListener('resize', scheduleVisibilityCheck)
+    window.removeEventListener('scroll', schedulePositionCheck, true)
+    window.removeEventListener('resize', schedulePositionCheck)
+    viewport?.removeEventListener('scroll', schedulePositionCheck)
+    viewport?.removeEventListener('resize', schedulePositionCheck)
   }
 }
