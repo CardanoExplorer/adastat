@@ -1,8 +1,8 @@
 import { computed, nextTick, watch } from 'vue'
 
-import { displayedPageState, displayedPageStateId, isPreparing, loadError } from '@/router/navigation'
+import { displayedPageState, isPreparing, loadError } from '@/router/navigation'
 import { isActive, tabVisibleSince } from '@/utils/activity'
-import { activeModal, isModalOpen } from '@/utils/modals'
+import { committedModalEntry, isModalOpen, isModalOpenFor } from '@/utils/modals'
 import { type PageState, type PageVisit, getCurrentPageVisit } from '@/utils/page'
 import { onNewBlock } from '@/utils/socket'
 
@@ -101,13 +101,14 @@ export const initializePageUpdates = () => {
   }
 
   const viewport = window.visualViewport
-  let resumeAfterClose = false
+  let resumeAfterCloseFor: string | undefined
   const canReplaceRows = (state: PageState) => canUpdate(state) && isAtReadingStart(state)
   const refresh = async (visit: PageVisit, source: 'block' | 'initial-tip' | 'modal-close') => {
-    const afterClose = resumeAfterClose
-    resumeAfterClose = false
+    const afterClose = resumeAfterCloseFor === visit.id
     const canReplace = () => canReplaceRows(visit.state)
-    if (!afterClose) {
+    if (afterClose) {
+      resumeAfterCloseFor = undefined
+    } else {
       visit.applyPendingRows(canReplace)
     }
     const visibleSince = source === 'initial-tip' ? undefined : tabVisibleSince.value
@@ -121,7 +122,7 @@ export const initializePageUpdates = () => {
       },
       source !== 'modal-close'
     )
-    if (afterClose && !resumeAfterClose) {
+    if (afterClose && resumeAfterCloseFor !== visit.id) {
       visit.applyPendingRows(canReplace)
     }
   }
@@ -131,7 +132,7 @@ export const initializePageUpdates = () => {
     frame = undefined
     updateTableHeaderOverlap()
     const visit = getCurrentPageVisit()
-    if (visit && !resumeAfterClose) {
+    if (visit && resumeAfterCloseFor !== visit.id) {
       visit.applyPendingRows(() => canReplaceRows(visit.state))
     }
   }
@@ -142,12 +143,19 @@ export const initializePageUpdates = () => {
     }
   }
   const stopModal = watch(
-    isModalOpen,
-    (open) => {
-      const visit = getCurrentPageVisit()
-      resumeAfterClose = !open && visit?.hasPageRequest === true
-      if (open) {
-        visit?.pauseUpdates()
+    committedModalEntry,
+    (entry, previous) => {
+      if (!entry || entry.pageStateId !== previous?.pageStateId) {
+        // Navigating to another visit cancels the departing visit's requests.
+        resumeAfterCloseFor = undefined
+      } else if (entry.modal && !previous.modal) {
+        resumeAfterCloseFor = undefined
+        const visit = getCurrentPageVisit()
+        if (visit?.id === entry.pageStateId) {
+          visit.pauseUpdates()
+        }
+      } else if (previous.modal && !entry.modal) {
+        resumeAfterCloseFor = entry.pageStateId
       }
     },
     { flush: 'sync' }
@@ -167,7 +175,7 @@ export const initializePageUpdates = () => {
     ],
     () => {
       const visit = getCurrentPageVisit()
-      if (resumeAfterClose && visit && canUpdate(visit.state)) {
+      if (visit && resumeAfterCloseFor === visit.id && canUpdate(visit.state)) {
         void refresh(visit, 'modal-close')
       }
       resizeObserver.disconnect()
@@ -189,11 +197,8 @@ export const initializePageUpdates = () => {
     if (!visit?.hasPageRequest) {
       return
     }
-    if (isModalOpen.value) {
-      // Navigation away can leave the old visit's modal on screen while the next visit prepares.
-      if (activeModal.value || visit.id === displayedPageStateId.value) {
-        visit.pauseUpdates(true)
-      }
+    if (isModalOpenFor(visit.id)) {
+      visit.pauseUpdates(true)
     } else if (canUpdate(visit.state)) {
       void refresh(visit, initialTip ? 'initial-tip' : 'block')
     }

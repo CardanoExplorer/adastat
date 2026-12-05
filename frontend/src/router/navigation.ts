@@ -19,7 +19,7 @@ import {
   createScrollController,
   getScrollEntryKey,
 } from '@/router/scroll'
-import { type Modal, activeModal, displayModal, readModal } from '@/utils/modals'
+import { type Modal, committedModalEntry, displayModal, readModal } from '@/utils/modals'
 import {
   type PageSelection,
   type PageSelectionResult,
@@ -238,7 +238,7 @@ const presentNavigation = async (navigation: PendingNavigation) => {
     }
     navigation.revealed = true
   }
-  displayModal(modal, navigation.position, result)
+  displayModal(visit.id, modal, navigation.position, result)
   displayedRoute.value = navigation.route
   hasPrepared.value = true
   if (!isPreparing.value && navigation.operationId !== undefined) {
@@ -265,7 +265,7 @@ export const prepareNavigation = async (
   const position = history.state.position as number
   const entryKey = getScrollEntryKey(pageStateId, position)
   const modal = readModal(history.state.modal)
-  activeModal.value = modal
+  committedModalEntry.value = { pageStateId, modal }
   const { scroll: target, sortKey, vote, ...transition } = context
 
   if (context.intent === 'tab' && to.meta.tabs && pending?.visit.id === pageStateId && displayedPageState.value) {
@@ -275,7 +275,7 @@ export const prepareNavigation = async (
     selectPageTab(displayedPageState.value, to.hash.slice(1))
     const rows = prepareRows(displayedPageState.value)
     displayedRoute.value = to
-    displayModal(modal, position)
+    displayModal(pageStateId, modal, position)
     await rows
     await nextTick()
     if (pending === navigation && context.operationId !== undefined) {

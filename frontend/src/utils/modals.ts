@@ -1,4 +1,4 @@
-import { type Ref, computed, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, watchPostEffect } from 'vue'
+import { type Ref, computed, onBeforeUnmount, onMounted, onUnmounted, shallowRef, watchPostEffect } from 'vue'
 
 import router from '@/router'
 import { captureNavigation, displayedPageStateId, isPreparing, loadError, trackNavigation } from '@/router/navigation'
@@ -7,12 +7,17 @@ import type { VoteResult, VoteSelection } from '@/utils/votes'
 export type Modal = 'more' | 'search' | 'settings' | 'vote_details'
 
 // The committed entry can change before its page and modal are ready to display.
-export const activeModal = ref<Modal>()
-const displayedEntry = shallowRef<{ modal: Modal; position: number; vote?: VoteResult }>()
+export const committedModalEntry = shallowRef<{ pageStateId: string; modal?: Modal }>()
+const activeModal = computed(() => committedModalEntry.value?.modal)
+const displayedEntry = shallowRef<{ pageStateId: string; modal: Modal; position: number; vote?: VoteResult }>()
 export const isModalOpen = computed(() => activeModal.value !== undefined || displayedEntry.value !== undefined)
 
-export const displayModal = (modal: Modal | undefined, position: number, vote?: VoteResult) => {
-  displayedEntry.value = modal ? { modal, position, vote } : undefined
+export const isModalOpenFor = (pageStateId: string) =>
+  (committedModalEntry.value?.pageStateId === pageStateId && committedModalEntry.value.modal !== undefined) ||
+  displayedEntry.value?.pageStateId === pageStateId
+
+export const displayModal = (pageStateId: string, modal: Modal | undefined, position: number, vote?: VoteResult) => {
+  displayedEntry.value = modal ? { pageStateId, modal, position, vote } : undefined
 }
 
 export const readModal = (value: unknown): Modal | undefined =>
@@ -55,7 +60,7 @@ export const initializeModals = () => {
   return () => {
     stop()
     closingModal = false
-    activeModal.value = undefined
+    committedModalEntry.value = undefined
     displayedEntry.value = undefined
   }
 }
