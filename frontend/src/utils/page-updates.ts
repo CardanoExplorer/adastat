@@ -1,9 +1,9 @@
 import { computed, nextTick, watch } from 'vue'
 
-import { displayedPageState, isPreparing, loadError } from '@/router/navigation'
+import { displayedPageState, displayedPageStateId, isPreparing, loadError } from '@/router/navigation'
 import { isActive, tabVisibleSince } from '@/utils/activity'
-import { isModalOpen } from '@/utils/modals'
-import { type PageState, applyPendingPageRows, pausePageUpdates, refreshPage } from '@/utils/page'
+import { activeModal, isModalOpen } from '@/utils/modals'
+import { type PageState, type PageVisit, getCurrentPageVisit } from '@/utils/page'
 import { onNewBlock } from '@/utils/socket'
 
 export const animateTableRows = computed(
@@ -13,17 +13,13 @@ export const animateTableRows = computed(
 const canUpdate = (state: PageState) =>
   isActive.value && !isModalOpen.value && !isPreparing.value && !loadError.value && displayedPageState.value === state
 
-const isAtReadingStart = (state: PageState, offsets?: number[]) => {
+const isAtReadingStart = (state: PageState) => {
   if (!state.rows?.length) {
     return true
   }
   const firstRecord = document.querySelector('main [data-first-record]')
   if (!firstRecord) {
-    return
-  }
-  const checkOffset = (offset: number) => {
-    offsets?.push(offset)
-    return offset >= 0
+    return false
   }
   // Express the visual viewport's page position in the same client coordinates as the records.
   const viewport = window.visualViewport
@@ -31,21 +27,21 @@ const isAtReadingStart = (state: PageState, offsets?: number[]) => {
   const viewportTop = viewport ? root.top + viewport.pageTop : 0
   // The tbody stays at the first row's layout position while individual rows slide.
   const rect = (firstRecord.closest('tbody') ?? firstRecord).getBoundingClientRect()
-  if (!checkOffset(rect.top - viewportTop)) {
+  if (rect.top < viewportTop) {
     return false
   }
   const header =
     firstRecord.closest('[data-table-list]')?.querySelector('[data-table-header]') ??
     firstRecord.parentElement?.querySelector(':scope > [data-feed-heading]') ??
     document.querySelector('#page > header')
-  if (header && !checkOffset(rect.top - header.getBoundingClientRect().bottom)) {
+  if (header && rect.top < header.getBoundingClientRect().bottom) {
     return false
   }
   const firstStrip = firstRecord.closest<HTMLElement>('[data-nft-strip]')
   if (firstStrip) {
     const viewportLeft = viewport ? root.left + viewport.pageLeft : 0
     const isStripAtStart = (strip: HTMLElement, left: number) =>
-      checkOffset(left - viewportLeft) && checkOffset(left - (strip.getBoundingClientRect().left + strip.clientLeft))
+      left >= viewportLeft && left >= strip.getBoundingClientRect().left + strip.clientLeft
     if (!isStripAtStart(firstStrip, rect.left)) {
       return false
     }
@@ -105,44 +101,38 @@ export const initializePageUpdates = () => {
   }
 
   const viewport = window.visualViewport
-  const positionSnapshot = (offsets: number[]) => [
-    ...offsets,
-    viewport?.pageLeft ?? window.scrollX,
-    viewport?.pageTop ?? window.scrollY,
-    viewport?.width ?? document.documentElement.clientWidth,
-    viewport?.height ?? document.documentElement.clientHeight,
-  ]
-  let positionOnClose: number[] | 'awaiting-layout' | undefined
-  const canReplaceRows = (state: PageState) => {
-    if (!canUpdate(state) || positionOnClose === 'awaiting-layout') {
-      return false
+  let resumeAfterClose = false
+  const canReplaceRows = (state: PageState) => canUpdate(state) && isAtReadingStart(state)
+  const refresh = async (visit: PageVisit, source: 'block' | 'initial-tip' | 'modal-close') => {
+    const afterClose = resumeAfterClose
+    resumeAfterClose = false
+    const canReplace = () => canReplaceRows(visit.state)
+    if (!afterClose) {
+      visit.applyPendingRows(canReplace)
     }
-    if (!positionOnClose) {
-      return isAtReadingStart(state) === true
+    const visibleSince = source === 'initial-tip' ? undefined : tabVisibleSince.value
+    await visit.refresh(
+      {
+        afterModalClose: afterClose,
+        canUpdate: () => canUpdate(visit.state),
+        canReplaceRows: canReplace,
+        animateRows: () => visibleSince !== undefined && visibleSince === tabVisibleSince.value,
+        waitForRender,
+      },
+      source !== 'modal-close'
+    )
+    if (afterClose && !resumeAfterClose) {
+      visit.applyPendingRows(canReplace)
     }
-    const offsets: number[] = []
-    const atStart = isAtReadingStart(state, offsets)
-    if (atStart === undefined) {
-      return false
-    }
-    if (atStart) {
-      const position = positionSnapshot(offsets)
-      if (position.length === positionOnClose.length && positionOnClose.every((value, i) => value === position[i])) {
-        return false
-      }
-    }
-    // Passing an edge also releases the snapshot, so returning to the same start can apply rows.
-    positionOnClose = undefined
-    return atStart
   }
 
   let frame: number | undefined
   const checkPosition = () => {
     frame = undefined
     updateTableHeaderOverlap()
-    const state = displayedPageState.value
-    if (state) {
-      applyPendingPageRows(state, () => canReplaceRows(state))
+    const visit = getCurrentPageVisit()
+    if (visit && !resumeAfterClose) {
+      visit.applyPendingRows(() => canReplaceRows(visit.state))
     }
   }
   const schedulePositionCheck = () => {
@@ -154,8 +144,10 @@ export const initializePageUpdates = () => {
   const stopModal = watch(
     isModalOpen,
     (open) => {
+      const visit = getCurrentPageVisit()
+      resumeAfterClose = !open && visit?.hasPageRequest === true
       if (open) {
-        pausePageUpdates()
+        visit?.pauseUpdates()
       }
     },
     { flush: 'sync' }
@@ -165,6 +157,7 @@ export const initializePageUpdates = () => {
     [
       displayedPageState,
       isModalOpen,
+      isActive,
       tabVisibleSince,
       isPreparing,
       loadError,
@@ -172,17 +165,10 @@ export const initializePageUpdates = () => {
       () => displayedPageState.value?.rows,
       () => displayedPageState.value?.errorCode,
     ],
-    ([state, open, visibleSince, preparing, error], [previousState, wasOpen, previousVisibleSince]) => {
-      if (wasOpen && !open && state && state === previousState) {
-        positionOnClose = 'awaiting-layout'
-      } else if (state !== previousState || (visibleSince !== undefined && visibleSince !== previousVisibleSince)) {
-        positionOnClose = undefined
-      }
-      if (positionOnClose === 'awaiting-layout' && state && !open && !preparing && !error) {
-        // Back can close Vote Details while navigation still owns the scroll lock.
-        // Capture the restored layout before the next scroll or resize event.
-        const offsets: number[] = []
-        positionOnClose = isAtReadingStart(state, offsets) ? positionSnapshot(offsets) : undefined
+    () => {
+      const visit = getCurrentPageVisit()
+      if (resumeAfterClose && visit && canUpdate(visit.state)) {
+        void refresh(visit, 'modal-close')
       }
       resizeObserver.disconnect()
       appHeader = document.querySelector('#page > header')
@@ -199,19 +185,17 @@ export const initializePageUpdates = () => {
     { flush: 'post' }
   )
   const stopBlocks = onNewBlock((_tip, initialTip) => {
-    const state = displayedPageState.value
-    if (state && canUpdate(state)) {
-      positionOnClose = undefined
-      // A new block can reveal an already accepted portion even if its fresh request fails.
-      applyPendingPageRows(state, () => canReplaceRows(state))
-      // Animate a live notification only if the reader stayed on the tab until its rows arrived.
-      const visibleSince = tabVisibleSince.value
-      void refreshPage(state, {
-        canUpdate: () => canUpdate(state),
-        canReplaceRows: () => canReplaceRows(state),
-        animateRows: () => !initialTip && visibleSince !== undefined && visibleSince === tabVisibleSince.value,
-        waitForRender,
-      })
+    const visit = getCurrentPageVisit()
+    if (!visit?.hasPageRequest) {
+      return
+    }
+    if (isModalOpen.value) {
+      // Navigation away can leave the old visit's modal on screen while the next visit prepares.
+      if (activeModal.value || visit.id === displayedPageStateId.value) {
+        visit.pauseUpdates(true)
+      }
+    } else if (canUpdate(visit.state)) {
+      void refresh(visit, initialTip ? 'initial-tip' : 'block')
     }
   })
   window.addEventListener('scroll', schedulePositionCheck, { capture: true, passive: true })
