@@ -22,12 +22,7 @@
     <template #tx="{ row }">{{ formatNumber(row.tx) }}</template>
     <template #size="{ row }">
       {{ formatBytes(row.size) }}
-      <div
-        v-if="row.utilization != null"
-        class="mt-1 h-1 overflow-hidden rounded bg-sky-100 dark:bg-gray-800"
-        aria-hidden="true">
-        <div class="h-full bg-sky-400 dark:bg-cyan-500" :style="{ width: row.utilization * 100 + '%' }" />
-      </div>
+      <PercentFilled v-if="row.utilization != null" :ratio="row.utilization" class="mt-1" />
     </template>
     <template #pool="{ row }">
       <div class="max-w-48 truncate font-sans" :title="row.pool_name ?? row.pool_bech32 ?? undefined">
@@ -58,6 +53,7 @@ import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/fo
 import type { Sorting } from '@/utils/settings'
 
 import DataList from '@/components/DataList.vue'
+import PercentFilled from '@/components/PercentFilled.vue'
 
 const { sortable } = defineProps<{
   view: string
