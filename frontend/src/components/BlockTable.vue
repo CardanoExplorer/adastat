@@ -32,9 +32,9 @@
         >{{ formatNumber(row.epoch_no) }} / <span class="text-xs">{{ formatNumber(row.epoch_slot_no) }}</span></template
       >
     </template>
-    <template #tx_amount="{ row }">{{ formatAda(row.tx_amount) }}</template>
-    <template #tx_out_sum="{ row }">{{ formatAda(row.tx_out_sum) }}</template>
-    <template #tx_fee="{ row }">{{ formatAda(row.tx_fee) }}</template>
+    <template #tx_amount="{ row }"><TooltipAmount :value="row.tx_amount" /></template>
+    <template #tx_out_sum="{ row }"><TooltipAmount :value="row.tx_out_sum" /></template>
+    <template #tx_fee="{ row }"><TooltipAmount :value="row.tx_fee" /></template>
     <template #proto_ver="{ row }">{{ row.proto_major }}.{{ row.proto_minor }}</template>
   </DataList>
 </template>
@@ -44,7 +44,7 @@ import { computed } from 'vue'
 
 import { t } from '@/i18n'
 import { blockSortKeyMap, type BlockRow } from '@/utils/blocks'
-import { formatAda, formatBytes, formatNumber } from '@/utils/formatter'
+import { formatBytes, formatNumber } from '@/utils/formatter'
 import type { Sorting } from '@/utils/settings'
 
 import DataList from '@/components/DataList.vue'
@@ -52,6 +52,7 @@ import DataListPool from '@/components/DataListPool.vue'
 import DataListTimeAgo from '@/components/DataListTimeAgo.vue'
 import PercentFilled from '@/components/PercentFilled.vue'
 import TextTruncate from '@/components/TextTruncate.vue'
+import TooltipAmount from '@/components/TooltipAmount.vue'
 
 const { sortable } = defineProps<{
   view: string
