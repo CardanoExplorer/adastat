@@ -23,10 +23,7 @@
       <PercentFilled v-if="row.utilization != null" :ratio="row.utilization" class="mt-1" />
     </template>
     <template #pool="{ row }">
-      <div class="max-w-48 truncate font-sans" :title="row.pool_name ?? row.pool_bech32 ?? undefined">
-        {{ row.pool_name ?? row.pool_bech32 ?? '–' }}
-      </div>
-      <div v-if="row.pool_ticker" class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ row.pool_ticker }}</div>
+      <DataListPool :hash="row.pool_hash" :bech32="row.pool_bech32" :name="row.pool_name" :ticker="row.pool_ticker" />
     </template>
     <template #slot_no="{ row }">{{ formatNumber(row.slot_no) }}</template>
     <template #epoch_slot="{ row }">
@@ -51,6 +48,7 @@ import { formatAda, formatBytes, formatNumber } from '@/utils/formatter'
 import type { Sorting } from '@/utils/settings'
 
 import DataList from '@/components/DataList.vue'
+import DataListPool from '@/components/DataListPool.vue'
 import DataListTimeAgo from '@/components/DataListTimeAgo.vue'
 import PercentFilled from '@/components/PercentFilled.vue'
 import TextTruncate from '@/components/TextTruncate.vue'

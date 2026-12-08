@@ -26,6 +26,7 @@ export type BlockRow = {
   tx_fee: string | null
   proto_major: number
   proto_minor: number
+  pool_hash: string | null
   pool_name: string | null
   pool_ticker: string | null
   pool_bech32: string | null
