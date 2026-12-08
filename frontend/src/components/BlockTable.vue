@@ -12,7 +12,7 @@
     @sort="emit('sort', $event)">
     <template #block="{ row }">
       <PageLink :to="{ name: 'block', params: { id: row.hash } }" class="block w-40 max-w-[30vw] font-sans font-medium">
-        <div class="mb-1 truncate text-sky-500 underline dark:text-cyan-400" :title="row.hash">{{ row.hash }}</div>
+        <TextTruncate :text="row.hash" :copy="row.hash" class="mb-1 text-sky-500 *:underline dark:text-cyan-400" />
         <div class="font-normal">{{ row.epoch_no === null ? t('block.genesis') : formatNumber(row.no) }}</div>
       </PageLink>
     </template>
@@ -54,6 +54,7 @@ import type { Sorting } from '@/utils/settings'
 
 import DataList from '@/components/DataList.vue'
 import PercentFilled from '@/components/PercentFilled.vue'
+import TextTruncate from '@/components/TextTruncate.vue'
 
 const { sortable } = defineProps<{
   view: string
