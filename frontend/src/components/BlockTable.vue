@@ -28,9 +28,16 @@
     <template #slot_no="{ row }">{{ formatNumber(row.slot_no) }}</template>
     <template #epoch_slot="{ row }">
       <template v-if="row.epoch_no === null">–</template>
-      <template v-else
-        >{{ formatNumber(row.epoch_no) }} / <span class="text-xs">{{ formatNumber(row.epoch_slot_no) }}</span></template
-      >
+      <template v-else>
+        <PageLink
+          v-if="view === 'blocks'"
+          :to="{ name: 'epoch', params: { id: row.epoch_no } }"
+          class="font-medium text-sky-500 underline dark:text-cyan-400">
+          {{ formatNumber(row.epoch_no) }}
+        </PageLink>
+        <template v-else>{{ formatNumber(row.epoch_no) }}</template>
+        / <span class="text-xs">{{ formatNumber(row.epoch_slot_no) }}</span>
+      </template>
     </template>
     <template #tx_amount="{ row }"><TooltipAmount :value="row.tx_amount" /></template>
     <template #tx_out_sum="{ row }"><TooltipAmount :value="row.tx_out_sum" /></template>
