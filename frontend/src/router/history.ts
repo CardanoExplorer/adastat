@@ -53,7 +53,7 @@ export const createNavigationHistory = (base: string, normalize: (to: string, pa
       if (destination !== to || savedId === undefined) {
         // Normalize this traversed entry before Router starts its navigation. This
         // remains the same history operation, with its captured restoration target.
-        replace(destination, { pageStateId, scroll: history.state.scroll })
+        replace(destination, { pageStateId })
       }
       navigation = context
       listener(destination, from, info)

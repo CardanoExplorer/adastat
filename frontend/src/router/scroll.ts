@@ -128,7 +128,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
         return target
       }
     } catch {
-      // Malformed or unavailable storage leaves the browser fallback usable.
+      // An unreadable position starts the entry at the top.
     }
   }
 
@@ -197,11 +197,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
   }
 
   return {
-    capture(
-      behavior: ScrollBehavior,
-      entryKey: string | undefined,
-      browserFallback?: ScrollPosition | null | false
-    ): ScrollTarget {
+    capture(behavior: ScrollBehavior, entryKey: string | undefined): ScrollTarget {
       const observed = environment.readPosition()
       const capture = canCapture()
       if (capture && displayedEntryKey !== undefined) {
@@ -209,7 +205,7 @@ export const createScrollController = <State>(environment: ScrollEnvironment = b
       }
       if (behavior === 'history') {
         const saved = entryKey === undefined ? undefined : read(entryKey)
-        return saved ?? numericPosition(browserFallback) ?? origin
+        return saved ?? origin
       }
       if (behavior === 'preserve') {
         return (capture || layout === 'page-error') && displayedEntryKey === entryKey

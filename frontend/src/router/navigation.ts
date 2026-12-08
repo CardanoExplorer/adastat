@@ -12,13 +12,7 @@ import { activeLocale, applyLanguage, prepareLanguage, selectLanguage } from '@/
 import type { Locale } from '@/i18n'
 import { activeCurrency, selectCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
-import {
-  type ScrollBehavior,
-  type ScrollPosition,
-  type ScrollTarget,
-  createScrollController,
-  getScrollEntryKey,
-} from '@/router/scroll'
+import { type ScrollBehavior, type ScrollTarget, createScrollController, getScrollEntryKey } from '@/router/scroll'
 import { type Modal, committedModalEntry, displayModal, readModal } from '@/utils/modals'
 import {
   type PageSelection,
@@ -163,7 +157,7 @@ export const captureNavigation = (
     typeof pageStateId === 'string' ? getScrollEntryKey(pageStateId, history.state.position as number) : undefined
   return {
     intent,
-    scroll: scroll.capture(behavior, entryKey, history.state.scroll as ScrollPosition | null | false),
+    scroll: scroll.capture(behavior, entryKey),
   }
 }
 
