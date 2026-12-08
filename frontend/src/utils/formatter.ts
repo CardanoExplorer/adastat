@@ -153,6 +153,27 @@ export const formatDateTime = (timestamp: number) => {
     : getDateTimeFormat('datetime').format(timestamp * 1000)
 }
 
+const minute = 60,
+  hour = 60 * minute,
+  day = 24 * hour,
+  month = 30.5 * day
+const timeAgoUnits = [
+  ['year', 11.5 * month, 365 * day],
+  ['month', 30 * day, month],
+  ['day', 23.5 * hour, day],
+  ['hour', 59.5 * minute, hour],
+  ['minute', minute, minute],
+] as const
+
+export const formatTimeAgo = (seconds: number) => {
+  for (const [unit, threshold, duration] of timeAgoUnits) {
+    if (seconds >= threshold) {
+      return t(`n.${unit}.short`, Math.round(seconds / duration))
+    }
+  }
+  return t('n.second.short', Math.max(1, Math.round(seconds)))
+}
+
 export const formatCurrency = (amount: string, currency: Currency) => {
   const symbol = currencies.find(({ code }) => code.toLowerCase() === currency)!.sign
   return formatToken(amount, symbol, currencyFormat.value || getLocalCurrencyFormat(currency))
