@@ -16,9 +16,7 @@
         <div class="font-normal">{{ row.epoch_no === null ? t('block.genesis') : formatNumber(row.no) }}</div>
       </PageLink>
     </template>
-    <template #time="{ row }">
-      <time :datetime="new Date(row.time * 1000).toISOString()">{{ formatDateTime(row.time) }}</time>
-    </template>
+    <template #time="{ row }"><DataListTimeAgo :time="row.time" /></template>
     <template #tx="{ row }">{{ formatNumber(row.tx) }}</template>
     <template #size="{ row }">
       {{ formatBytes(row.size) }}
@@ -49,10 +47,11 @@ import { computed } from 'vue'
 
 import { t } from '@/i18n'
 import { blockSortKeyMap, type BlockRow } from '@/utils/blocks'
-import { formatAda, formatBytes, formatDateTime, formatNumber } from '@/utils/formatter'
+import { formatAda, formatBytes, formatNumber } from '@/utils/formatter'
 import type { Sorting } from '@/utils/settings'
 
 import DataList from '@/components/DataList.vue'
+import DataListTimeAgo from '@/components/DataListTimeAgo.vue'
 import PercentFilled from '@/components/PercentFilled.vue'
 import TextTruncate from '@/components/TextTruncate.vue'
 
