@@ -1,13 +1,12 @@
 <template>
-  <!-- The copy button follows the link in the tab order and sits outside the anchor. -->
-  <Teleport v-if="'showPopover' in target" :to="trigger.parentElement!">
+  <Teleport v-if="open" :to="trigger.parentElement!">
     <div
       ref="panel"
       popover="auto"
       :role="copy ? 'dialog' : 'tooltip'"
       :aria-label="copy ? text : undefined"
-      class="fixed inset-auto m-0 w-max max-w-full overflow-visible bg-transparent py-1 text-slate-950 dark:text-slate-100"
-      @toggle="onToggle"
+      class="fixed inset-auto m-0 w-max max-w-full [justify-self:anchor-center] overflow-visible bg-transparent py-1 text-slate-950 [position-area:top] [position-try-fallbacks:flip-block] dark:text-slate-100"
+      @beforetoggle="onBeforeToggle"
       @pointerleave="onPointerLeave"
       @focusout="onFocusOut"
       @keydown.esc.stop.prevent="dismiss">
@@ -24,44 +23,45 @@
   </Teleport>
 </template>
 
+<script lang="ts">
+export const supportsPopover = 'showPopover' in HTMLElement.prototype
+const supportsAnchorPosition = CSS.supports('position-area: top')
+</script>
+
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useTemplateRef, watchPostEffect } from 'vue'
+import { computed, ref, useTemplateRef, watch, watchPostEffect } from 'vue'
 
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
 
-const { target, text, copy } = defineProps<{ target: HTMLElement; text: string; copy?: string }>()
+const { target, text, copy, openOnClick } = defineProps<{
+  target: HTMLElement
+  text: string
+  copy?: string
+  openOnClick?: boolean
+}>()
 const emit = defineEmits<{ toggle: [open: boolean] }>()
 const panel = useTemplateRef('panel')
 const trigger = computed(() => target.closest<HTMLElement>('a[href], button') ?? target)
+const open = ref(false)
 let hoverTimer: number | undefined
 let hovering = false
+let openedByClick = false
 
 const hide = () => {
   clearTimeout(hoverTimer)
-  panel.value?.hidePopover()
-}
-
-const place = () => {
-  const popup = panel.value!
-  const rect = target.getBoundingClientRect()
-  const { clientWidth, clientHeight } = document.documentElement
-  if (rect.bottom <= 0 || rect.top >= clientHeight || rect.right <= 0 || rect.left >= clientWidth) {
-    hide()
-    return
-  }
-  const left = rect.left + (rect.width - popup.offsetWidth) / 2
-  const above = rect.top - popup.offsetHeight
-  popup.style.left = Math.max(0, Math.min(left, clientWidth - popup.offsetWidth)) + 'px'
-  popup.style.top = Math.max(0, above >= 0 ? above : Math.min(rect.bottom, clientHeight - popup.offsetHeight)) + 'px'
+  open.value = false
+  openedByClick = false
 }
 
 const show = () => {
   clearTimeout(hoverTimer)
-  const popup = panel.value!
-  if (!popup.matches(':popover-open')) {
-    popup.showPopover({ source: trigger.value })
-    place()
-  }
+  open.value = true
+}
+
+const showOnClick = (event: MouseEvent) => {
+  event.preventDefault()
+  openedByClick = true
+  show()
 }
 
 const onHover = (event: PointerEvent) => {
@@ -71,15 +71,16 @@ const onHover = (event: PointerEvent) => {
   }
 }
 const inside = (element: HTMLElement, next: EventTarget | null) =>
-  next instanceof Node && (element.contains(next) || panel.value!.contains(next))
+  next instanceof Node && (element.contains(next) || panel.value?.contains(next))
 
 const onPointerLeave = (event: PointerEvent) => {
   hovering = false
   clearTimeout(hoverTimer)
   if (
+    !openedByClick &&
     !inside(target, event.relatedTarget) &&
     !trigger.value.matches(':focus-visible') &&
-    !panel.value!.querySelector(':focus-visible')
+    !panel.value?.querySelector(':focus-visible')
   ) {
     hide()
   }
@@ -105,23 +106,74 @@ const dismiss = () => {
   hide()
 }
 
-const onToggle = (event: ToggleEvent) => {
-  const open = event.newState === 'open'
-  if (open) {
-    document.addEventListener('scroll', place, true)
-    window.addEventListener('resize', place)
-  } else {
-    stopPositioning()
+const onBeforeToggle = (event: ToggleEvent) => {
+  if (event.newState === 'closed') {
+    hide()
   }
-  emit('toggle', open)
-}
-const stopPositioning = () => {
-  document.removeEventListener('scroll', place, true)
-  window.removeEventListener('resize', place)
 }
 
+const showAt = (popup: HTMLElement, anchor: HTMLElement) => {
+  // Browsers that ignore the source option cannot use the implicit CSS anchor.
+  let acceptsSource = false
+  popup.showPopover({
+    get source() {
+      acceptsSource = true
+      return anchor
+    },
+  })
+  if (supportsAnchorPosition && acceptsSource) {
+    return
+  }
+
+  popup.style.positionArea = 'none'
+  let frame: number
+  const place = () => {
+    const { left, top, bottom, width } = anchor.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    const { offsetWidth, offsetHeight } = popup
+    const x = left + (width - offsetWidth) / 2
+    const above = top - offsetHeight
+    popup.style.left = Math.max(0, Math.min(x, clientWidth - offsetWidth)) + 'px'
+    popup.style.top = Math.max(0, above >= 0 ? above : Math.min(bottom, clientHeight - offsetHeight)) + 'px'
+    frame = requestAnimationFrame(place)
+  }
+  place()
+  return () => cancelAnimationFrame(frame)
+}
+
+watch(
+  panel,
+  (popup, _, onCleanup) => {
+    if (!popup) {
+      return
+    }
+
+    const button = openOnClick && target instanceof HTMLButtonElement ? target : undefined
+    if (button) {
+      button.popoverTargetElement = popup
+    }
+    const stopPositioning = showAt(popup, target)
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry!.isIntersecting) {
+        hide()
+      }
+    })
+    observer.observe(target)
+    emit('toggle', true)
+    onCleanup(() => {
+      observer.disconnect()
+      stopPositioning?.()
+      if (button) {
+        button.popoverTargetElement = null
+      }
+      emit('toggle', false)
+    })
+  },
+  { flush: 'post' }
+)
+
 watchPostEffect((onCleanup) => {
-  if (!panel.value) {
+  if (!supportsPopover) {
     return
   }
   const controller = new AbortController()
@@ -129,19 +181,19 @@ watchPostEffect((onCleanup) => {
   target.addEventListener('pointerenter', onHover, options)
   target.addEventListener('pointermove', onHover, options)
   target.addEventListener('pointerleave', onPointerLeave, options)
-  trigger.value.addEventListener('pointerdown', onPointerDown, options)
-  trigger.value.addEventListener('click', hide, options)
+  if (openOnClick) {
+    trigger.value.addEventListener('click', showOnClick, options)
+  } else {
+    trigger.value.addEventListener('pointerdown', onPointerDown, options)
+    trigger.value.addEventListener('click', hide, options)
+  }
   trigger.value.addEventListener('focus', onFocus, options)
   trigger.value.addEventListener('blur', onFocusOut, options)
   onFocus()
   onCleanup(() => {
     controller.abort()
-    clearTimeout(hoverTimer)
+    hovering = false
+    hide()
   })
-})
-
-onBeforeUnmount(() => {
-  stopPositioning()
-  emit('toggle', false)
 })
 </script>
