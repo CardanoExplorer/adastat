@@ -12,7 +12,9 @@
       @keydown.esc.stop.prevent="dismiss">
       <div
         class="flex max-w-72 items-center gap-1 rounded-md bg-sky-200 px-2.5 py-1.5 font-sans text-xs font-normal shadow-sm dark:bg-sky-800">
-        <span class="min-w-0 wrap-anywhere whitespace-normal">{{ text }}</span>
+        <span class="min-w-0 wrap-anywhere whitespace-normal">
+          <slot>{{ text }}</slot>
+        </span>
         <CopyToClipboard
           v-if="copy"
           :text="copy"

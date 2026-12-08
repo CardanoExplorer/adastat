@@ -41,31 +41,28 @@ export const formatNumber = (
   return value === null ? '–' : getNumberFormat(maximumFractionDigits, minimumFractionDigits, format).format(value)
 }
 
-export const formatDecimal = (value: bigint, digits: number) => {
+const formatDecimalParts = (value: bigint, digits: number, prefix = '', suffix = '') => {
   const amount = value < 0n ? -value : value
   const scale = 10n ** BigInt(digits)
   const fraction = (amount % scale).toString().padStart(digits, '0').replace(/0+$/, '')
-  return (value < 0n ? '-' : '') + formatNumber(amount / scale) + (fraction ? decimalSeparator.value + fraction : '')
+  const beforeFraction =
+    (value < 0n ? '-' : '') + prefix + formatNumber(amount / scale) + (fraction ? decimalSeparator.value : '')
+  return { beforeFraction, fraction, suffix, text: beforeFraction + fraction + suffix }
 }
+
+export const formatDecimal = (value: bigint, digits: number) => formatDecimalParts(value, digits).text
 
 export const formatUnit = (amount: string | number, unit: string, format = unitFormat.value || localUnitFormat) => {
   return amount + (format === '9U' ? '' : '\u00a0') + unit
 }
 
-export const formatToken = (
-  amount: string | number,
-  symbol = '₳',
-  format: CurrencyFormat = currencyFormat.value || localCurrencyFormat.value
-) => {
+const tokenPattern = (symbol = '₳', format: CurrencyFormat = currencyFormat.value || localCurrencyFormat.value) =>
+  format.replace(' ', '\u00a0').replace('A', symbol)
+
+export const formatToken = (amount: string | number, symbol?: string, format?: CurrencyFormat) => {
   const value = String(amount)
   const negative = value.startsWith('-')
-  return (
-    (negative ? '-' : '') +
-    format
-      .replace(' ', '\u00a0')
-      .replace('A', symbol)
-      .replace('9', negative ? value.slice(1) : value)
-  )
+  return (negative ? '-' : '') + tokenPattern(symbol, format).replace('9', negative ? value.slice(1) : value)
 }
 
 export const formatBytes = (value: number | bigint) => {
@@ -87,12 +84,26 @@ export const formatBytes = (value: number | bigint) => {
   return formatUnit(formatNumber(value, 1), t(`abbr.data.${units[index]!}`))
 }
 
-export const formatAda = (value: string | null) => {
-  if (value === null) {
-    return '–'
-  }
-  return formatToken(formatDecimal(BigInt(value), 6))
+const formatCompactNumber = (numerator: bigint, denominator: bigint) => {
+  const magnitude = numerator < 0n ? -numerator : numerator
+  // Promote to the next unit when rounding would display 1000 of the smaller unit.
+  const unit = shortUnits.find(([, divisor]) => magnitude * 1_000_000n >= denominator * divisor * 999_995n)
+  const scale = denominator * (unit?.[1] ?? 1n)
+  const hundredths = (magnitude * 100n + scale / 2n) / scale
+  const amount = formatDecimal(numerator < 0n ? -hundredths : hundredths, 2)
+  return unit ? formatUnit(amount, t(`abbr.number.${unit[0]}`)) : amount
 }
+
+export const formatAdaParts = (value: string | null) => {
+  if (value === null) {
+    return { beforeFraction: '–', fraction: '', suffix: '', text: '–' }
+  }
+  const [prefix, suffix] = tokenPattern().split('9')
+  return formatDecimalParts(BigInt(value), 6, prefix, suffix)
+}
+
+export const formatAda = (value: string | null, short = false) =>
+  short && value !== null ? formatToken(formatCompactNumber(BigInt(value), 1_000_000n)) : formatAdaParts(value).text
 
 export const formatRatioPercent = (value: bigint, total: bigint, digits: number) => {
   const scale = 10n ** BigInt(digits)
@@ -197,10 +208,5 @@ export const formatMarketCap = (supply: `${number}`, rate: number) => {
     numerator *= 10n ** BigInt(-scale)
   }
 
-  // Match main's compact-unit thresholds, including promotion when rounding to 1000.
-  const unit = shortUnits.find(([, divisor]) => numerator * 1_000_000n >= denominator * divisor * 999_995n)
-  denominator *= unit?.[1] ?? 1n
-  const hundredths = (numerator * 100n + denominator / 2n) / denominator
-  const amount = formatDecimal(hundredths, 2)
-  return unit ? formatUnit(amount, t(`abbr.number.${unit[0]}`)) : amount
+  return formatCompactNumber(numerator, denominator)
 }
