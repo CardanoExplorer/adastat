@@ -24,7 +24,6 @@
       :aria-label="t(caption)"
       :aria-busy="loading"
       class="-mt-2 -mr-2 grid grid-cols-[minmax(0,1fr)] [--table-header-height:--spacing(14)] motion-safe:data-moving-columns:animate-table-columns md:[--table-header-height:--spacing(16)]">
-      <!-- The space above the header matches the native table and fits the expanded handle. -->
       <div
         ref="headerRegion"
         data-table-header
@@ -32,7 +31,6 @@
         :aria-label="t(caption)"
         tabindex="0"
         class="sticky top-(--app-header-height) z-5 col-start-1 row-start-1 min-w-0 scrollbar-none self-start overflow-x-auto overflow-y-hidden bg-sky-50 mask-[linear-gradient(to_left,transparent,black_0.7rem,black_100%)] pt-3 pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 focus-visible:*:relative focus-visible:*:-z-1 dark:bg-gray-900 dark:focus-visible:outline-cyan-400 print:hidden">
-        <!-- Keep the pinned first column below the strip's inset keyboard focus outline. -->
         <div ref="headerRow" class="grid w-max auto-cols-max grid-flow-col select-none">
           <div
             v-for="col of orderedCols"
@@ -68,10 +66,8 @@
         <table
           data-table-header-anchor
           class="w-full border-separate border-spacing-y-1 pt-2 font-alt text-sm font-light whitespace-nowrap">
-          <caption class="sr-only">
-            {{
-              t(caption)
-            }}
+          <caption>
+            <span class="sr-only">{{ t(caption) }}</span>
           </caption>
           <thead class="pointer-events-none select-none">
             <tr ref="sizingRow">
@@ -95,7 +91,6 @@
               </th>
             </tr>
           </thead>
-          <!-- TransitionGroup detects row moves from CSS even when enter and leave are disabled. -->
           <TransitionGroup
             tag="tbody"
             :css="animateTableRows"
@@ -103,7 +98,7 @@
             move-class="ease-in-out motion-safe:duration-500"
             leave-active-class="hidden"
             :class="{ '*:transition-none!': !animateTableRows }"
-            class="**:focus-visible:scroll-mt-[calc(var(--table-header-height)+--spacing(3)-var(--table-header-overlap,0px)+0.5rem)]">
+            class="**:focus-visible:scroll-mt-[calc(var(--table-header-height)+(--spacing(3))-var(--table-header-overlap,0px)+0.5rem)]">
             <tr
               v-for="(row, rowIndex) of rows"
               :key="uniqueKey(row)"
