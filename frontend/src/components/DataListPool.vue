@@ -1,0 +1,44 @@
+<template>
+  <PageLink
+    v-if="pool"
+    :to="{ name: 'pool', params: { id: pool.hash } }"
+    class="flex w-max max-w-52 gap-2.5 font-sans md:max-w-60">
+    <VImg :src="`/images/pools/${pool.bech32}.webp`" alt="" class="my-0.5 size-10 rounded-md" />
+    <div class="min-w-0 font-medium">
+      <TextTruncate
+        :text="pool.name"
+        :tail-length="pool.name === pool.bech32 ? 6 : 0"
+        :copy="pool.bech32"
+        class="mb-1.5 text-sky-500 *:underline dark:text-cyan-400" />
+      <div v-if="pool.ticker" class="text-xs font-normal uppercase">{{ pool.ticker }}</div>
+    </div>
+  </PageLink>
+  <div v-else-if="leader?.[0]" class="flex w-max max-w-52 gap-2.5 font-sans md:max-w-60">
+    <IOGLogoIcon aria-hidden="true" class="my-0.5 size-10 shrink-0" />
+    <div class="min-w-0 font-medium">
+      <div class="mb-1.5 truncate text-rose-700 dark:text-rose-400">{{ leader[0] }}</div>
+      <div v-if="leader[1]" class="text-xs font-normal">{{ leader[1] }}</div>
+    </div>
+  </div>
+  <template v-else>–</template>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import IOGLogoIcon from '@/assets/images/iog.svg?component'
+
+import TextTruncate from '@/components/TextTruncate.vue'
+import VImg from '@/components/VImg.vue'
+
+const { hash, bech32, name, ticker } = defineProps<{
+  hash: string | null
+  bech32: string | null
+  name: string | null
+  ticker: string | null
+}>()
+const pool = computed(() =>
+  hash && bech32 ? { hash, bech32, name: name?.trim() || bech32, ticker: ticker?.trim() } : null
+)
+const leader = computed(() => name?.split('-', 2))
+</script>
