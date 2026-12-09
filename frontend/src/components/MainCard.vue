@@ -8,7 +8,9 @@
     </div>
     <div class="flex min-h-7 flex-wrap items-end gap-x-2">
       <slot name="desc" />
-      <div class="ml-auto text-right text-xl leading-5 font-semibold">{{ value }}</div>
+      <div class="ml-auto text-right text-xl leading-5 font-semibold">
+        <slot name="value">{{ value }}</slot>
+      </div>
     </div>
   </VCard>
 </template>
@@ -21,5 +23,5 @@ import type { I18nKey } from '@/i18n'
 
 import VCard from '@/components/VCard.vue'
 
-defineProps<{ icon?: Component; title: I18nKey; value: string; iconClass?: string }>()
+defineProps<{ icon?: Component; title: I18nKey; value?: string; iconClass?: string }>()
 </script>
