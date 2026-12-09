@@ -290,35 +290,25 @@ export const getVersions = async () => {
   return versions
 }
 
-export const getDensity = async () => {
-  const { rows: densityRows } = await query(
+export const getDensity = async (firstHour: number, nowSeconds: number) => {
+  const { rows } = await query<{ density: number }>(
     `
     WITH buckets AS (
       SELECT
-        floor(extract(epoch from time) / 3600) * 3600 AS bucket,
+        floor(extract(epoch from time) / 3600)::bigint * 3600 AS bucket,
         COUNT(*) AS blocks
       FROM block
-      WHERE time >= to_timestamp(floor(extract(epoch from NOW()) / 3600) * 3600) AT TIME ZONE 'UTC' - INTERVAL '23 hour'
+      WHERE time >= to_timestamp($1::bigint) AT TIME ZONE 'UTC'
+        AND time < to_timestamp($2::bigint + 1) AT TIME ZONE 'UTC'
       GROUP BY 1
     )
-    SELECT round(blocks * 10000 /
-        (CASE
-          WHEN bucket = floor(extract(epoch from NOW()) / 3600) * 3600
-          THEN floor(extract(epoch from NOW())) - bucket + 1
-          ELSE 3600
-        END * $1)
-      )::float / 10000 AS density
-    FROM buckets
-    ORDER BY bucket
+    SELECT round(COALESCE(blocks, 0) / (LEAST(3600, $2::bigint - hours.bucket + 1) * $3::numeric), 4)::float AS density
+    FROM generate_series($1::bigint, $2::bigint, 3600) AS hours(bucket)
+    LEFT JOIN buckets USING (bucket)
+    ORDER BY hours.bucket
   `,
-    [networkParams.activeSlotsCoeff]
+    [firstHour, nowSeconds, networkParams.activeSlotsCoeff]
   )
 
-  const density: number[] = []
-
-  for (const row of densityRows) {
-    density.push(row.density)
-  }
-
-  return density
+  return rows.map(({ density }) => density)
 }

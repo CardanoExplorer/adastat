@@ -10,7 +10,12 @@ const cacheKey = 'block'
 export const list: ListHandler<AnyObject, AnyObject, QueryString<ListSort>> = async ({ query }) => {
   const storageData = await getData()
 
-  const blockData = getEntry(`${cacheKey}Data`, () => Promise.all([getVersions(), getDensity()]))
+  const now = Date.now(),
+    firstHour = (Math.floor(now / 3_600_000) - 23) * 3600
+
+  const blockData = getEntry(`${cacheKey}Data|${firstHour}`, () =>
+    Promise.all([getVersions(), getDensity(firstHour, Math.floor(now / 1000))])
+  )
 
   const [versions, density] = blockData instanceof Promise ? await blockData : blockData
 
