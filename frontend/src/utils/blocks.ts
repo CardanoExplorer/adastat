@@ -10,6 +10,7 @@ export type BlockData = {
   avg_block: number
   sum_block_size: number
   versions: Record<string, { 1: number; 24: number }>
+  density: number[]
 }
 
 export type BlockRow = {
