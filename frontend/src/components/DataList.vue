@@ -66,7 +66,7 @@
         <table
           data-table-header-anchor
           class="w-full border-separate border-spacing-y-1 pt-2 font-alt text-sm font-light whitespace-nowrap">
-          <caption>
+          <caption class="relative">
             <span class="sr-only">{{ t(caption) }}</span>
           </caption>
           <thead class="pointer-events-none select-none">
