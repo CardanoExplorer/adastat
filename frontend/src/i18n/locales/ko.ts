@@ -515,7 +515,6 @@ export default {
     active: '활성 DReps',
     desc: 'DRep(Delegated Representative)는 Cardano의 탈중앙화 의사결정에서 핵심 참가자로, 위임받은 ada 보유자를 대신해 거버넌스 작업에 투표합니다',
     inactive: '비활성 DReps',
-    other: '기타 DReps',
     required: '필수 DReps',
     total: '총 DReps',
   },
@@ -1622,7 +1621,6 @@ export default {
     australia: '호주',
     europe: '유럽',
     indian: '인도양',
-    other: '기타',
     pacific: '태평양',
   },
   token: {

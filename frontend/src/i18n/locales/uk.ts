@@ -515,7 +515,6 @@ export default {
     active: 'Активні DReps',
     desc: 'Делегований представник (DRep) — ключовий учасник децентралізованого управління Cardano, який голосує за дії управління від імені власників ADA, що делегували йому свої права',
     inactive: 'Неактивні DReps',
-    other: 'Інші DReps',
     required: 'Необхідні DReps',
     total: 'Всього DReps',
   },
@@ -1622,7 +1621,6 @@ export default {
     australia: 'Австралія',
     europe: 'Європа',
     indian: 'Індійський',
-    other: 'Інше',
     pacific: 'Тихий океан',
   },
   token: {

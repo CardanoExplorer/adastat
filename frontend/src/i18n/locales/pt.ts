@@ -515,7 +515,6 @@ export default {
     active: 'DReps ativos',
     desc: 'Um Representante Delegado (DRep) é um participante-chave na tomada de decisões descentralizada da Cardano, votando em ações de governança em nome dos detentores de ada que delegam a ele',
     inactive: 'DReps inativos',
-    other: 'Outros DReps',
     required: 'DReps necessários',
     total: 'Total de DReps',
   },
@@ -1622,7 +1621,6 @@ export default {
     australia: 'Austrália',
     europe: 'Europa',
     indian: 'Índico',
-    other: 'Outro',
     pacific: 'Pacífico',
   },
   token: {

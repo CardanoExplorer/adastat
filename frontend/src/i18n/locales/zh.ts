@@ -515,7 +515,6 @@ export default {
     active: '活跃 DReps',
     desc: '委托代表（DRep）是 Cardano 分散决策的重要参与者，代表委托给他们的 ADA 持有者对治理操作进行投票',
     inactive: '非活跃 DReps',
-    other: '其他 DReps',
     required: '必需 DReps',
     total: 'DReps 总数',
   },
@@ -1622,7 +1621,6 @@ export default {
     australia: '澳大利亚',
     europe: '欧洲',
     indian: '印度洋',
-    other: '其他',
     pacific: '太平洋',
   },
   token: {

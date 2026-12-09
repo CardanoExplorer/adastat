@@ -515,7 +515,6 @@ export default {
     active: 'アクティブDReps',
     desc: '委任代表（DRep）は、Cardanoの分散型意思決定における主要な参加者であり、ADA保有者が委任した投票を代表して行います',
     inactive: '非アクティブDReps',
-    other: 'その他のDReps',
     required: '必要なDReps',
     total: 'DReps合計',
   },
@@ -1622,7 +1621,6 @@ export default {
     australia: 'オーストラリア',
     europe: 'ヨーロッパ',
     indian: 'インド洋',
-    other: 'その他',
     pacific: '太平洋',
   },
   token: {

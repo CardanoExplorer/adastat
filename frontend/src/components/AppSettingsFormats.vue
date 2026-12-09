@@ -69,7 +69,7 @@ import { computed, type Ref } from 'vue'
 import ChevronIcon from '@/assets/icons/chevron.svg?component'
 import EarthIcon from '@/assets/icons/earth.svg?component'
 
-import { t, type I18nKey } from '@/i18n'
+import { t } from '@/i18n'
 import {
   currencyFormat,
   currencyFormats,
@@ -111,7 +111,7 @@ const timeZoneOptions = (() => {
   ] as const
   return regions
     .map((region) => ({
-      label: `timezone.${region}` as I18nKey,
+      label: region === 'other' ? region : (`timezone.${region}` as const),
       options: timeZones.filter((zone) => {
         const continent = zone.split('/')[0]!.toLowerCase()
         return region === 'other' ? !regions.some((value) => value === continent) : continent === region

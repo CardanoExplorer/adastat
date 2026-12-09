@@ -515,7 +515,6 @@ export default {
     active: 'Aktive DReps',
     desc: 'Ein Delegierter Vertreter (DRep) ist ein wichtiger Teilnehmer an Cardanos dezentralem Entscheidungsprozess und stimmt über Governance-Aktionen im Namen der ADA-Inhaber ab, die ihn delegiert haben',
     inactive: 'Inaktive DReps',
-    other: 'Andere DReps',
     required: 'Erforderliche DReps',
     total: 'Gesamtzahl der DReps',
   },
@@ -1622,7 +1621,6 @@ export default {
     australia: 'Australien',
     europe: 'Europa',
     indian: 'Indisch',
-    other: 'Andere',
     pacific: 'Pazifik',
   },
   token: {
