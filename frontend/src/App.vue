@@ -228,15 +228,44 @@
 
     <svg aria-hidden="true" class="pointer-events-none invisible fixed top-0 left-0 size-0">
       <defs>
-        <filter id="gaussian-blur" color-interpolation-filters="linearRGB">
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="SourceGraphic"
-            scale="20"
-            xChannelSelector="R"
-            yChannelSelector="B"
-            result="displacementMap" />
-          <feGaussianBlur stdDeviation="3 3" in="displacementMap" edgeMode="none" />
+        <filter
+          id="glass-refraction"
+          x="0%"
+          y="0%"
+          width="100%"
+          height="100%"
+          primitiveUnits="objectBoundingBox"
+          color-interpolation-filters="sRGB">
+          <feOffset in="SourceGraphic" dx="-0.01" width="9%" result="leftInner" />
+          <feOffset in="SourceGraphic" dx="0.01" x="91%" width="9%" result="rightInner" />
+          <feOffset in="SourceGraphic" dx="-0.025" width="4%" result="leftMiddle" />
+          <feOffset in="SourceGraphic" dx="0.025" x="96%" width="4%" result="rightMiddle" />
+          <feOffset in="SourceGraphic" dx="-0.04" width="2%" result="leftOuter" />
+          <feOffset in="SourceGraphic" dx="0.04" x="98%" width="2%" result="rightOuter" />
+          <feMerge result="sides">
+            <feMergeNode in="SourceGraphic" />
+            <feMergeNode in="leftInner" />
+            <feMergeNode in="rightInner" />
+            <feMergeNode in="leftMiddle" />
+            <feMergeNode in="rightMiddle" />
+            <feMergeNode in="leftOuter" />
+            <feMergeNode in="rightOuter" />
+          </feMerge>
+          <feOffset in="sides" dy="-0.035" height="20%" result="topInner" />
+          <feOffset in="sides" dy="0.035" y="80%" height="20%" result="bottomInner" />
+          <feOffset in="sides" dy="-0.09" height="12%" result="topMiddle" />
+          <feOffset in="sides" dy="0.09" y="88%" height="12%" result="bottomMiddle" />
+          <feOffset in="sides" dy="-0.145" height="6%" result="topOuter" />
+          <feOffset in="sides" dy="0.145" y="94%" height="6%" result="bottomOuter" />
+          <feMerge>
+            <feMergeNode in="sides" />
+            <feMergeNode in="topInner" />
+            <feMergeNode in="bottomInner" />
+            <feMergeNode in="topMiddle" />
+            <feMergeNode in="bottomMiddle" />
+            <feMergeNode in="topOuter" />
+            <feMergeNode in="bottomOuter" />
+          </feMerge>
         </filter>
         <linearGradient id="gradient-orange" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="currentColor" class="text-yellow-400" />

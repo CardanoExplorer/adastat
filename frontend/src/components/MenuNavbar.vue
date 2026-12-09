@@ -7,10 +7,8 @@
     @mouseleave="thinScrollbar = false">
     <nav
       :aria-label="t('menu')"
-      class="fixed right-2 bottom-0 left-2 z-70 h-17 rounded-t-4xl bg-fuchsia-100/50 p-1 text-2xs sm:hidden dark:bg-slate-900/70">
-      <div
-        ref="navbar"
-        class="grid grid-cols-4 overflow-hidden rounded-4xl p-1 shadow-glass inset-shadow-glass shadow-sky-50 inset-shadow-white backdrop-filter-[url(#gaussian-blur)_saturate(1.2)] dark:shadow-gray-900 dark:inset-shadow-gray-800">
+      class="fixed right-2 bottom-0 left-2 z-70 h-17 rounded-t-4xl bg-fuchsia-100/45 p-1 text-2xs shadow-glass shadow-sky-50 sm:hidden dark:bg-slate-900/50 dark:shadow-gray-900">
+      <div ref="navbar" class="liquid-glass relative grid grid-cols-4 overflow-hidden rounded-4xl p-1">
         <component
           :is="item.route ? 'PageLink' : 'button'"
           v-for="item of navbarItems"
@@ -39,7 +37,7 @@
 
     <nav
       :aria-label="t('menu')"
-      class="fixed bottom-0 left-0 z-70 hidden h-14 w-full justify-evenly gap-2 bg-linear-to-b from-sky-50/90 to-fuchsia-50/90 text-2xs leading-(--text-xs--line-height) shadow-blur shadow-sky-50 backdrop-filter-[url(#gaussian-blur)_saturate(1.2)] sm:flex lg:relative lg:h-auto lg:min-h-full lg:w-64 lg:flex-col lg:justify-start lg:bg-none lg:py-8 lg:text-s lg:shadow-none lg:backdrop-filter-none dark:from-gray-900/90 dark:to-gray-800/90 dark:shadow-gray-900">
+      class="fixed bottom-0 left-0 z-70 hidden h-14 w-full justify-evenly gap-2 bg-linear-to-b from-sky-50/70 to-fuchsia-50/70 text-2xs leading-(--text-xs--line-height) max-lg:liquid-glass sm:flex lg:relative lg:h-auto lg:min-h-full lg:w-64 lg:flex-col lg:justify-start lg:bg-none lg:py-8 lg:text-s dark:from-gray-900/70 dark:to-gray-800/70">
       <component
         :is="item.route ? 'PageLink' : 'button'"
         v-for="item of menuItems"

@@ -33,30 +33,33 @@
       </div>
     </template>
 
-    <div
-      v-if="tooltip"
-      :id="tooltipId"
-      ref="tooltipPanel"
-      role="tooltip"
-      class="pointer-events-none absolute z-50 w-max max-w-full rounded-lg bg-fuchsia-50/95 p-2 text-xs font-medium wrap-anywhere whitespace-pre-line text-slate-950 shadow-sm inset-shadow-glass inset-shadow-white dark:bg-slate-900/95 dark:text-slate-100 dark:inset-shadow-gray-700">
-      <div v-if="tooltip.beforeBody">{{ tooltip.beforeBody }}</div>
-      <div v-for="row in tooltip.rows" :key="row.key" class="flex items-start gap-1.5">
-        <slot v-if="tooltip.displayColors" name="tooltip-color" :color="row.color" :item="row.item">
-          <span
-            v-if="row.color"
-            aria-hidden="true"
-            class="mt-0.5 size-3 shrink-0 rounded-full"
-            :style="{ background: row.color }" />
-        </slot>
-        <span v-if="row.before">{{ row.before }}</span>
-        <span class="ml-auto text-right">{{ row.text }}</span>
+    <Transition enter-from-class="opacity-0" leave-to-class="opacity-0">
+      <div
+        v-if="tooltip"
+        :id="tooltipId"
+        ref="tooltipPanel"
+        role="tooltip"
+        class="liquid-glass pointer-events-none absolute z-50 w-max max-w-full min-w-30 rounded-lg bg-fuchsia-100/50 p-2 pb-0.5 text-xs font-medium wrap-anywhere whitespace-pre-line text-slate-950 motion-safe:transition-[opacity,left,top] motion-safe:duration-500 dark:bg-slate-900/70 dark:text-slate-100">
+        <div v-if="tooltip.beforeBody">{{ tooltip.beforeBody }}</div>
+        <div v-for="row in tooltip.rows" :key="row.key" class="mb-1.5 flex items-start gap-1.5">
+          <slot v-if="tooltip.displayColors" name="tooltip-color" :color="row.color" :item="row.item">
+            <span
+              v-if="row.color"
+              aria-hidden="true"
+              class="mt-px size-3.5 shrink-0 rounded-full"
+              :style="{ background: row.color }" />
+          </slot>
+          <span v-if="row.before" class="mr-2">{{ row.before }}</span>
+          <span class="ml-auto text-right">{{ row.text }}</span>
+        </div>
+        <div v-if="tooltip.afterBody">{{ tooltip.afterBody }}</div>
+        <template v-if="tooltip.title">
+          <div class="mt-2 h-px bg-linear-to-r via-slate-200 dark:via-gray-700" />
+          <div class="mt-1.5 mb-1 text-center">{{ tooltip.title }}</div>
+        </template>
+        <div v-if="tooltip.footer">{{ tooltip.footer }}</div>
       </div>
-      <div v-if="tooltip.afterBody">{{ tooltip.afterBody }}</div>
-      <div v-if="tooltip.title" class="mt-1 border-t border-slate-200 pt-1 text-center dark:border-gray-700">
-        {{ tooltip.title }}
-      </div>
-      <div v-if="tooltip.footer">{{ tooltip.footer }}</div>
-    </div>
+    </Transition>
   </div>
 </template>
 
@@ -184,7 +187,7 @@ watchPostEffect(() => {
     anchor = tooltip.value,
     el = canvas.value
   if (panel && el && anchor) {
-    const x = anchor.x <= el.clientWidth / 2 ? anchor.x + 8 : anchor.x - panel.offsetWidth - 8
+    const x = anchor.x <= el.clientWidth / 2 ? anchor.x + 10 : anchor.x - panel.offsetWidth - 10
     panel.style.left = Math.max(0, Math.min(x, el.clientWidth - panel.offsetWidth)) + 'px'
     panel.style.top =
       Math.max(0, Math.min(anchor.y - panel.offsetHeight / 2, el.clientHeight - panel.offsetHeight)) + 'px'
@@ -258,7 +261,10 @@ const onFocus = () => {
 
 const overlays: Plugin<T> = {
   id: 'adaStatOverlays',
-  beforeEvent(_, { replay }) {
+  beforeEvent(_, { event, replay }) {
+    if (event.type === 'mouseout' && event.native instanceof PointerEvent && event.native.pointerType === 'touch') {
+      return false
+    }
     if (!replay) {
       keyboardSelection = undefined
     }
@@ -299,6 +305,8 @@ watch(
         animation: false as const,
         maintainAspectRatio: false,
         font: { family: getComputedStyle(el).fontFamily },
+        // Use pointerleave to distinguish mouse exits from the compatibility mouseout after a tap.
+        events: Chart.defaults.events.map((event) => (event === 'mouseout' ? 'pointerleave' : event)),
         interaction: { mode: ring ? ('nearest' as const) : ('index' as const), intersect: ring },
         plugins: { tooltip: {} },
       },

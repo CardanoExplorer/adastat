@@ -149,7 +149,7 @@
   --shadow-blur-xs: 0 0 0.5rem 0.0625rem #0001;
   --shadow-blur: 0 0 0.5rem 0.5rem #0001;
   --shadow-glass: 0 0 1rem 1rem #0001;
-  --inset-shadow-glass: 0 0.0625rem 0 #0001, 0 -0.0625rem 0.125rem #0001;
+  --inset-shadow-glass: inset 0 0.0625rem 0.0625rem #fff6, inset 0 -0.0625rem 0.125rem #0f172a38;
   --text-shadow-stroke: 1px 1px #0001, 1px -1px #0001, -1px 1px #0001, -1px -1px #0001;
   --animate-navbar-indicator: navbarIndicator 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   --animate-loadbar-indicator: loadbarIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
@@ -190,6 +190,24 @@
     to {
       transform: translateX(100%);
     }
+  }
+}
+
+@utility liquid-glass {
+  @apply inset-shadow-glass;
+  isolation: isolate;
+  backdrop-filter: url(#glass-refraction) blur(1.5px) saturate(1.2);
+
+  /* Keep a native frosted layer on engines that skip SVG backdrop filters. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0.3;
+    backdrop-filter: blur(2px);
   }
 }
 
