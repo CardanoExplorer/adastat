@@ -744,6 +744,7 @@ export default {
     blocks: 'Orphaned blocks',
     delegations: 'Orphaned delegations',
   },
+  other: 'Other',
   outgoing: 'Outgoing',
   output: {
     _: 'Output',

@@ -744,6 +744,7 @@ export default {
     blocks: 'Osierocone bloki',
     delegations: 'Osierocone delegacje',
   },
+  other: 'Inne',
   outgoing: 'Wychodzące',
   output: {
     _: 'Wyjście',

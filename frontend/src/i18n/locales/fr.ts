@@ -744,6 +744,7 @@ export default {
     blocks: 'Blocs orphelins',
     delegations: 'Délégations orphelines',
   },
+  other: 'Autres',
   outgoing: 'Sortant',
   output: {
     _: 'Sortie',

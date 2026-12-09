@@ -28,12 +28,7 @@
         :ref="(el) => setLabelElement(item.id, el)"
         class="pointer-events-none absolute w-max text-2xs leading-3.5 wrap-anywhere"
         :class="item.left ? '-translate-x-full pr-1 text-right' : 'pl-1'"
-        :style="{
-          left: item.endX + 'px',
-          top: (positions[item.id]?.top ?? 0) + 'px',
-          maxWidth: item.maxWidth + 'px',
-          visibility: positions[item.id] ? undefined : 'hidden',
-        }">
+        :style="positions[item.id]?.style ?? { visibility: 'hidden' }">
         <slot name="label" :label="item">{{ item.label }}</slot>
       </div>
     </template>
@@ -85,7 +80,7 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 
-import { Chart, getOuterLabels, type AdaStatChartType, type OuterLabel } from '@/utils/chartjs'
+import { Chart, getOuterLabelPosition, getOuterLabels, type AdaStatChartType, type OuterLabel } from '@/utils/chartjs'
 import { darkMode, trendColors } from '@/utils/settings'
 
 export type ChartConfigurationCustomTypesPerDataset<T extends AdaStatChartType = AdaStatChartType> = DatasetConfig<T>
@@ -105,30 +100,41 @@ const interactive = computed(
 let chart: Chart<T> | undefined
 
 const outerLabels = shallowRef<OuterLabel[]>([])
-const positions = shallowRef<Record<number, { top: number; path: string }>>({})
+const positions = shallowRef<Record<number, { style: { top: string; left: string; maxWidth: string }; path: string }>>(
+  {}
+)
 const labelElements = new Map<number, HTMLElement>()
 const placeLabels = () => {
   const next: typeof positions.value = {}
-  const chartHeight = canvas.value?.clientHeight ?? 0
+  const ring = outerLabels.value[0]
+  if (!ring || !canvas.value) {
+    positions.value = next
+    return
+  }
+  const { clientWidth, clientHeight } = canvas.value
+  const topBound = Math.max(0, ring.centerY - ring.labelRadius)
+  const bottomBound = Math.min(clientHeight, ring.centerY + ring.labelRadius)
   for (const left of [true, false]) {
     let remaining = 0
     const column = outerLabels.value.flatMap((item) => {
       const height = labelElements.get(item.id)?.offsetHeight
-      if (item.left !== left || !height || remaining + height > chartHeight) {
+      if (item.left !== left || !height || remaining + height > bottomBound - topBound) {
         return []
       }
-      remaining += height + 2
+      remaining += height
       return [{ item, height }]
     })
-    // Reserve room below each label when several small sectors meet near the bottom of the ring.
-    remaining -= 2
-    let minTop = 0
+    const gap = column.length > 1 ? Math.min(2, (bottomBound - topBound - remaining) / (column.length - 1)) : 0
+    remaining += gap * (column.length - 1)
+    let minTop = topBound
     for (const { item, height } of column) {
-      const top = Math.max(minTop, Math.min(item.endY - height / 2, chartHeight - remaining))
-      const middle = top + height / 2
-      next[item.id] = { top, path: `M ${item.x} ${item.y} L ${(item.x + item.endX) / 2} ${middle} H ${item.endX}` }
-      minTop = top + height + 2
-      remaining -= height + 2
+      const top = Math.max(minTop, Math.min(item.y - height / 2, bottomBound - remaining))
+      const { x, maxWidth, path } = getOuterLabelPosition(item, top + height / 2, clientWidth)
+      if (maxWidth > 0) {
+        next[item.id] = { style: { top: top + 'px', left: x + 'px', maxWidth: maxWidth + 'px' }, path }
+      }
+      minTop = top + height + gap
+      remaining -= height + gap
     }
   }
   positions.value = next

@@ -744,6 +744,7 @@ export default {
     blocks: 'Blocchi orfani',
     delegations: 'Delegazioni orfane',
   },
+  other: 'Altre',
   outgoing: 'In uscita',
   output: {
     _: 'Output',

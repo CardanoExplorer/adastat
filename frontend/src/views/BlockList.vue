@@ -27,16 +27,10 @@
         title="blocks.size"
         :value="formatBytes(state.data.sum_block_size)" />
 
-      <!-- Keep the final chart layout while chart loading is deferred. -->
       <VCard
         class="col-span-2 row-span-2 sm:flex @3xl:col-span-4 @3xl:col-start-1 @3xl:row-start-2 @7xl:col-start-3 @7xl:row-start-1"
         dark>
-        <div class="sm:w-72">
-          <div class="h-40" aria-hidden="true" />
-          <div class="text-center text-xs leading-4 text-slate-500 capitalize sm:mt-1 dark:text-gray-400">
-            {{ t('proto.versions') }}
-          </div>
-        </div>
+        <BlockProtocolVersionsChart class="sm:w-72" :versions="state.data.versions" />
         <div class="sm:flex-1">
           <div class="h-40 w-full" aria-hidden="true" />
           <div class="text-center text-xs leading-4 text-slate-500 sm:mt-1 dark:text-gray-400">
@@ -92,6 +86,7 @@ import type { BlockData, BlockRow } from '@/utils/blocks'
 import { formatBytes, formatNumber } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'
 
+import BlockProtocolVersionsChart from '@/components/BlockProtocolVersionsChart.vue'
 import BlockTable from '@/components/BlockTable.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import MainCard from '@/components/MainCard.vue'

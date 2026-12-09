@@ -744,6 +744,7 @@ export default {
     blocks: 'Verwaiste Blöcke',
     delegations: 'Verwaiste Delegationen',
   },
+  other: 'Andere',
   outgoing: 'Ausgehend',
   output: {
     _: 'Ausgabe',

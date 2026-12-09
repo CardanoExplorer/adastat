@@ -744,6 +744,7 @@ export default {
     blocks: '孤立ブロック群',
     delegations: '孤立した委任',
   },
+  other: 'その他',
   outgoing: '送信',
   output: {
     _: '出力',

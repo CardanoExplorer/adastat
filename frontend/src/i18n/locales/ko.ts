@@ -744,6 +744,7 @@ export default {
     blocks: '고아 블록들',
     delegations: '고아 위임',
   },
+  other: '기타',
   outgoing: '발신',
   output: {
     _: '출력',

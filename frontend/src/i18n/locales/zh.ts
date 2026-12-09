@@ -744,6 +744,7 @@ export default {
     blocks: '孤立区块组',
     delegations: '孤立委托',
   },
+  other: '其他',
   outgoing: '发出',
   output: {
     _: '输出',

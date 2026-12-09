@@ -744,6 +744,7 @@ export default {
     blocks: 'Осиротілі блоки',
     delegations: 'Осиротілі делегації',
   },
+  other: 'Інші',
   outgoing: 'Вихідні',
   output: {
     _: 'Вивід',

@@ -744,6 +744,7 @@ export default {
     blocks: 'Осиротевшие блоки',
     delegations: 'Осиротевшие делегации',
   },
+  other: 'Другие',
   outgoing: 'Исходящие',
   output: {
     _: 'Вывод',
