@@ -44,10 +44,17 @@ export const formatNumber = (
 const formatDecimalParts = (value: bigint, digits: number, prefix = '', suffix = '') => {
   const amount = value < 0n ? -value : value
   const scale = 10n ** BigInt(digits)
+  const integer = amount / scale
   const fraction = (amount % scale).toString().padStart(digits, '0').replace(/0+$/, '')
-  const beforeFraction =
-    (value < 0n ? '-' : '') + prefix + formatNumber(amount / scale) + (fraction ? decimalSeparator.value : '')
-  return { beforeFraction, fraction, suffix, text: beforeFraction + fraction + suffix }
+  const sign = value < 0n ? '-' : ''
+  const beforeFraction = sign + prefix + formatNumber(integer) + (fraction ? decimalSeparator.value : '')
+  return {
+    beforeFraction,
+    fraction,
+    suffix,
+    text: beforeFraction + fraction + suffix,
+    decimal: sign + integer.toString() + (fraction ? '.' + fraction : ''),
+  }
 }
 
 export const formatDecimal = (value: bigint, digits: number) => formatDecimalParts(value, digits).text
@@ -59,11 +66,22 @@ export const formatUnit = (amount: string | number, unit: string, format = unitF
 const tokenPattern = (symbol = '₳', format: CurrencyFormat = currencyFormat.value || localCurrencyFormat.value) =>
   format.replace(' ', '\u00a0').replace('A', symbol)
 
-export const formatToken = (amount: string | number, symbol?: string, format?: CurrencyFormat) => {
+const currencyPattern = (currency?: Currency) => {
+  if (currency) {
+    const symbol = currencies.find(({ code }) => code.toLowerCase() === currency)!.sign
+    return tokenPattern(symbol, currencyFormat.value || getLocalCurrencyFormat(currency))
+  }
+  return tokenPattern()
+}
+
+const applyTokenPattern = (amount: string | number, pattern: string) => {
   const value = String(amount)
   const negative = value.startsWith('-')
-  return (negative ? '-' : '') + tokenPattern(symbol, format).replace('9', negative ? value.slice(1) : value)
+  return (negative ? '-' : '') + pattern.replace('9', negative ? value.slice(1) : value)
 }
+
+export const formatToken = (amount: string | number, symbol?: string, format?: CurrencyFormat) =>
+  applyTokenPattern(amount, tokenPattern(symbol, format))
 
 export const formatBytes = (value: number | bigint) => {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const
@@ -94,16 +112,21 @@ const formatCompactNumber = (numerator: bigint, denominator: bigint) => {
   return unit ? formatUnit(amount, t(`abbr.number.${unit[0]}`)) : amount
 }
 
-export const formatAdaParts = (value: string | null) => {
+export const formatAmountParts = (value: string | bigint | null, fractionDigits = 6, currency?: Currency) => {
   if (value === null) {
-    return { beforeFraction: '–', fraction: '', suffix: '', text: '–' }
+    return { beforeFraction: '–', fraction: '', suffix: '', text: '–', decimal: undefined }
   }
-  const [prefix, suffix] = tokenPattern().split('9')
-  return formatDecimalParts(BigInt(value), 6, prefix, suffix)
+  const [prefix, suffix] = currencyPattern(currency).split('9')
+  return formatDecimalParts(BigInt(value), fractionDigits, prefix, suffix)
 }
 
+export const formatShortAmount = (value: string | bigint | null, fractionDigits = 6, currency?: Currency) =>
+  value === null
+    ? '–'
+    : applyTokenPattern(formatCompactNumber(BigInt(value), 10n ** BigInt(fractionDigits)), currencyPattern(currency))
+
 export const formatAda = (value: string | null, short = false) =>
-  short && value !== null ? formatToken(formatCompactNumber(BigInt(value), 1_000_000n)) : formatAdaParts(value).text
+  short ? formatShortAmount(value) : formatAmountParts(value).text
 
 export const formatRatioPercent = (value: bigint, total: bigint, digits: number) => {
   const scale = 10n ** BigInt(digits)
@@ -185,28 +208,26 @@ export const formatTimeAgo = (seconds: number) => {
   return t('n.second.short', Math.max(1, Math.round(seconds)))
 }
 
-export const formatCurrency = (amount: string, currency: Currency) => {
-  const symbol = currencies.find(({ code }) => code.toLowerCase() === currency)!.sign
-  return formatToken(amount, symbol, currencyFormat.value || getLocalCurrencyFormat(currency))
-}
+export const formatCurrency = (amount: string, currency: Currency) =>
+  applyTokenPattern(amount, currencyPattern(currency))
 
 export const formatPrice = (price: number) => {
   const digits = price < 1 ? 4 : price < 10 ? 3 : price < 100 ? 2 : price < 1000 ? 1 : 0
   return formatNumber(price, digits, digits)
 }
 
-export const formatMarketCap = (supply: `${number}`, rate: number) => {
+export const getMarketCap = (supply: `${number}`, rate: number) => {
   // Keep lovelace and the rate's decimal representation exact until display rounding.
   const [coefficient = '0', exponent = '0'] = rate.toString().split('e')
   const fractionLength = coefficient.split('.')[1]?.length ?? 0
-  const scale = 6 + fractionLength - Number(exponent)
-  let numerator = BigInt(supply) * BigInt(coefficient.replace('.', ''))
-  let denominator = 1n
-  if (scale >= 0) {
-    denominator = 10n ** BigInt(scale)
-  } else {
-    numerator *= 10n ** BigInt(-scale)
-  }
+  const fractionDigits = 6 + fractionLength - Number(exponent)
+  const value = BigInt(supply) * BigInt(coefficient.replace('.', ''))
+  return fractionDigits >= 0
+    ? { value, fractionDigits }
+    : { value: value * 10n ** BigInt(-fractionDigits), fractionDigits: 0 }
+}
 
-  return formatCompactNumber(numerator, denominator)
+export const formatMarketCap = (supply: `${number}`, rate: number) => {
+  const { value, fractionDigits } = getMarketCap(supply, rate)
+  return formatCompactNumber(value, 10n ** BigInt(fractionDigits))
 }
