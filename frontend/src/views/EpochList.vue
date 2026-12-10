@@ -123,9 +123,9 @@
       <template #block_size="{ row }">
         {{ row.block_size === null ? '–' : formatBytes(BigInt(row.block_size)) }}
         <PercentFilled
-          v-if="row.block_size !== null && row.block !== null"
+          v-if="row.block_size !== null && row.block !== null && row.params.max_block_size"
           :value="BigInt(row.block_size)"
-          :max="BigInt(row.block) * referenceBlockSize"
+          :max="BigInt(row.block) * BigInt(row.params.max_block_size)"
           class="mt-1" />
       </template>
     </DataList>
@@ -159,7 +159,6 @@ import {
   getEpochImage,
   getEpochName,
   getEpochStartTime,
-  referenceBlockSize,
   type EpochData,
   type EpochRow,
 } from '@/utils/epochs'

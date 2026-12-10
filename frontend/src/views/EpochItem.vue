@@ -98,9 +98,9 @@
           </DataGridSectionRow>
           <DataGridSectionRow title="block.utilization">
             <PercentFilled
-              v-if="epoch.block_size !== null && epoch.block !== null"
+              v-if="epoch.block_size !== null && epoch.block !== null && epoch.params.max_block_size"
               :value="BigInt(epoch.block_size)"
-              :max="BigInt(epoch.block) * referenceBlockSize"
+              :max="BigInt(epoch.block) * BigInt(epoch.params.max_block_size)"
               class="my-0.5" />
             <template v-else>–</template>
           </DataGridSectionRow>
@@ -250,7 +250,6 @@ import {
   getEpochImage,
   getEpochName,
   getEpochStartTime,
-  referenceBlockSize,
   type EpochItemData,
   type epochTabs,
 } from '@/utils/epochs'
