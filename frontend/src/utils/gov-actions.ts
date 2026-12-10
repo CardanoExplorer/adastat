@@ -1,6 +1,6 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
-import { formatRatioPercent } from '@/utils/formatter'
+import { getEpochEndTime } from '@/utils/epochs'
 import { type PageVisit, numberedPage } from '@/utils/page'
 import type { VoteMetadata } from '@/utils/votes'
 
@@ -188,12 +188,7 @@ export const getCommitteeVote = (row: GovActionRow) => {
           row.ratified_epoch !== null
         ? 'rejected'
         : 'pending'
-  return { status, percent: formatRatioPercent(yes, active, 0), progress: voteProgress(yes, active) }
-}
-
-const voteProgress = (yes: bigint, active: bigint) => {
-  // Convert only a bounded display ratio, never stake quantities, to Number.
-  return active === 0n ? 0 : yes >= active ? 100 : Number((yes * 10_000n) / active) / 100
+  return { status, yes, active }
 }
 
 export const getStakeVote = (row: GovActionRow, voter: 'drep' | 'pool') => {
@@ -216,20 +211,12 @@ export const getStakeVote = (row: GovActionRow, voter: 'drep' | 'pool') => {
       : active > 0n
         ? yes * denominator >= active * numerator
         : threshold === 0
-  return {
-    approved,
-    percent: formatRatioPercent(yes, active, yes * 10n < active ? 2 : 1),
-    progress: voteProgress(yes, active),
-  }
+  const fractionDigits = yes * 10n < active ? 2 : 1
+  const displayScale = 100n * 10n ** BigInt(fractionDigits)
+  // Round the voting share at display precision before converting it to a Number.
+  const ratio = active > 0n ? Number((yes * displayScale + active / 2n) / active) / Number(displayScale) : 0
+  return { approved, ratio, fractionDigits }
 }
 
-export const getVotingDeadline = (row: GovActionRow) => {
-  const epoch = (row.ratified_epoch ?? row.expired_epoch ?? row.dropped_epoch ?? row.expiry_epoch) - 1
-  return {
-    epoch,
-    time:
-      import.meta.env.VITE_NETWORK_START_TIME +
-      (epoch + 1) * import.meta.env.VITE_EPOCH_LENGTH * import.meta.env.VITE_SLOT_LENGTH -
-      import.meta.env.VITE_SLOT_LENGTH,
-  }
-}
+export const getVotingDeadline = (row: GovActionRow) =>
+  getEpochEndTime((row.ratified_epoch ?? row.expired_epoch ?? row.dropped_epoch ?? row.expiry_epoch) - 1)

@@ -9,10 +9,7 @@
         title="gov_actions.active"
         :value="formatNumber(state.data.active)">
         <template #desc>
-          <div class="rounded-full bg-blue-50 px-2 py-1 text-xs dark:bg-blue-500/10">
-            <span class="text-slate-500 dark:text-gray-400">{{ t('total') }}:</span>
-            {{ formatNumber(state.data.total) }}
-          </div>
+          <MainCardDesc title="total" :value="formatNumber(state.data.total)" bg="bg-blue-50 dark:bg-blue-500/10" />
         </template>
       </MainCard>
       <MainCard
@@ -23,7 +20,7 @@
         :value="formatNumber(state.data.ratified)" />
     </div>
 
-    <h1 class="mt-10 text-2xl font-medium capitalize">{{ t('gov_actions') }}</h1>
+    <PageSwitcher class="mt-10" title="gov_actions" :options="[{ title: 'polls', to: { name: 'polls' } }]" />
     <div class="mt-2.5 mb-15 text-s text-slate-600 dark:text-gray-400">{{ t('gov_actions.desc') }}</div>
     <div class="mb-4 min-h-8">
       <BackgroundIcon
@@ -37,7 +34,7 @@
       caption="gov_actions"
       :rows="rows"
       :loading="state.isLoadingRows && state.rows === undefined"
-      :unique-key="(row) => row.tx_hash + '#' + row.index"
+      :unique-key="(row) => row.actionId"
       :sort-key="state.sorting?.key"
       :sort-dir="state.sorting?.dir"
       :sort-handling="state.sortHandling"
@@ -47,62 +44,48 @@
       <template #gov_action="{ row }">
         <PageLink
           :to="{ name: 'gov_action', params: { id: row.tx_hash + row.index.toString(16).padStart(2, '0') } }"
-          class="block w-64 max-w-[30vw] truncate font-sans font-medium text-sky-500 underline dark:text-cyan-400"
-          :title="row.title ?? row.tx_hash + '#' + row.index">
-          {{ row.title || row.tx_hash + '#' + row.index }}
+          class="block w-64 max-w-[30vw] font-sans font-medium">
+          <TextTruncate
+            :text="row.title || row.actionId"
+            :tail-length="row.title ? 0 : 6"
+            :copy="row.actionId"
+            class="text-sky-500 *:underline dark:text-cyan-400" />
         </PageLink>
       </template>
       <template #type="{ row }">
         {{ t(`gov_action.type.${row.type}`) }}
         <div v-if="row.withdrawal_amount" class="mt-1 text-s text-amber-700 dark:text-orange-300">
-          {{ formatAda(row.withdrawal_amount) }}
+          <TooltipAmount :value="row.withdrawal_amount" />
         </div>
       </template>
-      <template #status="{ row }">
-        <span
-          class="rounded-sm px-2 py-0.5 text-2xs text-slate-800 dark:text-gray-900"
-          :class="statusClasses[row.status]"
-          >{{ t(row.status) }}</span
-        >
-      </template>
+      <template #status="{ row }"><ActionStatus :status="row.status" /></template>
       <template #cc="{ row }">
         <template v-if="row.committee">
           {{ t(row.committee.status) }}
-          <div class="mt-1 w-16 text-center text-2xs" :class="committeeClasses[row.committee.status]">
-            {{ row.committee.percent }}
-            <div class="mt-0.5 h-0.5 bg-slate-200 dark:bg-gray-600" aria-hidden="true">
-              <div class="h-full bg-current" :style="{ width: row.committee.progress + '%' }" />
-            </div>
-          </div>
+          <PercentFilled
+            class="mt-1"
+            :value="row.committee.yes"
+            :max="row.committee.active"
+            :color-class="committeeClasses[row.committee.status]" />
         </template>
         <template v-else>–</template>
       </template>
       <template v-for="voter in voters" :key="voter" #[voter]="{ row }">
-        <div
+        <CircularProgress
           v-if="row.support[voter]"
-          class="w-12 rounded-2xl bg-conic to-slate-200 to-0% dark:to-gray-600"
-          :class="row.support[voter].approved ? 'from-up-500 dark:from-up-400' : 'from-down-500 dark:from-down-400'"
-          :style="{ '--tw-gradient-from-position': row.support[voter].progress + '%' }">
-          <div
-            class="grid h-9 place-items-center rounded-2xl border-2 border-transparent bg-white bg-clip-padding text-2xs dark:bg-gray-800">
-            {{ row.support[voter].percent }}
-          </div>
-        </div>
+          :value="row.support[voter].ratio"
+          :fraction-digits="row.support[voter].fractionDigits"
+          :class="row.support[voter].approved ? 'from-up-500 dark:from-up-400' : 'from-down-500 dark:from-down-400'" />
         <template v-else>–</template>
       </template>
       <template #submission_time="{ row }">
-        <time v-if="row.submission_time != null" :datetime="new Date(row.submission_time * 1000).toISOString()">{{
-          formatDateTime(row.submission_time)
-        }}</time>
-        <template v-else>–</template>
+        <DataListTime
+          :time="row.submission_time"
+          :to="{ name: 'transaction', params: { id: row.tx_hash } }"
+          :copy="row.tx_hash" />
       </template>
       <template #expiry_epoch="{ row }">
-        <time
-          class="text-amber-700 dark:text-orange-300"
-          :datetime="new Date(row.deadline.time * 1000).toISOString()"
-          >{{ formatDateTime(row.deadline.time) }}</time
-        >
-        <div class="mt-1 text-xs">{{ t('epoch') }} {{ formatNumber(row.deadline.epoch) }}</div>
+        <DataListTime :time="row.deadline" variant="last" />
       </template>
     </DataList>
     <PageError v-if="state.rowErrorCode || state.rows?.length === 0" :code="state.rowErrorCode" scope="list" />
@@ -131,7 +114,7 @@ import PyramidIcon from '@/assets/icons/pyramid.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
 import { useNavigation } from '@/router/navigation'
-import { formatAda, formatDateTime, formatNumber } from '@/utils/formatter'
+import { formatNumber } from '@/utils/formatter'
 import {
   getCommitteeVote,
   getGovActionStatus,
@@ -145,10 +128,18 @@ import {
 } from '@/utils/gov-actions'
 import { loadMoreRows, type PageState } from '@/utils/page'
 
+import ActionStatus from '@/components/ActionStatus.vue'
+import CircularProgress from '@/components/CircularProgress.vue'
 import DataList from '@/components/DataList.vue'
+import DataListTime from '@/components/DataListTime.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import MainCard from '@/components/MainCard.vue'
+import MainCardDesc from '@/components/MainCardDesc.vue'
 import PageError from '@/components/PageError.vue'
+import PageSwitcher from '@/components/PageSwitcher.vue'
+import PercentFilled from '@/components/PercentFilled.vue'
+import TextTruncate from '@/components/TextTruncate.vue'
+import TooltipAmount from '@/components/TooltipAmount.vue'
 
 const { state } = defineProps<{ state: PageState<GovActionData, GovActionRow> }>()
 const { page, changeFilter, changeLimit, changeSort } = useNavigation()
@@ -173,25 +164,16 @@ const voters = ['drep', 'pool'] as const
 const rows = computed(() =>
   (state.rows ?? []).map((row) => ({
     ...row,
+    actionId: row.tx_hash + '#' + row.index,
     status: getGovActionStatus(row),
     committee: getCommitteeVote(row),
     support: { drep: getStakeVote(row, 'drep'), pool: getStakeVote(row, 'pool') },
     deadline: getVotingDeadline(row),
   }))
 )
-const statusClasses = {
-  ratified: 'bg-teal-300 dark:bg-teal-400',
-  enacted: 'bg-up-300 dark:bg-up-400',
-  expired: 'bg-yellow-300 dark:bg-yellow-400',
-  failed: 'bg-down-300 dark:bg-down-400',
-  closed: 'bg-violet-300 dark:bg-violet-400',
-  completed: 'bg-indigo-300 dark:bg-indigo-400',
-  active: 'bg-sky-300 dark:bg-sky-400',
-  invalidated: 'bg-orange-200 dark:bg-orange-300',
-}
 const committeeClasses = {
-  confirmed: 'text-up-600 dark:text-up-400',
-  rejected: 'text-down-600 dark:text-down-400',
-  pending: 'text-sky-600 dark:text-cyan-400',
+  confirmed: 'text-up-500 dark:text-up-400',
+  rejected: 'text-down-500 dark:text-down-400',
+  pending: 'text-sky-500 dark:text-cyan-400',
 }
 </script>
