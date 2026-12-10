@@ -195,7 +195,7 @@ const minute = 60,
   hour = 60 * minute,
   day = 24 * hour,
   month = 30.5 * day
-const timeAgoUnits = [
+const durationUnits = [
   ['year', 11.5 * month, 365 * day],
   ['month', 30 * day, month],
   ['day', 23.5 * hour, day],
@@ -203,14 +203,16 @@ const timeAgoUnits = [
   ['minute', minute, minute],
 ] as const
 
-export const formatTimeAgo = (seconds: number) => {
-  for (const [unit, threshold, duration] of timeAgoUnits) {
+export const formatDuration = (seconds: number, short = false) => {
+  for (const [unit, threshold, duration] of durationUnits) {
     if (seconds >= threshold) {
-      return t(`n.${unit}.short`, Math.round(seconds / duration))
+      return t(short ? `n.${unit}.short` : `n.${unit}`, Math.round(seconds / duration))
     }
   }
-  return t('n.second.short', Math.max(1, Math.round(seconds)))
+  return t(short ? 'n.second.short' : 'n.second', Math.max(1, Math.round(seconds)))
 }
+
+export const formatTimeAgo = (seconds: number) => formatDuration(seconds, true)
 
 export const formatCurrency = (amount: string, currency: Currency) =>
   applyTokenPattern(amount, currencyPattern(currency))
