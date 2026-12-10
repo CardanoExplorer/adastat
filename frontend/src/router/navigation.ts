@@ -60,7 +60,7 @@ export type PageLocation =
   string | (Exclude<RouteLocationRaw, string> & { replace?: never; force?: never; state?: never })
 
 export const languageParams = computed(() => ({
-  lang: activeLocale.value.code === 'en' ? '' : activeLocale.value.code,
+  lang: activeLocale.value.code === 'en' ? null : activeLocale.value.code,
 }))
 
 export const displayedRoute = shallowRef<RouteLocationNormalizedLoaded>(START_LOCATION)
