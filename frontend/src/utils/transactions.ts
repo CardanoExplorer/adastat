@@ -1,3 +1,14 @@
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
+
+import { type PageVisit, numberedPage } from '@/utils/page'
+
+export type TransactionData = {
+  tx: number
+  live_load: number
+  avg_tx: number
+  tx_fee: string
+}
+
 export type TransactionRow = {
   hash: string
   block_no: number
@@ -30,4 +41,16 @@ export const transactionSortKeyMap = {
   block_index: 'time',
   slot_no: 'time',
   epoch_slot: 'time',
+}
+
+export const prepareTransactions = (visit: PageVisit, route: RouteLocationNormalizedLoaded) => {
+  const page = numberedPage(route.query.page)
+  return page === undefined
+    ? visit.notFound()
+    : visit.prepareList({
+        point: 'transactions',
+        currency: { main: false, rows: false },
+        query: { rows: 'transactions', page },
+        sorting: { scope: 'transactions', keyMap: transactionSortKeyMap },
+      })
 }

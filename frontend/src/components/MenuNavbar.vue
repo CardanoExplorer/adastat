@@ -164,7 +164,7 @@ const menuItems = withActiveState([
   { name: 'tokens', icon: MenuTokensIcon },
   { name: 'epochs', icon: MenuEpochsIcon, route: 'epochs' },
   { name: 'blocks', icon: MenuBlocksIcon, route: 'blocks' },
-  { name: 'transactions', icon: MenuTransactionsIcon },
+  { name: 'transactions', icon: MenuTransactionsIcon, route: 'transactions' },
   { name: 'gov_actions', icon: MenuGovActionsIcon, route: 'gov_actions' },
   { name: 'dreps', icon: MenuDrepsIcon },
 ])

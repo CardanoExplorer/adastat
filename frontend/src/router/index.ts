@@ -8,6 +8,7 @@ import { blockTabs, prepareBlock, prepareBlocks } from '@/utils/blocks'
 import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
 import { govActionTabs, prepareGovAction, prepareGovActions } from '@/utils/gov-actions'
 import { numberedPage } from '@/utils/page'
+import { prepareTransactions } from '@/utils/transactions'
 
 import PageError from '@/components/PageError.vue'
 import PageLoadError from '@/components/PageLoadError.vue'
@@ -205,7 +206,7 @@ const router = createRouter({
         {
           path: 'transactions',
           name: 'transactions',
-          ...lazyPage('TransactionList', { paginated: true }),
+          ...lazyPage('TransactionList', { paginated: true, prepareData: prepareTransactions }),
         },
         {
           path: 'transactions/:id([a-fA-F0-9]{64})',
