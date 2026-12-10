@@ -1,7 +1,7 @@
 <template>
   <div
     class="relative grid h-5 w-16 place-items-center bg-linear-to-b from-current/50 mask-ocean font-alt text-2xs font-light"
-    :class="colors[colorIndex]"
+    :class="colorClass ?? colors[colorIndex]"
     style="--wave-width: 1rem">
     <div class="text-black dark:text-white">{{ fill.label }}</div>
     <div class="absolute bottom-0 left-0 h-0.5 rounded bg-current" :style="{ width: fill.ratio * 100 + '%' }" />
@@ -14,7 +14,7 @@ import { computed } from 'vue'
 import { formatNumber, formatRatioPercent, formatUnit } from '@/utils/formatter'
 
 const props = defineProps<
-  { fractionDigits?: number; inverted?: boolean } & (
+  { fractionDigits?: number; inverted?: boolean; colorClass?: string } & (
     { ratio: number; value?: never; max?: never } | { ratio?: never; value: bigint; max: bigint }
   )
 >()
