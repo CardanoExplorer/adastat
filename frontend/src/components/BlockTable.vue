@@ -16,7 +16,7 @@
         <div class="font-normal">{{ row.epoch_no === null ? t('block.genesis') : formatNumber(row.no) }}</div>
       </PageLink>
     </template>
-    <template #time="{ row }"><DataListTimeAgo :time="row.time" /></template>
+    <template #time="{ row }"><DataListTime :time="row.time" /></template>
     <template #tx="{ row }">{{ formatNumber(row.tx) }}</template>
     <template #size="{ row }">
       {{ formatBytes(row.size) }}
@@ -56,7 +56,7 @@ import type { Sorting } from '@/utils/settings'
 
 import DataList from '@/components/DataList.vue'
 import DataListPool from '@/components/DataListPool.vue'
-import DataListTimeAgo from '@/components/DataListTimeAgo.vue'
+import DataListTime from '@/components/DataListTime.vue'
 import PercentFilled from '@/components/PercentFilled.vue'
 import TextTruncate from '@/components/TextTruncate.vue'
 import TooltipAmount from '@/components/TooltipAmount.vue'

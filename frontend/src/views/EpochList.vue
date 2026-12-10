@@ -80,16 +80,10 @@
         </div>
       </template>
       <template #start="{ row }">
-        <DataListTimeAgo :time="getEpochStartTime(row.no)" variant="first" />
+        <DataListTime :time="getEpochStartTime(row.no)" variant="first" />
       </template>
       <template #end="{ row }">
-        <DataListTimeAgo v-if="row.no < state.data.epoch_no" :time="getEpochEndTime(row.no)" variant="last" />
-        <div v-else class="font-light italic opacity-50">
-          <div class="mb-1">{{ t('pending') }}</div>
-          <time class="text-xs leading-5" :datetime="new Date(getEpochEndTime(row.no) * 1000).toISOString()">{{
-            formatDateTime(getEpochEndTime(row.no))
-          }}</time>
-        </div>
+        <DataListTime :time="getEpochEndTime(row.no)" variant="last" />
       </template>
       <template #market_cap="{ row }">
         <TooltipAmount
@@ -169,13 +163,13 @@ import {
   type EpochInteger,
   type EpochRow,
 } from '@/utils/epochs'
-import { formatBytes, formatCurrency, formatDateTime, formatNumber, formatPrice, getMarketCap } from '@/utils/formatter'
+import { formatBytes, formatCurrency, formatNumber, formatPrice, getMarketCap } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'
 
 import CircularProgress from '@/components/CircularProgress.vue'
 import CountUp from '@/components/CountUp.vue'
 import DataList from '@/components/DataList.vue'
-import DataListTimeAgo from '@/components/DataListTimeAgo.vue'
+import DataListTime from '@/components/DataListTime.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import MainCard from '@/components/MainCard.vue'
 import MainCardDesc from '@/components/MainCardDesc.vue'

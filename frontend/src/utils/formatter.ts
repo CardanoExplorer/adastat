@@ -203,16 +203,14 @@ const durationUnits = [
   ['minute', minute, minute],
 ] as const
 
-export const formatDuration = (seconds: number, short = false) => {
+export const formatDuration = (seconds: number) => {
   for (const [unit, threshold, duration] of durationUnits) {
     if (seconds >= threshold) {
-      return t(short ? `n.${unit}.short` : `n.${unit}`, Math.round(seconds / duration))
+      return t(`n.${unit}`, Math.round(seconds / duration))
     }
   }
-  return t(short ? 'n.second.short' : 'n.second', Math.max(1, Math.round(seconds)))
+  return t('n.second', Math.max(1, Math.round(seconds)))
 }
-
-export const formatTimeAgo = (seconds: number) => formatDuration(seconds, true)
 
 export const formatCurrency = (amount: string, currency: Currency) =>
   applyTokenPattern(amount, currencyPattern(currency))
