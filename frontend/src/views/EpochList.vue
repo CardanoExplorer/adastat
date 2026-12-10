@@ -15,36 +15,19 @@
           </div>
         </template>
         <template #desc>
-          <div class="my-0.5 flex-1 text-2xs leading-4">
-            <span
-              class="rounded-sx bg-blue-50 box-decoration-clone p-1 py-0.5 text-slate-700 dark:bg-blue-500/10 dark:text-gray-300"
-              >{{ t(`epoch.phase.${getEpochName(state.data.epoch_no)}`) }}</span
-            >
-          </div>
+          <MainCardDesc
+            :title="`epoch.phase.${getEpochName(state.data.epoch_no)}`"
+            bg="bg-blue-50 dark:bg-blue-500/10" />
         </template>
       </MainCard>
-      <MainCard
-        class="border-b-amber-400 dark:border-b-amber-400/50"
-        title="slot.epoch"
-        :value="formatNumber(state.data.epoch_slot_no ?? 0)">
+      <MainCard class="border-b-amber-400 dark:border-b-amber-400/50" title="slot.epoch">
         <template #icon>
-          <div
-            class="rounded-2xl bg-conic from-amber-500 to-slate-200 to-0% dark:from-yellow-400 dark:to-gray-600"
-            :style="{ '--tw-gradient-from-position': ((state.data.epoch_slot_no ?? 0) / epochLength) * 100 + '%' }">
-            <div
-              class="grid h-9 w-12 place-items-center rounded-2xl border-2 border-transparent bg-white bg-clip-padding text-2xs dark:bg-gray-800">
-              {{ formatRatioPercent(BigInt(state.data.epoch_slot_no ?? 0), BigInt(epochLength), 0) }}
-            </div>
-          </div>
+          <CircularProgress :value="epochSlot" :max="epochLength" class="from-amber-500 dark:from-yellow-400" />
         </template>
         <template #desc>
-          <div class="my-0.5 flex-1 text-2xs leading-4">
-            <span
-              class="rounded-sx bg-yellow-50 box-decoration-clone p-1 py-0.5 text-slate-700 dark:bg-yellow-500/10 dark:text-gray-300"
-              >{{ t('total') }} {{ formatNumber(epochLength) }}</span
-            >
-          </div>
+          <MainCardDesc title="total" :value="formatNumber(epochLength)" bg="bg-yellow-50 dark:bg-yellow-500/10" />
         </template>
+        <template #value><CountUp :value="epochSlot" /></template>
       </MainCard>
     </div>
     <h1 class="mt-10 text-2xl font-medium capitalize">{{ t('epochs') }}</h1>
@@ -75,7 +58,7 @@
         {{ formatInteger(row[field]) }}
       </template>
       <template v-for="field of amountFields" :key="field" #[field]="{ row }">
-        <span :title="formatAda(row[field])">{{ formatAmount(row[field]) }}</span>
+        <TooltipAmount :value="row[field]" />
       </template>
       <template #holder="{ row }">{{
         row.account_with_amount === null || row.byron_with_amount === null
@@ -92,31 +75,32 @@
       </template>
       <template v-for="field of rewardFields" :key="field" #[field]="{ row }">
         <div :class="{ 'font-light italic opacity-50': row[field] === null || row.no > state.data.epoch_no - 2 }">
-          <span v-if="row[field] !== null" :title="formatAda(row[field])">{{ formatAmount(row[field]) }}</span>
+          <TooltipAmount v-if="row[field] !== null" :value="row[field]" />
           <template v-else>{{ t('pending') }}</template>
         </div>
       </template>
       <template #start="{ row }">
-        <time class="text-xs leading-5" :datetime="new Date(getEpochStartTime(row.no) * 1000).toISOString()">{{
-          formatDateTime(getEpochStartTime(row.no))
-        }}</time>
+        <DataListTimeAgo :time="getEpochStartTime(row.no)" variant="first" />
       </template>
       <template #end="{ row }">
-        <div :class="{ 'font-light italic opacity-50': row.no >= state.data.epoch_no }">
-          <div v-if="row.no >= state.data.epoch_no" class="mb-1">{{ t('pending') }}</div>
+        <DataListTimeAgo v-if="row.no < state.data.epoch_no" :time="getEpochEndTime(row.no)" variant="last" />
+        <div v-else class="font-light italic opacity-50">
+          <div class="mb-1">{{ t('pending') }}</div>
           <time class="text-xs leading-5" :datetime="new Date(getEpochEndTime(row.no) * 1000).toISOString()">{{
             formatDateTime(getEpochEndTime(row.no))
           }}</time>
         </div>
       </template>
-      <template #market_cap="{ row }">{{
-        row.circulating_supply === null
-          ? '–'
-          : formatCurrency(formatMarketCap(row.circulating_supply, row.exchange_rate), rowsCurrency)
-      }}</template>
+      <template #market_cap="{ row }">
+        <TooltipAmount
+          v-if="row.circulating_supply !== null"
+          v-bind="getMarketCap(row.circulating_supply, row.exchange_rate)"
+          :currency="rowsCurrency" />
+        <template v-else>–</template>
+      </template>
       <template #exchange_rate="{ row }">{{ formatCurrency(formatPrice(row.exchange_rate), rowsCurrency) }}</template>
       <template #circulating_supply="{ row }">
-        <span :title="formatAda(row.circulating_supply)">{{ formatAmount(row.circulating_supply) }}</span>
+        <TooltipAmount :value="row.circulating_supply" />
         <PercentFilled
           v-if="row.circulating_supply !== null"
           :value="BigInt(row.circulating_supply)"
@@ -129,10 +113,7 @@
         <PercentFilled
           v-if="row.block !== null"
           :value="BigInt(row.block) * BigInt(epochLength)"
-          :max="
-            BigInt(blocksPerEpoch) *
-            BigInt(row.no < state.data.epoch_no ? epochLength : (state.data.epoch_slot_no ?? 0))
-          "
+          :max="BigInt(blocksPerEpoch) * BigInt(row.no < state.data.epoch_no ? epochLength : epochSlot)"
           inverted
           class="mt-1" />
       </template>
@@ -188,28 +169,24 @@ import {
   type EpochInteger,
   type EpochRow,
 } from '@/utils/epochs'
-import {
-  formatAda,
-  formatBytes,
-  formatCurrency,
-  formatDateTime,
-  formatMarketCap,
-  formatNumber,
-  formatPrice,
-  formatRatioPercent,
-  formatToken,
-} from '@/utils/formatter'
+import { formatBytes, formatCurrency, formatDateTime, formatNumber, formatPrice, getMarketCap } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'
 
+import CircularProgress from '@/components/CircularProgress.vue'
+import CountUp from '@/components/CountUp.vue'
 import DataList from '@/components/DataList.vue'
+import DataListTimeAgo from '@/components/DataListTimeAgo.vue'
 import DataPagination from '@/components/DataPagination.vue'
 import MainCard from '@/components/MainCard.vue'
+import MainCardDesc from '@/components/MainCardDesc.vue'
 import PageError from '@/components/PageError.vue'
 import PercentFilled from '@/components/PercentFilled.vue'
+import TooltipAmount from '@/components/TooltipAmount.vue'
 
 const { state } = defineProps<{ state: PageState<EpochData, EpochRow> }>()
 const { page, changeLimit, changeSort } = useNavigation()
 const rowsCurrency = computed(() => state.rowsCurrency ?? activeCurrency.value)
+const epochSlot = computed(() => state.data?.epoch_slot_no ?? 0)
 const epochLength = import.meta.env.VITE_EPOCH_LENGTH
 const blocksPerEpoch = epochLength * import.meta.env.VITE_ACTIVE_SLOTS_COEFF
 const maxSupply = BigInt(import.meta.env.VITE_TOTAL_SUPPLY)
@@ -233,5 +210,4 @@ const cols = (Object.keys(epochSortKeyMap) as (keyof typeof epochSortKeyMap)[]).
   sort: true,
 }))
 const formatInteger = (value: EpochInteger) => formatNumber(value === null ? null : BigInt(value))
-const formatAmount = (value: `${number}` | null) => (value === null ? '–' : formatToken(formatMarketCap(value, 1)))
 </script>
