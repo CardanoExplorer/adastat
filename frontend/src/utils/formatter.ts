@@ -41,6 +41,9 @@ export const formatNumber = (
   return value === null ? '–' : getNumberFormat(maximumFractionDigits, minimumFractionDigits, format).format(value)
 }
 
+export const formatInteger = (value: number | bigint | `${number}` | null) =>
+  formatNumber(typeof value === 'string' ? BigInt(value) : value)
+
 const formatDecimalParts = (value: bigint, digits: number, prefix = '', suffix = '', minimumFractionDigits = 0) => {
   const amount = value < 0n ? -value : value
   const scale = 10n ** BigInt(digits)

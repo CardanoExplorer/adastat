@@ -11,6 +11,7 @@ import { type PageVisit, numberedPage } from '@/utils/page'
 import { transactionSortKeyMap } from '@/utils/transactions'
 
 export const epochTabs = { scope: 'epoch', ids: ['blocks', 'transactions'] } as const
+export const referenceBlockSize = 90_112n
 
 export type EpochData = { epoch_no: number; epoch_slot_no: number | null; slot_no: number }
 export const epochAmountFields = [
@@ -47,7 +48,11 @@ export type EpochRow = { no: number; exchange_rate: number } & Record<
 > &
   Record<(typeof epochCountFields)[number], EpochInteger>
 
-export type EpochItemData = Pick<EpochRow, 'no' | 'exchange_rate'>
+export type EpochItemData = EpochRow & {
+  current_epoch_no: number
+  current_epoch_slot_no: number | null
+  nonce: string | null
+}
 
 export const epochSortKeyMap = {
   no: 'no',

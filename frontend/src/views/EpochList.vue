@@ -125,7 +125,7 @@
         <PercentFilled
           v-if="row.block_size !== null && row.block !== null"
           :value="BigInt(row.block_size)"
-          :max="BigInt(row.block) * 90112n"
+          :max="BigInt(row.block) * referenceBlockSize"
           class="mt-1" />
       </template>
     </DataList>
@@ -159,11 +159,11 @@ import {
   getEpochImage,
   getEpochName,
   getEpochStartTime,
+  referenceBlockSize,
   type EpochData,
-  type EpochInteger,
   type EpochRow,
 } from '@/utils/epochs'
-import { formatBytes, formatCurrency, formatNumber, formatPrice, getMarketCap } from '@/utils/formatter'
+import { formatBytes, formatCurrency, formatInteger, formatNumber, formatPrice, getMarketCap } from '@/utils/formatter'
 import { loadMoreRows, type PageState } from '@/utils/page'
 
 import CircularProgress from '@/components/CircularProgress.vue'
@@ -203,5 +203,4 @@ const cols = (Object.keys(epochSortKeyMap) as (keyof typeof epochSortKeyMap)[]).
   name: `table_cols.epochs.${id}` as const,
   sort: true,
 }))
-const formatInteger = (value: EpochInteger) => formatNumber(value === null ? null : BigInt(value))
 </script>

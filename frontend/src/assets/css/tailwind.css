@@ -155,6 +155,13 @@
   --animate-navbar-indicator: navbarIndicator 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   --animate-loadbar-indicator: loadbarIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   --animate-table-columns: tableColumns 500ms var(--ease-in-out);
+  --animate-dash: dash 4s linear infinite;
+
+  @keyframes dash {
+    to {
+      stroke-dashoffset: 1;
+    }
+  }
 
   @keyframes tableColumns {
     from {
