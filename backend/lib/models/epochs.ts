@@ -1,3 +1,4 @@
+import { networkParams } from '@/config.ts'
 import { cursorQuery, query } from '@/db.ts'
 import { decodeCursor, throwError } from '@/helper.ts'
 import type { QueryString } from '@/schema.ts'
@@ -81,11 +82,19 @@ const fieldMap = {
   nonce: "encode(ep.nonce::bytea, 'hex')",
   holder_range: 'ae.holder_range',
   block_size: 'ae.blockchain_size - COALESCE(ae_p.blockchain_size, 0)',
+  params: "json_build_object('max_block_size', ep.max_block_size, 'max_tx_size', ep.max_tx_size)",
 }
 
 const fields = Object.entries(fieldMap)
   .map(([k, v]) => `${v} AS ${k}`)
   .join(',')
+
+const applyByronSizeLimits = (row: AnyObject) => {
+  const limits = networkParams.byronSizeLimits.byEpoch[row.no]
+  if (limits) {
+    Object.assign(row.params, limits)
+  }
+}
 
 export const getList = async ({ sort, dir, limit, after, page, currency }: QueryString<ListSort>) => {
   const where: string[] = [],
@@ -152,7 +161,8 @@ export const getList = async ({ sort, dir, limit, after, page, currency }: Query
       ${after || !page ? '' : 'OFFSET ' + (page - 1) * limit}
     `,
     queryValues,
-    limit
+    limit,
+    applyByronSizeLimits
   )
 }
 
@@ -200,6 +210,7 @@ export const getItem = async (itemId: number) => {
     return throwError(404)
   }
 
+  applyByronSizeLimits(data)
   data.current_epoch_no = latestBlock.epoch_no
   data.current_epoch_slot_no = latestBlock.epoch_slot_no
   data.current_slot_no = latestBlock.slot_no

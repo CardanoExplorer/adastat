@@ -34,7 +34,7 @@ export const secondaryDB = {
   port: parseInt(process.env.SECONDARY_DB_PORT!) || primaryDB.port,
 }
 
-const parseByronSizeLimits = (value = '[]') => {
+const parseByronSizeLimits = (shelleyEpoch: number, value = '[]') => {
   const entries: unknown = JSON.parse(value)
   if (!Array.isArray(entries)) {
     throw new Error('NETWORK_BYRON_SIZE_LIMITS must be an array')
@@ -55,7 +55,15 @@ const parseByronSizeLimits = (value = '[]') => {
     blockSizes.push(blockSize)
     txSizes.push(txSize)
   }
-  return { epochs, blockSizes, txSizes }
+  const byEpoch: Record<number, { max_block_size: number; max_tx_size: number }> = {}
+  for (const [i, start] of epochs.entries()) {
+    const end = Math.min(epochs[i + 1] ?? shelleyEpoch, shelleyEpoch)
+    const limits = { max_block_size: blockSizes[i]!, max_tx_size: txSizes[i]! }
+    for (let no = start; no < end; no++) {
+      byEpoch[no] = limits
+    }
+  }
+  return { epochs, blockSizes, txSizes, byEpoch }
 }
 
 export type NetworkParams = {
@@ -87,7 +95,7 @@ export const networkParams: NetworkParams = {
   epochLength: 0,
   slotLength: 0,
   activeSlotsCoeff: 0,
-  byronSizeLimits: parseByronSizeLimits(),
+  byronSizeLimits: parseByronSizeLimits(0),
   shelley: 0,
   mary: 0,
   alonzo: 0,
@@ -111,6 +119,7 @@ export const loadNetworkEnv = (
   try {
     loadEnvFile(`./.env.${name}`)
 
+    const shelley = Number(process.env.NETWORK_SHELLEY_EPOCH!.replace(/_/g, ''))
     const networkEnv: NetworkParams = {
       name: name,
       isMainnet: name === 'mainnet',
@@ -119,8 +128,8 @@ export const loadNetworkEnv = (
       epochLength: Number(process.env.NETWORK_EPOCH_LENGTH!.replace(/_/g, '')),
       slotLength: Number(process.env.NETWORK_SLOT_LENGTH!.replace(/_/g, '')),
       activeSlotsCoeff: Number(process.env.NETWORK_ACTIVE_SLOTS_COEFF!.replace(/_/g, '')),
-      byronSizeLimits: parseByronSizeLimits(process.env.NETWORK_BYRON_SIZE_LIMITS),
-      shelley: Number(process.env.NETWORK_SHELLEY_EPOCH!.replace(/_/g, '')),
+      byronSizeLimits: parseByronSizeLimits(shelley, process.env.NETWORK_BYRON_SIZE_LIMITS),
+      shelley,
       mary: Number(process.env.NETWORK_MARY_EPOCH!.replace(/_/g, '')),
       alonzo: Number(process.env.NETWORK_ALONZO_EPOCH!.replace(/_/g, '')),
       chang: Number(process.env.NETWORK_CHANG_EPOCH!.replace(/_/g, '')),
