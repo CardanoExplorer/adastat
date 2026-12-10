@@ -1,5 +1,5 @@
 <template>
-  <template v-if="supportsPopover && copy && copy !== '0'">
+  <template v-if="supportsPopover && value !== null && BigInt(value) !== 0n">
     <button
       ref="trigger"
       type="button"
@@ -11,12 +11,12 @@
     <VTooltip
       v-if="trigger"
       :target="trigger"
-      :text="amount.text"
-      :copy="copy"
+      :text="tooltip.text"
+      :copy="currency ? tooltip.decimal : value.toString()"
       open-on-click
       @toggle="expanded = $event">
-      {{ amount.beforeFraction }}<small v-if="amount.fraction" class="font-light">{{ amount.fraction }}</small
-      >{{ amount.suffix }}
+      {{ tooltip.beforeFraction }}<small v-if="tooltip.fraction" class="font-light">{{ tooltip.fraction }}</small
+      >{{ tooltip.suffix }}
     </VTooltip>
   </template>
   <template v-else>{{ amount.text }}</template>
@@ -26,7 +26,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 
 import type { Currency } from '@/i18n/currency'
-import { formatAmountParts, formatShortAmount } from '@/utils/formatter'
+import { formatAmountParts, formatFiatTooltipParts, formatShortAmount } from '@/utils/formatter'
 
 import VTooltip, { supportsPopover } from '@/components/VTooltip.vue'
 
@@ -41,7 +41,9 @@ const {
   currency?: Currency
 }>()
 const amount = computed(() => formatAmountParts(value, fractionDigits, currency))
-const copy = computed(() => (currency ? amount.value.decimal : value?.toString()))
+const tooltip = computed(() =>
+  currency && value !== null ? formatFiatTooltipParts(value, fractionDigits, currency) : amount.value
+)
 const trigger = useTemplateRef('trigger')
 const expanded = ref(false)
 </script>

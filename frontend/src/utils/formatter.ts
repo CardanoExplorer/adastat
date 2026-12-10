@@ -41,11 +41,15 @@ export const formatNumber = (
   return value === null ? '–' : getNumberFormat(maximumFractionDigits, minimumFractionDigits, format).format(value)
 }
 
-const formatDecimalParts = (value: bigint, digits: number, prefix = '', suffix = '') => {
+const formatDecimalParts = (value: bigint, digits: number, prefix = '', suffix = '', minimumFractionDigits = 0) => {
   const amount = value < 0n ? -value : value
   const scale = 10n ** BigInt(digits)
   const integer = amount / scale
-  const fraction = (amount % scale).toString().padStart(digits, '0').replace(/0+$/, '')
+  const fraction = (amount % scale)
+    .toString()
+    .padStart(digits, '0')
+    .replace(/0+$/, '')
+    .padEnd(minimumFractionDigits, '0')
   const sign = value < 0n ? '-' : ''
   const beforeFraction = sign + prefix + formatNumber(integer) + (fraction ? decimalSeparator.value : '')
   return {
@@ -211,9 +215,22 @@ export const formatTimeAgo = (seconds: number) => {
 export const formatCurrency = (amount: string, currency: Currency) =>
   applyTokenPattern(amount, currencyPattern(currency))
 
+const priceFractionDigits = (amount: number | bigint) =>
+  amount < 1 ? 4 : amount < 10 ? 3 : amount < 100 ? 2 : amount < 1000 ? 1 : 0
+
 export const formatPrice = (price: number) => {
-  const digits = price < 1 ? 4 : price < 10 ? 3 : price < 100 ? 2 : price < 1000 ? 1 : 0
+  const digits = priceFractionDigits(price)
   return formatNumber(price, digits, digits)
+}
+
+export const formatFiatTooltipParts = (value: string | bigint, fractionDigits: number, currency: Currency) => {
+  const raw = BigInt(value)
+  const amount = raw < 0n ? -raw : raw
+  const scale = 10n ** BigInt(fractionDigits)
+  const digits = priceFractionDigits(amount / scale)
+  const rounded = (amount * 10n ** BigInt(digits) + scale / 2n) / scale
+  const [prefix, suffix] = currencyPattern(currency).split('9')
+  return formatDecimalParts(raw < 0n ? -rounded : rounded, digits, prefix, suffix, digits)
 }
 
 export const getMarketCap = (supply: `${number}`, rate: number) => {
