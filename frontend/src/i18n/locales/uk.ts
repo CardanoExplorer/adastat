@@ -1666,7 +1666,7 @@ export default {
   type: 'Тип',
   unknown: 'Невідомо',
   upcoming: 'Майбутні',
-  update: 'Оновити',
+  update: 'Оновлення',
   use_device_settings: 'Використовувати налаштування пристрою (рекомендовано)',
   utilization: 'Використання',
   utxos: 'UTxOs',

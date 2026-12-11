@@ -1666,7 +1666,7 @@ export default {
   type: 'Typ',
   unknown: 'Nieznany',
   upcoming: 'Nadchodzące',
-  update: 'Aktualizuj',
+  update: 'Aktualizacja',
   use_device_settings: 'Użyj ustawień urządzenia (zalecane)',
   utilization: 'Wykorzystanie',
   utxos: 'UTxO',
