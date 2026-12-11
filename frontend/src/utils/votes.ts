@@ -1,5 +1,6 @@
 export type VoteReference = { txHash: string; txIndex: number }
 export type VoteMetadata = { body?: { comment?: string; summary?: string; rationaleStatement?: string } }
+export type VoteDetailsSource = { txHash: string | null; txIndex: number | null; json: VoteMetadata | null }
 export type VoteDetails = { comment?: string; rationale?: string }
 export type VoteSelection = VoteReference & { details?: VoteDetails }
 export type VoteResult = VoteDetails | { error: number | 'restore' | 'not_found' }

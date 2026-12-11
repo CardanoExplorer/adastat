@@ -20,13 +20,9 @@ import InfoIcon from '@/assets/icons/info.svg?component'
 
 import { t } from '@/i18n'
 import { openModal } from '@/utils/modals'
-import { type VoteMetadata, getVoteDetails, readVoteReference } from '@/utils/votes'
+import { type VoteDetailsSource, getVoteDetails, readVoteReference } from '@/utils/votes'
 
-const { txHash, txIndex, json } = defineProps<{
-  txHash: string | null
-  txIndex: number | null
-  json: VoteMetadata | null
-}>()
+const { txHash, txIndex, json } = defineProps<VoteDetailsSource>()
 const reference = computed(() => readVoteReference(txHash, txIndex))
 const details = computed(() => getVoteDetails(json))
 const label = computed(() => `${t(details.value.comment ? 'comment' : 'rationale')}: ${t('show.more')}`)
