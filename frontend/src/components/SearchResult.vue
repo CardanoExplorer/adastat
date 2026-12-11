@@ -83,6 +83,7 @@ import PolicyIcon from '@/assets/icons/script.svg?component'
 import TransactionIcon from '@/assets/icons/wallet_swap.svg?component'
 
 import { t } from '@/i18n'
+import { getDRepName } from '@/utils/dreps'
 import { getEpochImage, getEpochName } from '@/utils/epochs'
 import { formatNumber } from '@/utils/formatter'
 import { getHolderIcon } from '@/utils/holder-icons'
@@ -101,11 +102,8 @@ const title = computed(() => {
   if (epoch.value !== undefined) {
     return formatNumber(epoch.value)
   }
-  if (type === 'dreps' && item.id === 'drep_always_abstain') {
-    return t('always_abstain')
-  }
-  if (type === 'dreps' && item.id === 'drep_always_no_confidence') {
-    return t('always_no_confidence')
+  if (type === 'dreps') {
+    return getDRepName(String(item.id), item.title)
   }
   return item.title || identifier.value
 })

@@ -2,6 +2,7 @@ import { ref, shallowReactive, shallowRef } from 'vue'
 
 import { activeCurrency } from '@/i18n/currency'
 import { ApiError, requestApi } from '@/utils/api'
+import { getDRepImage } from '@/utils/dreps'
 import { readPreference, writePreference } from '@/utils/settings'
 import type { TokenInfo } from '@/utils/tokens'
 
@@ -90,7 +91,7 @@ const resultGroups = (data: Partial<SearchData>) =>
     group('dreps', data.dreps, ({ bech32, given_name }) => ({
       id: bech32,
       title: given_name?.trim(),
-      image: `/images/dreps/${bech32}.webp`,
+      image: getDRepImage(bech32),
       copy: bech32,
     })),
     group('gov_actions', data.gov_actions, ({ bech32, title }) => ({ id: bech32, title: title || undefined })),
