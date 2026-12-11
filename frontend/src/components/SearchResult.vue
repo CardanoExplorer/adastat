@@ -78,22 +78,14 @@
 import { computed } from 'vue'
 
 import BlockIcon from '@/assets/icons/blocks.svg?component'
-import CrabIcon from '@/assets/icons/crab.svg?component'
-import DolphinIcon from '@/assets/icons/dolphin.svg?component'
-import FishIcon from '@/assets/icons/fish.svg?component'
 import GovActionIcon from '@/assets/icons/menu_actions.svg?component'
-import OctopusIcon from '@/assets/icons/octopus.svg?component'
 import PolicyIcon from '@/assets/icons/script.svg?component'
-import SharkIcon from '@/assets/icons/shark.svg?component'
-import ShrimpIcon from '@/assets/icons/shrimp.svg?component'
-import SquidIcon from '@/assets/icons/squid.svg?component'
-import StingrayIcon from '@/assets/icons/stingray.svg?component'
 import TransactionIcon from '@/assets/icons/wallet_swap.svg?component'
-import WhaleIcon from '@/assets/icons/whale.svg?component'
 
 import { t } from '@/i18n'
 import { getEpochImage, getEpochName } from '@/utils/epochs'
 import { formatNumber } from '@/utils/formatter'
+import { getHolderIcon } from '@/utils/holder-icons'
 import { categoryLabel, searchRoutes, type SearchCategory, type SearchResult } from '@/utils/search'
 
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
@@ -127,24 +119,11 @@ const detail = computed(() => {
   return item.detail
 })
 const icons = { blocks: BlockIcon, policies: PolicyIcon, transactions: TransactionIcon, gov_actions: GovActionIcon }
-const holderIcons = [
-  ShrimpIcon,
-  CrabIcon,
-  FishIcon,
-  SquidIcon,
-  OctopusIcon,
-  StingrayIcon,
-  DolphinIcon,
-  SharkIcon,
-  WhaleIcon,
-]
 const icon = computed(() => {
   if (holder.value) {
-    if (item.balance != null) {
-      const ada = BigInt(item.balance) / 1_000_000n
-      return holderIcons[ada > 0n ? Math.min(ada.toString().length, holderIcons.length - 1) : 0]
-    }
-  } else if (type === 'blocks' || type === 'policies' || type === 'transactions' || type === 'gov_actions') {
+    return getHolderIcon(item.balance)
+  }
+  if (type === 'blocks' || type === 'policies' || type === 'transactions' || type === 'gov_actions') {
     return icons[type]
   }
   return undefined
