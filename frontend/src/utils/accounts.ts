@@ -3,6 +3,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import type { ApiCursor } from '@/utils/api'
 import { type PageState, type PageVisit, updatePageRow } from '@/utils/page'
+import type { TokenInfo } from '@/utils/tokens'
 
 export const accountTabs = { scope: 'account', ids: ['activity', 'nfts', 'fts', 'staking'] } as const
 
@@ -53,15 +54,8 @@ export type AccountNftCollection = {
   tokens: { rows: AccountNft[]; cursor?: ApiCursor }
 }
 
-export type AccountTokenRow = {
+export type AccountTokenRow = TokenInfo & {
   policy: string
-  asset_name_hex: string
-  asset_name: string
-  fingerprint: string
-  name: string | null
-  ticker: string | null
-  image: string
-  genuine: boolean | null
   quantity: string
   decimals: number
 }

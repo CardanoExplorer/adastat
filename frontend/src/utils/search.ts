@@ -1,9 +1,9 @@
 import { ref, shallowReactive, shallowRef } from 'vue'
 
 import { activeCurrency } from '@/i18n/currency'
-import type { AccountTokenRow } from '@/utils/accounts'
 import { ApiError, requestApi } from '@/utils/api'
 import { readPreference, writePreference } from '@/utils/settings'
+import type { TokenInfo } from '@/utils/tokens'
 
 export const searchRoutes = {
   epochs: 'epoch',
@@ -27,10 +27,7 @@ type SearchData = {
   transactions: { hash: string }[]
   accounts: (Holder & { bech32: string; base16: string })[]
   addresses: (Holder & { address: string })[]
-  tokens: Pick<
-    AccountTokenRow,
-    'fingerprint' | 'name' | 'asset_name' | 'asset_name_hex' | 'ticker' | 'image' | 'genuine'
-  >[]
+  tokens: TokenInfo[]
   policies: { hash: string }[]
   pools: { hash: string; bech32: string; name: string | null; ticker: string | null }[]
   dreps: { bech32: string; given_name?: string | null }[]
