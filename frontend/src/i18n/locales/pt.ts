@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'Incluído nesta coleção na posição {index}.',
       not_found: 'Este valor não está incluído na prova da coleção fornecida.',
+      partial: 'Não foi encontrada nenhuma correspondência entre as entradas verificadas. Algumas não indicam um algoritmo de hash de ficheiros suportado.',
       unsupported: 'Esta prova não indica um algoritmo de hash de ficheiro suportado. Verifique antes uma impressão de folha de 32 bytes.',
     },
     collections_desc: 'Uma raiz de Merkle pode comprometer uma grande coleção ordenada sem colocar cada folha on-chain.',

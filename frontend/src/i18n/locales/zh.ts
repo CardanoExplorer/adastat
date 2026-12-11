@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: '已包含在此集合的第 {index} 个位置。',
       not_found: '提供的集合证据中不包含此值。',
+      partial: '已检查的条目中没有匹配项。部分条目未指定受支持的文件哈希算法。',
       unsupported: '此证据未指定受支持的文件哈希算法。请改为检查 32 字节叶节点指纹。',
     },
     collections_desc: 'Merkle 根可承诺一个大型有序集合，而无需将每个叶节点都放到链上。',

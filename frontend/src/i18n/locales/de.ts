@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'An Position {index} in dieser Sammlung enthalten.',
       not_found: 'Dieser Wert ist im bereitgestellten Sammlungsnachweis nicht enthalten.',
+      partial: 'Unter den geprüften Einträgen wurde keine Übereinstimmung gefunden. Für manche Einträge fehlt die Angabe eines unterstützten Datei-Hashalgorithmus.',
       unsupported: 'Dieser Nachweis gibt keinen unterstützten Datei-Hashalgorithmus an. Prüfen Sie stattdessen einen 32-Byte-Blattfingerabdruck.',
     },
     collections_desc: 'Eine Merkle-Wurzel kann eine große geordnete Sammlung festschreiben, ohne jedes Blatt on-chain zu speichern.',

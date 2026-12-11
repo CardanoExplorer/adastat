@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'Inclus dans cette collection à la position {index}.',
       not_found: "Cette valeur n'est pas incluse dans la preuve de collection fournie.",
+      partial: 'Aucune correspondance parmi les entrées vérifiées. Certaines entrées n’indiquent aucun algorithme de hachage de fichier pris en charge.',
       unsupported: "Cette preuve n'indique aucun algorithme de hachage de fichier pris en charge. Vérifiez plutôt une empreinte de feuille de 32 octets.",
     },
     collections_desc: 'Une racine de Merkle peut engager une grande collection ordonnée sans placer chaque feuille sur la chaîne.',

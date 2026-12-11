@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'Incluso nella raccolta alla posizione {index}.',
       not_found: 'Questo valore non è incluso nella prova della raccolta fornita.',
+      partial: 'Nessuna corrispondenza tra le voci verificate. Alcune voci non indicano un algoritmo di hash del file supportato.',
       unsupported: "La prova non specifica un algoritmo hash dei file supportato. Verifica invece un'impronta foglia di 32 byte.",
     },
     collections_desc: 'Una radice di Merkle può impegnare una grande raccolta ordinata senza inserire ogni foglia on-chain.',

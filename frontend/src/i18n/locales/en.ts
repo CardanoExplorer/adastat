@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'Included in this collection at position {index}.',
       not_found: 'This value is not included in the supplied collection evidence.',
+      partial: 'No match among the entries that could be checked. Some entries do not specify a supported file-hash algorithm.',
       unsupported: 'This evidence does not specify a supported file-hash algorithm. Check a 32-byte leaf fingerprint instead.',
     },
     collections_desc: 'A Merkle root can commit a large ordered collection without placing every leaf on-chain.',

@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'Zawarte w tej kolekcji na pozycji {index}.',
       not_found: 'Tej wartości nie ma w dostarczonym dowodzie kolekcji.',
+      partial: 'Nie znaleziono dopasowania wśród sprawdzonych wpisów. Niektóre wpisy nie określają obsługiwanego algorytmu skrótu pliku.',
       unsupported: 'Dowód nie określa obsługiwanego algorytmu haszowania pliku. Zamiast tego sprawdź 32-bajtowy odcisk liścia.',
     },
     collections_desc: 'Korzeń Merkle pozwala zatwierdzić dużą uporządkowaną kolekcję bez umieszczania każdego liścia on-chain.',

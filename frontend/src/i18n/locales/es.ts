@@ -788,6 +788,7 @@ export default {
     collection: {
       matched: 'Incluido en esta colección en la posición {index}.',
       not_found: 'Este valor no está incluido en la evidencia de colección proporcionada.',
+      partial: 'No se encontraron coincidencias entre las entradas comprobadas. Algunas no indican un algoritmo de hash de archivos compatible.',
       unsupported: 'Esta evidencia no indica un algoritmo hash de archivo compatible. Comprueba en su lugar una huella de hoja de 32 bytes.',
     },
     collections_desc: 'Una raíz de Merkle puede comprometer una gran colección ordenada sin almacenar cada hoja en la cadena.',
