@@ -43,8 +43,9 @@ import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import SpinnerIcon from '@/assets/icons/spinner.svg?component'
 
 import { t } from '@/i18n'
-import type { FileCheckRequest, FileCheckResult, FileHashes } from '@/utils/poe-file-check.worker'
+import type { FileCheckRequest, FileCheckResult } from '@/utils/poe-file-check.worker'
 import FileCheckWorker from '@/utils/poe-file-check.worker.ts?worker'
+import type { FileHashes } from '@/utils/poe-file-hashes'
 
 import PoeFileInput from '@/components/PoeFileInput.vue'
 
