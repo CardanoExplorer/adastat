@@ -1,10 +1,11 @@
 <template>
-  <template v-if="supportsPopover && value !== null && BigInt(value) !== 0n">
+  <template v-if="supportsPopover && value !== null">
     <button
       ref="trigger"
       type="button"
-      aria-haspopup="dialog"
-      :aria-expanded="expanded"
+      :aria-haspopup="copy ? 'dialog' : undefined"
+      :aria-expanded="copy ? expanded : undefined"
+      :aria-description="copy ? undefined : tooltip.text"
       class="underline decoration-current/20 decoration-dotted underline-offset-4 dark:decoration-current/30">
       {{ formatShortAmount(value, fractionDigits, currency) }}
     </button>
@@ -12,7 +13,7 @@
       v-if="trigger"
       :target="trigger"
       :text="tooltip.text"
-      :copy="currency ? tooltip.decimal : value.toString()"
+      :copy="copy"
       open-on-click
       @toggle="expanded = $event">
       {{ tooltip.beforeFraction }}<small v-if="tooltip.fraction" class="font-light">{{ tooltip.fraction }}</small
@@ -44,6 +45,12 @@ const amount = computed(() => formatAmountParts(value, fractionDigits, currency)
 const tooltip = computed(() =>
   currency && value !== null ? formatFiatTooltipParts(value, fractionDigits, currency) : amount.value
 )
+const copy = computed(() => {
+  if (value !== null && BigInt(value) !== 0n) {
+    return currency ? tooltip.value.decimal : value.toString()
+  }
+  return undefined
+})
 const trigger = useTemplateRef('trigger')
 const expanded = ref(false)
 </script>

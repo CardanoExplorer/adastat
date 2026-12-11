@@ -102,7 +102,7 @@ import WalletSwapIcon from '@/assets/icons/wallet_swap.svg?component'
 
 import { t } from '@/i18n'
 import { type AccountActivityRow, type AccountActivityToken, getAccountActivityType } from '@/utils/accounts'
-import { formatAda, formatDate, formatDecimal, formatNumber, formatTime } from '@/utils/formatter'
+import { formatAda, formatAssetAmountParts, formatDate, formatNumber, formatTime } from '@/utils/formatter'
 
 const { rows, expandedTransactions } = defineProps<{
   rows: AccountActivityRow[]
@@ -122,7 +122,7 @@ const activityTypes = {
 }
 const tokenName = (token: AccountActivityToken) => token.name || token.asset_name || token.fingerprint
 const formatQuantity = (token: AccountActivityToken) =>
-  (BigInt(token.quantity) > 0n ? '+' : '') + formatDecimal(BigInt(token.quantity), token.decimals ?? 0)
+  formatAssetAmountParts(token.quantity, token.decimals ?? 0, '', true).text
 
 const groups = computed(() => {
   type Entry = {

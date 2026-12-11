@@ -25,7 +25,7 @@
         </div>
       </div>
     </template>
-    <template #balance="{ row }">{{ formatDecimal(BigInt(row.quantity), row.decimals) }}</template>
+    <template #balance="{ row }">{{ formatAssetAmountParts(row.quantity, row.decimals, '').text }}</template>
     <template v-for="field of identifierFields" :key="field" #[field]="{ row }">
       <div class="flex items-center gap-1">
         <span class="w-40 max-w-[30vw] truncate" :title="row[field]">{{ row[field] }}</span>
@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import type { AccountTokenRow } from '@/utils/accounts'
-import { formatDecimal } from '@/utils/formatter'
+import { formatAssetAmountParts } from '@/utils/formatter'
 
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
 import DataList from '@/components/DataList.vue'

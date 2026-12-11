@@ -357,7 +357,7 @@ const marketCap = computed(() => {
   const data = indicatorTip.value
   return data?.exchange_rate === undefined || data.circulating_supply === undefined
     ? undefined
-    : formatCurrency(formatMarketCap(data.circulating_supply, data.exchange_rate), activeCurrency.value)
+    : formatMarketCap(data.circulating_supply, data.exchange_rate, activeCurrency.value)
 })
 // Retain text only for the blurred skeleton; unavailable values stay hidden from assistive technology.
 const adaPriceText = computed<string>((previous) => adaPrice.value ?? previous ?? '000000')
