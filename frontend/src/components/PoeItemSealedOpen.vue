@@ -58,23 +58,27 @@
   </div>
 </template>
 
+<script lang="ts">
+import type { SealedFileEnvelope } from '@/utils/poe-sealed-open.worker'
+
+export type EnvelopeHeader = { scheme: number; aead?: string; kem?: string; passphrase?: { alg?: string } }
+export const isSupportedEnvelope = (enc?: EnvelopeHeader): enc is SealedFileEnvelope =>
+  enc?.scheme === 1 &&
+  enc.aead === 'chacha20-poly1305-stream64k' &&
+  (enc.kem === 'x25519' ||
+    enc.kem === 'mlkem768x25519' ||
+    (enc.kem === undefined && enc.passphrase?.alg === 'argon2id'))
+</script>
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, toRaw, useId, watch } from 'vue'
 
 import { t } from '@/i18n'
 import type { FileHashes } from '@/utils/poe-file-hashes'
-import type { OpenFileRequest, OpenFileResult, SealedFileEnvelope } from '@/utils/poe-sealed-open.worker'
+import type { OpenFileRequest, OpenFileResult } from '@/utils/poe-sealed-open.worker'
 import SealedOpenWorker from '@/utils/poe-sealed-open.worker.ts?worker'
 
 import PoeFileInput from '@/components/PoeFileInput.vue'
-
-type EnvelopeHeader = { scheme: number; aead?: string; kem?: string; passphrase?: { alg?: string } }
-const isSupported = (enc: EnvelopeHeader): enc is SealedFileEnvelope =>
-  enc.scheme === 1 &&
-  enc.aead === 'chacha20-poly1305-stream64k' &&
-  (enc.kem === 'x25519' ||
-    enc.kem === 'mlkem768x25519' ||
-    (enc.kem === undefined && enc.passphrase?.alg === 'argon2id'))
 
 type OpenState =
   { status: 'idle' | 'opening' | 'failed' | 'hash_mismatch' } | { status: 'opened'; url: string; name: string }
@@ -85,7 +89,7 @@ const messages = {
   hash_mismatch: 'poe.hash_mismatch',
 } as const
 const { enc, hashes, itemNumber } = defineProps<{ enc: EnvelopeHeader; hashes: FileHashes; itemNumber: number }>()
-const envelope = computed(() => (isSupported(enc) ? enc : undefined))
+const envelope = computed(() => (isSupportedEnvelope(enc) ? enc : undefined))
 const id = useId()
 const file = shallowRef<File>()
 const credential = ref('')
