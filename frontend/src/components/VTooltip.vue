@@ -5,7 +5,7 @@
       popover="auto"
       :role="copy ? 'dialog' : 'tooltip'"
       :aria-label="copy ? text : undefined"
-      class="fixed inset-auto m-0 w-max max-w-full [justify-self:anchor-center] overflow-visible bg-transparent py-1 text-slate-950 [position-area:top] [position-try-fallbacks:flip-block] dark:text-slate-100"
+      class="fixed inset-auto m-0 w-max max-w-full [justify-self:anchor-center] overflow-visible bg-transparent py-1 text-slate-950 dark:text-slate-100"
       @beforetoggle="onBeforeToggle"
       @pointerleave="onPointerLeave"
       @focusout="onFocusOut"
@@ -122,20 +122,21 @@ const showAt = (popup: HTMLElement, anchor: HTMLElement) => {
       return anchor
     },
   })
+  const initial = anchor.getBoundingClientRect()
+  const above = initial.top >= popup.offsetHeight
   if (supportsAnchorPosition && acceptsSource) {
+    popup.style.positionArea = above ? 'top' : 'bottom'
     return
   }
 
-  popup.style.positionArea = 'none'
+  const centered = initial.left + (initial.width - popup.offsetWidth) / 2
+  const maxLeft = document.documentElement.clientWidth - popup.offsetWidth
+  const offsetX = Math.max(0, Math.min(centered, maxLeft)) - initial.left
   let frame: number
   const place = () => {
-    const { left, top, bottom, width } = anchor.getBoundingClientRect()
-    const { clientWidth, clientHeight } = document.documentElement
-    const { offsetWidth, offsetHeight } = popup
-    const x = left + (width - offsetWidth) / 2
-    const above = top - offsetHeight
-    popup.style.left = Math.max(0, Math.min(x, clientWidth - offsetWidth)) + 'px'
-    popup.style.top = Math.max(0, above >= 0 ? above : Math.min(bottom, clientHeight - offsetHeight)) + 'px'
+    const { left, top, bottom } = anchor.getBoundingClientRect()
+    popup.style.left = left + offsetX + 'px'
+    popup.style.top = (above ? top - popup.offsetHeight : bottom) + 'px'
     frame = requestAnimationFrame(place)
   }
   place()
@@ -154,15 +155,8 @@ watch(
       button.popoverTargetElement = popup
     }
     const stopPositioning = showAt(popup, target)
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry!.isIntersecting) {
-        hide()
-      }
-    })
-    observer.observe(target)
     emit('toggle', true)
     onCleanup(() => {
-      observer.disconnect()
       stopPositioning?.()
       if (button) {
         button.popoverTargetElement = null
