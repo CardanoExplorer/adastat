@@ -10,8 +10,8 @@
             <span class="mx-1.5 font-light opacity-50">#</span>{{ formatNumber(data.block_index) }}
           </span>
         </h1>
-        <div class="grid min-h-60 pt-2 pb-px max-sm:empty:hidden">
-          <!-- MatterTx -->
+        <div class="grid min-h-60 pt-2 pb-px">
+          <MatterTx :key="data.hash" :data="data" />
         </div>
       </div>
 
@@ -595,6 +595,7 @@ import DataListTime from '@/components/DataListTime.vue'
 import DataListToken from '@/components/DataListToken.vue'
 import DownloadButton from '@/components/DownloadButton.vue'
 import FormattedAmount from '@/components/FormattedAmount.vue'
+import MatterTx from '@/components/MatterTx.vue'
 import PageError from '@/components/PageError.vue'
 import PercentFilled, { getRatioColor } from '@/components/PercentFilled.vue'
 import TextTruncate from '@/components/TextTruncate.vue'
