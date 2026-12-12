@@ -35,11 +35,10 @@ import { computed, ref, useTemplateRef, watch, watchPostEffect } from 'vue'
 
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
 
-const { target, text, copy, openOnClick } = defineProps<{
+const { target, text, copy } = defineProps<{
   target: HTMLElement
   text: string
   copy?: string
-  openOnClick?: boolean
 }>()
 const emit = defineEmits<{ toggle: [open: boolean] }>()
 const panel = useTemplateRef('panel')
@@ -47,12 +46,10 @@ const trigger = computed(() => target.closest<HTMLElement>('a[href], button') ??
 const open = ref(false)
 let hoverTimer: number | undefined
 let hovering = false
-let openedByClick = false
 
 const hide = () => {
   clearTimeout(hoverTimer)
   open.value = false
-  openedByClick = false
 }
 
 const show = () => {
@@ -60,10 +57,12 @@ const show = () => {
   open.value = true
 }
 
-const showOnClick = (event: MouseEvent) => {
+const onClick = (event: PointerEvent) => {
+  // Keep the native popover toggle from closing a hovered tooltip.
   event.preventDefault()
-  openedByClick = true
-  show()
+  if (event.pointerType !== 'mouse') {
+    show()
+  }
 }
 
 const onHover = (event: PointerEvent) => {
@@ -79,7 +78,7 @@ const onPointerLeave = (event: PointerEvent) => {
   hovering = false
   clearTimeout(hoverTimer)
   if (
-    !openedByClick &&
+    event.pointerType !== 'touch' &&
     !inside(target, event.relatedTarget) &&
     !trigger.value.matches(':focus-visible') &&
     !panel.value?.querySelector(':focus-visible')
@@ -150,7 +149,7 @@ watch(
       return
     }
 
-    const button = openOnClick && target instanceof HTMLButtonElement ? target : undefined
+    const button = target instanceof HTMLButtonElement ? target : undefined
     if (button) {
       button.popoverTargetElement = popup
     }
@@ -183,11 +182,11 @@ watchPostEffect((onCleanup) => {
   target.addEventListener('pointerenter', onHover, options)
   target.addEventListener('pointermove', onHover, options)
   target.addEventListener('pointerleave', onPointerLeave, options)
-  if (openOnClick) {
-    trigger.value.addEventListener('click', showOnClick, options)
-  } else {
+  if (trigger.value instanceof HTMLAnchorElement) {
     trigger.value.addEventListener('pointerdown', onPointerDown, options)
     trigger.value.addEventListener('click', hide, options)
+  } else {
+    trigger.value.addEventListener('click', onClick, options)
   }
   trigger.value.addEventListener('focus', onFocus, options)
   trigger.value.addEventListener('blur', onFocusOut, options)

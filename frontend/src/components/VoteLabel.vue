@@ -21,7 +21,7 @@
       <span v-else class="ml-1.5 max-w-52 font-sans text-xs whitespace-normal text-amber-700 dark:text-orange-300">
         {{ reason }}
       </span>
-      <VTooltip v-if="warning" :target="warning" :text="reason" open-on-click />
+      <VTooltip v-if="warning" :target="warning" :text="reason" />
     </template>
     <VoteDetailsButton v-if="details?.json" v-bind="details" />
   </div>

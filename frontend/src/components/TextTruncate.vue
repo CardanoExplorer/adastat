@@ -1,6 +1,11 @@
 <template>
-  <span
+  <component
+    :is="isButton ? 'button' : 'span'"
     ref="viewport"
+    :type="isButton ? 'button' : undefined"
+    :aria-haspopup="isButton && copy ? 'dialog' : undefined"
+    :aria-expanded="isButton && copy ? tooltipOpen : undefined"
+    :class="{ 'text-start select-text': isButton }"
     :title="truncated && !tooltipOpen ? text : undefined"
     class="inline-grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] justify-end overflow-x-clip align-top whitespace-nowrap">
     <span
@@ -33,13 +38,13 @@
       :text="text"
       :copy="copy"
       @toggle="tooltipOpen = $event" />
-  </span>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watchPostEffect } from 'vue'
 
-import VTooltip from '@/components/VTooltip.vue'
+import VTooltip, { supportsPopover } from '@/components/VTooltip.vue'
 
 const {
   text,
@@ -52,10 +57,13 @@ const {
   copy?: string
   highlight?: string
 }>()
-const viewport = useTemplateRef('viewport'),
+const viewport = useTemplateRef<HTMLElement>('viewport'),
   measure = useTemplateRef('measure')
 const truncated = ref(false)
 const tooltipOpen = ref(false)
+const isButton = computed(
+  () => supportsPopover && truncated.value && !viewport.value?.parentElement?.closest('a[href], button')
+)
 // Measure the same styled runs that are displayed, including any change in font weight.
 const parts = computed(() => {
   if (!highlight || tailLength <= 0) {
@@ -74,12 +82,11 @@ const tail = computed(() =>
   truncated.value && tailLength >= 1 && text.length > tailLength ? text.slice(-tailLength) : ''
 )
 
-let observer: ResizeObserver | undefined
-onMounted(() => {
+watchPostEffect((onCleanup) => {
   const container = viewport.value!
   let availableWidth = 0,
     textWidth = 0
-  observer = new ResizeObserver((entries) => {
+  const observer = new ResizeObserver((entries) => {
     for (const { target, contentRect } of entries) {
       if (target === container) {
         availableWidth = contentRect.width
@@ -91,6 +98,6 @@ onMounted(() => {
   })
   observer.observe(container)
   observer.observe(measure.value!)
+  onCleanup(() => observer.disconnect())
 })
-onUnmounted(() => observer?.disconnect())
 </script>

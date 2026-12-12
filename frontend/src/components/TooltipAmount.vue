@@ -9,13 +9,7 @@
       class="underline decoration-current/20 decoration-dotted underline-offset-4 dark:decoration-current/30">
       {{ formatShortAmount(value, fractionDigits, currency) }}
     </button>
-    <VTooltip
-      v-if="trigger"
-      :target="trigger"
-      :text="tooltip.text"
-      :copy="copy"
-      open-on-click
-      @toggle="expanded = $event">
+    <VTooltip v-if="trigger" :target="trigger" :text="tooltip.text" :copy="copy" @toggle="expanded = $event">
       {{ tooltip.beforeFraction }}<small v-if="tooltip.fraction" class="font-light">{{ tooltip.fraction }}</small
       >{{ tooltip.suffix }}
     </VTooltip>
