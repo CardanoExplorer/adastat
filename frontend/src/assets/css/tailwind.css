@@ -144,6 +144,7 @@
 
   --font-sans: Montserrat, 'Noto Color Emoji', sans-serif;
   --font-alt: Inter, sans-serif;
+  --text-3xs: 0.625rem;
   --text-2xs: 0.6875rem;
   --text-s: 0.8125rem;
   --radius-sx: 0.1875rem;
