@@ -13,7 +13,7 @@ import type { Locale } from '@/i18n'
 import { activeCurrency, selectCurrency } from '@/i18n/currency'
 import locales from '@/i18n/locales'
 import { type ScrollBehavior, type ScrollTarget, createScrollController, getScrollEntryKey } from '@/router/scroll'
-import { type Modal, committedModalEntry, displayModal, readModal } from '@/utils/modals'
+import { type Modal, activeModal, commitModal, displayModal } from '@/utils/modals'
 import {
   type PageSelection,
   type PageSelectionResult,
@@ -258,8 +258,7 @@ export const prepareNavigation = async (
   const pageStateId = history.state.pageStateId as string
   const position = history.state.position as number
   const entryKey = getScrollEntryKey(pageStateId, position)
-  const modal = readModal(history.state.modal)
-  committedModalEntry.value = { pageStateId, modal }
+  const modal = commitModal(pageStateId, history.state.modal)
   const { scroll: target, sortKey, vote, ...transition } = context
 
   if (context.intent === 'tab' && to.meta.tabs && pending?.visit.id === pageStateId && displayedPageState.value) {
@@ -451,7 +450,7 @@ export const openPage = async (to: PageLocation) => {
   const history = router.options.history
   const destination = normalizePage(resolvePage(to).fullPath)
   const sameUrl = destination.fullPath === normalizePage(router.currentRoute.value.fullPath).fullPath
-  const refresh = sameUrl && !history.state.modal
+  const refresh = sameUrl && !activeModal.value
   // force bypasses Router's duplicate suppression. replace preserves the visit
   // and Forward history; other page links start a distinct visit through push.
   return trackNavigation((operationId) =>

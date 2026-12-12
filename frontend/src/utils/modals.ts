@@ -6,22 +6,35 @@ import type { VoteResult, VoteSelection } from '@/utils/votes'
 
 export type Modal = 'more' | 'search' | 'settings' | 'vote_details'
 
+// Keep More in history even when the layout has no More button.
+const hasMoreButton = shallowRef(false)
+const isHidden = (modal?: Modal) => modal === 'more' && !hasMoreButton.value
+
 // The committed entry can change before its page and modal are ready to display.
-export const committedModalEntry = shallowRef<{ pageStateId: string; modal?: Modal }>()
-const activeModal = computed(() => committedModalEntry.value?.modal)
-const displayedEntry = shallowRef<{ pageStateId: string; modal: Modal; position: number; vote?: VoteResult }>()
+const committed = shallowRef<{ pageStateId: string; modal?: Modal }>()
+const displayed = shallowRef<{ pageStateId: string; modal: Modal; position: number; vote?: VoteResult }>()
+export const committedModalEntry = computed(() => {
+  const entry = committed.value
+  return entry && isHidden(entry.modal) ? { ...entry, modal: undefined, hiddenModal: entry.modal } : entry
+})
+const displayedEntry = computed(() => (isHidden(displayed.value?.modal) ? undefined : displayed.value))
+export const activeModal = computed(() => committedModalEntry.value?.modal)
 export const isModalOpen = computed(() => activeModal.value !== undefined || displayedEntry.value !== undefined)
 
 export const isModalOpenFor = (pageStateId: string) =>
   (committedModalEntry.value?.pageStateId === pageStateId && committedModalEntry.value.modal !== undefined) ||
   displayedEntry.value?.pageStateId === pageStateId
 
-export const displayModal = (pageStateId: string, modal: Modal | undefined, position: number, vote?: VoteResult) => {
-  displayedEntry.value = modal ? { pageStateId, modal, position, vote } : undefined
+export const commitModal = (pageStateId: string, value: unknown): Modal | undefined => {
+  const modal =
+    value === 'more' || value === 'search' || value === 'settings' || value === 'vote_details' ? value : undefined
+  committed.value = { pageStateId, modal }
+  return modal
 }
 
-export const readModal = (value: unknown): Modal | undefined =>
-  value === 'more' || value === 'search' || value === 'settings' || value === 'vote_details' ? value : undefined
+export const displayModal = (pageStateId: string, modal: Modal | undefined, position: number, vote?: VoteResult) => {
+  displayed.value = modal ? { pageStateId, modal, position, vote } : undefined
+}
 
 let closingModal = false
 
@@ -54,14 +67,22 @@ export const closeModal = () => {
 }
 
 export const initializeModals = () => {
+  const mobile = window.matchMedia('(width < 40rem)') // Matches sm:hidden in MenuNavbar.
+  const updateLayout = () => {
+    hasMoreButton.value = mobile.matches
+  }
+  updateLayout()
+  mobile.addEventListener('change', updateLayout)
+
   const stop = router.afterEach(() => {
     closingModal = false
   })
   return () => {
+    mobile.removeEventListener('change', updateLayout)
     stop()
     closingModal = false
-    committedModalEntry.value = undefined
-    displayedEntry.value = undefined
+    committed.value = undefined
+    displayed.value = undefined
   }
 }
 

@@ -146,8 +146,8 @@ export const initializePageUpdates = () => {
     committedModalEntry,
     (entry, previous) => {
       if (!entry || entry.pageStateId !== previous?.pageStateId) {
-        // Navigating to another visit cancels the departing visit's requests.
-        resumeAfterCloseFor = undefined
+        // Restoring a hidden modal resumes updates as if the user had closed it.
+        resumeAfterCloseFor = entry && 'hiddenModal' in entry ? entry.pageStateId : undefined
       } else if (entry.modal && !previous.modal) {
         resumeAfterCloseFor = undefined
         const visit = getCurrentPageVisit()
