@@ -39,7 +39,10 @@
             <span
               :ref="(element) => tabDnd.registerDropZone(item.id, element as HTMLElement | null)"
               class="flex flex-col items-center gap-0.5 p-2 text-s sm:flex-row sm:gap-2 sm:p-3 md:p-4">
-              <span v-if="item.icon || item.id === loadingTab" aria-hidden="true" class="size-5">
+              <span
+                v-if="item.icon || item.id === loadingTab"
+                aria-hidden="true"
+                class="flex size-5 items-center justify-center">
                 <SpinnerIcon
                   v-if="item.id === loadingTab"
                   class="stroke-2 p-0.5 text-blue-500 motion-safe:animate-spin dark:text-gray-100" />
