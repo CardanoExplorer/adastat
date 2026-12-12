@@ -28,7 +28,7 @@
       :class="highlight"
       class="col-start-2 row-start-1 before:content-[attr(data-tail)]" />
     <VTooltip
-      v-if="copy && truncated && viewport"
+      v-if="truncated && viewport"
       :target="viewport"
       :text="text"
       :copy="copy"
