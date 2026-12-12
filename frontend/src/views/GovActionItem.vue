@@ -77,14 +77,10 @@
             BigInt(row.voting_power) >= 0n ? formatAda(row.voting_power) : '–'
           }}</template>
           <template #tx="{ row }">
-            <time
-              v-if="row.tx_time !== null"
-              :datetime="new Date(row.tx_time * 1000).toISOString()"
-              :title="row.tx_hash ?? undefined"
-              class="text-xs leading-5"
-              >{{ formatDateTime(row.tx_time) }}</time
-            >
-            <template v-else>–</template>
+            <DataListTime
+              :time="row.tx_time"
+              :to="row.tx_hash ? { name: 'transaction', params: { id: row.tx_hash } } : undefined"
+              :copy="row.tx_hash" />
           </template>
           <template #meta="{ row }"><DataListMeta :url="row.meta_url" :hash="row.meta_hash" /></template>
         </DataList>
@@ -130,7 +126,7 @@ import RecipientsIcon from '@/assets/icons/wallet_out.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
 import { useNavigation } from '@/router/navigation'
-import { formatAda, formatDateTime } from '@/utils/formatter'
+import { formatAda } from '@/utils/formatter'
 import {
   getGovActionStatus,
   govActionTabSortKeyMaps,
@@ -145,6 +141,7 @@ import type { PageState } from '@/utils/page'
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
 import DataList from '@/components/DataList.vue'
 import DataListMeta from '@/components/DataListMeta.vue'
+import DataListTime from '@/components/DataListTime.vue'
 import PageError from '@/components/PageError.vue'
 import TextTruncate from '@/components/TextTruncate.vue'
 import VoteDetailsButton from '@/components/VoteDetailsButton.vue'

@@ -4,6 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import type { ApiCursor } from '@/utils/api'
 import { type PageState, type PageVisit, updatePageRow } from '@/utils/page'
 import type { TokenInfo } from '@/utils/tokens'
+import { getTransactionDirection } from '@/utils/transactions'
 
 export const accountTabs = { scope: 'account', ids: ['activity', 'nfts', 'fts', 'staking'] } as const
 
@@ -86,35 +87,10 @@ export const prepareAccount = (visit: PageVisit, route: RouteLocationNormalizedL
     },
   })
 
-export const getAccountActivityType = (row: AccountActivityRow) => {
-  if (!row.tx_hash) {
-    return 'reward'
-  }
-  const amount = BigInt(row.amount)
-  const paysTxCosts = amount === -BigInt(row.tx_fee ?? 0) - BigInt(row.tx_deposit ?? 0)
-  const adaNeutral = amount === 0n || paysTxCosts
-  let positive = !adaNeutral && amount > 0n,
-    negative = !adaNeutral && amount < 0n
-
-  for (const token of row.tokens.rows) {
-    const quantity = BigInt(token.quantity) - (paysTxCosts ? BigInt(token.mint_quantity ?? 0) : 0n)
-    positive ||= quantity > 0n
-    negative ||= quantity < 0n
-    if (positive && negative) {
-      return 'swap'
-    }
-  }
-  return positive ? 'in' : negative ? 'out' : 'intra'
-}
-
-export const toggleAccountActivityTokens = (state: PageState, txHash: string) => {
-  const expanded = (state.expandedActivityTransactions ??= shallowReactive(new Set<string>()))
-  if (expanded.has(txHash)) {
-    expanded.delete(txHash)
-  } else {
-    expanded.add(txHash)
-  }
-}
+export const getAccountActivityType = (row: AccountActivityRow) =>
+  row.tx_hash
+    ? getTransactionDirection(BigInt(row.amount), BigInt(row.tx_fee ?? 0), BigInt(row.tx_deposit ?? 0), row.tokens.rows)
+    : 'reward'
 
 type NftCollectionView = { loading: boolean; errorCode?: number; scrollLeft: number }
 const collectionViews = new WeakMap<AccountNftCollection, NftCollectionView>()

@@ -75,7 +75,11 @@
           :sort-dir="state.sorting?.dir"
           @sort="changeSort(state, $event)">
           <template #transaction="{ row }">
-            <TextTruncate :text="row.hash" class="w-40 max-w-[30vw] font-sans font-medium" />
+            <PageLink
+              :to="{ name: 'transaction', params: { id: row.hash } }"
+              class="block w-40 max-w-[30vw] font-sans font-medium">
+              <TextTruncate :text="row.hash" :copy="row.hash" class="text-sky-500 *:underline dark:text-cyan-400" />
+            </PageLink>
           </template>
           <template #block_index="{ row }">{{ formatNumber(row.block_index) }}</template>
           <template v-for="field in amountFields" :key="field" #[field]="{ row }">{{ formatAda(row[field]) }}</template>

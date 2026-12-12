@@ -54,3 +54,25 @@ export const prepareTransactions = (visit: PageVisit, route: RouteLocationNormal
         sorting: { scope: 'transactions', keyMap: transactionSortKeyMap },
       })
 }
+
+export const getTransactionDirection = (
+  amount: bigint,
+  fee: bigint,
+  deposit: bigint,
+  tokens: readonly { quantity: string | bigint; mint_quantity?: string | bigint }[]
+) => {
+  const paysTxCosts = amount === -fee - deposit
+  const adaNeutral = amount === 0n || paysTxCosts
+  let positive = !adaNeutral && amount > 0n,
+    negative = !adaNeutral && amount < 0n
+
+  for (const token of tokens) {
+    const quantity = BigInt(token.quantity) - (paysTxCosts ? BigInt(token.mint_quantity ?? 0) : 0n)
+    positive ||= quantity > 0n
+    negative ||= quantity < 0n
+    if (positive && negative) {
+      return 'swap'
+    }
+  }
+  return positive ? 'in' : negative ? 'out' : 'intra'
+}

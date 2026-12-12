@@ -56,7 +56,7 @@ export type PageState<Data = unknown, Row = unknown> = {
   errorCode?: number
   rowErrorCode?: number
   voteDetails?: VoteDetails & { scrollTop?: number }
-  expandedActivityTransactions?: Set<string>
+  expandedRows?: Set<string>
 }
 
 export type PageSelection = { limit: Limit } | { sorting: Sorting } | { filters: Filters; filterHandling: string }
@@ -368,7 +368,7 @@ const createPageVisit = (id: string, isRefresh: boolean, route: RouteLocationNor
   const hasRows = snapshot?.rows !== undefined && !snapshot.isLoadingRows && snapshot.tab === parameters.tab
   const state = shallowReactive<PageState>({
     voteDetails: retained?.voteDetails,
-    expandedActivityTransactions: retained?.expandedActivityTransactions,
+    expandedRows: retained?.expandedRows,
     tab: hasRows ? parameters.tab : undefined,
     data: snapshot?.data,
     dataCurrency: snapshot?.dataCurrency,
@@ -1352,6 +1352,15 @@ export const selectPageTab = (state: PageState, tab: string) => {
 
 export const preparePageRows = (state: PageState) =>
   currentVisit?.state === state ? currentVisit.prepareRows() : Promise.resolve()
+
+export const toggleExpandedRow = (state: PageState, key: string) => {
+  const expanded = (state.expandedRows ??= shallowReactive(new Set<string>()))
+  if (expanded.has(key)) {
+    expanded.delete(key)
+  } else {
+    expanded.add(key)
+  }
+}
 
 export const loadMoreRows = async (state: PageState) => {
   // A retained view must never append to the newer visit, even at the same URL.

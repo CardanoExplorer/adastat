@@ -14,11 +14,7 @@
       <div
         class="rounded-lg bg-white/60 p-2 hover:bg-fuchsia-100/30 sm:p-4 dark:bg-gray-800/30 dark:hover:bg-gray-700/20">
         <div class="flex gap-2 sm:gap-4">
-          <component
-            :is="activityTypes[entry.type].icon"
-            aria-hidden="true"
-            class="mt-1 size-9 shrink-0 stroke-[0.5] opacity-80"
-            :class="activityTypes[entry.type].class" />
+          <AccountActivityIcon :type="entry.type" />
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1">
               <span>{{ t(`summary.${entry.type}`) }}</span>
@@ -42,12 +38,12 @@
               <div class="text-3xs mb-2 inline-block rounded-xs bg-up-500/50 px-2 py-1 dark:bg-up-700">
                 {{ t('high') }}
               </div>
-              <time
-                :datetime="new Date(entry.row.time * 1000).toISOString()"
+              <PageLink
+                :to="{ name: 'transaction', params: { id: entry.row.tx_hash } }"
                 :title="entry.row.tx_hash"
-                class="block opacity-80"
-                >{{ formatTime(entry.row.time) }}</time
-              >
+                class="block text-sky-500 underline dark:text-cyan-400">
+                <time :datetime="new Date(entry.row.time * 1000).toISOString()">{{ formatTime(entry.row.time) }}</time>
+              </PageLink>
             </template>
             <template v-else>
               <PageLink
@@ -94,15 +90,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import WalletInIcon from '@/assets/icons/wallet_in.svg?component'
-import WalletIntraIcon from '@/assets/icons/wallet_intra.svg?component'
-import WalletOutIcon from '@/assets/icons/wallet_out.svg?component'
-import WalletRewardIcon from '@/assets/icons/wallet_reward.svg?component'
-import WalletSwapIcon from '@/assets/icons/wallet_swap.svg?component'
-
 import { t } from '@/i18n'
 import { type AccountActivityRow, type AccountActivityToken, getAccountActivityType } from '@/utils/accounts'
 import { formatAda, formatAssetAmountParts, formatDate, formatNumber, formatTime } from '@/utils/formatter'
+
+import AccountActivityIcon from '@/components/AccountActivityIcon.vue'
 
 const { rows, expandedTransactions } = defineProps<{
   rows: AccountActivityRow[]
@@ -110,16 +102,6 @@ const { rows, expandedTransactions } = defineProps<{
 }>()
 const emit = defineEmits<{ toggleTokens: [txHash: string] }>()
 const tokensExpanded = (hash: string) => expandedTransactions?.has(hash) ?? false
-const activityTypes = {
-  in: { icon: WalletInIcon, class: 'text-up-600 dark:text-up-400' },
-  out: { icon: WalletOutIcon, class: 'text-down-600 dark:text-down-400' },
-  intra: {
-    icon: WalletIntraIcon,
-    class: 'text-up-600 *:last:text-down-600 dark:text-up-500 dark:*:last:text-down-500',
-  },
-  swap: { icon: WalletSwapIcon, class: 'text-up-600 *:last:text-down-600 dark:text-up-500 dark:*:last:text-down-500' },
-  reward: { icon: WalletRewardIcon, class: 'text-yellow-600' },
-}
 const tokenName = (token: AccountActivityToken) => token.name || token.asset_name || token.fingerprint
 const formatQuantity = (token: AccountActivityToken) =>
   formatAssetAmountParts(token.quantity, token.decimals ?? 0, '', true).text

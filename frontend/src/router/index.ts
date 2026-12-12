@@ -8,6 +8,7 @@ import { blockTabs, prepareBlock, prepareBlocks } from '@/utils/blocks'
 import { epochTabs, prepareEpoch, prepareEpochs } from '@/utils/epochs'
 import { govActionTabs, prepareGovAction, prepareGovActions } from '@/utils/gov-actions'
 import { numberedPage } from '@/utils/page'
+import { prepareTransaction, transactionTabs } from '@/utils/transaction-item'
 import { prepareTransactions } from '@/utils/transactions'
 
 import PageError from '@/components/PageError.vue'
@@ -213,6 +214,8 @@ const router = createRouter({
           name: 'transaction',
           ...lazyPage('TransactionItem', {
             menuSection: 'transactions',
+            prepareData: prepareTransaction,
+            tabs: transactionTabs,
           }),
         },
         {

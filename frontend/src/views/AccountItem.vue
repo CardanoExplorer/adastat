@@ -30,8 +30,8 @@
       <template #activity>
         <AccountActivityFeed
           :rows="state.tab === 'activity' ? (state.rows ?? []) : []"
-          :expanded-transactions="state.expandedActivityTransactions"
-          @toggle-tokens="toggleAccountActivityTokens(state, $event)" />
+          :expanded-transactions="state.expandedRows"
+          @toggle-tokens="toggleExpandedRow(state, $event)" />
         <PageError
           v-if="state.rowErrorCode || state.rows?.length === 0"
           :code="state.rowErrorCode"
@@ -119,10 +119,9 @@ import {
   type AccountStakingRow,
   type AccountTokenRow,
   loadMoreAccountNfts,
-  toggleAccountActivityTokens,
 } from '@/utils/accounts'
 import { formatAda, formatNumber } from '@/utils/formatter'
-import { loadMoreRows, type PageState } from '@/utils/page'
+import { loadMoreRows, type PageState, toggleExpandedRow } from '@/utils/page'
 
 import AccountActivityFeed from '@/components/AccountActivityFeed.vue'
 import AccountNftCollections from '@/components/AccountNftCollections.vue'
