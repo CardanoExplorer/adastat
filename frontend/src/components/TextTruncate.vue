@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watchPostEffect } from 'vue'
 
-import VTooltip, { supportsPopover } from '@/components/VTooltip.vue'
+import VTooltip from '@/components/VTooltip.vue'
 
 const {
   text,
@@ -61,9 +61,7 @@ const viewport = useTemplateRef<HTMLElement>('viewport'),
   measure = useTemplateRef('measure')
 const truncated = ref(false)
 const tooltipOpen = ref(false)
-const isButton = computed(
-  () => supportsPopover && truncated.value && !viewport.value?.parentElement?.closest('a[href], button')
-)
+const isButton = computed(() => truncated.value && !viewport.value?.parentElement?.closest('a[href], button'))
 // Measure the same styled runs that are displayed, including any change in font weight.
 const parts = computed(() => {
   if (!highlight || tailLength <= 0) {

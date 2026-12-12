@@ -11,16 +11,12 @@
     </span>
     <template v-if="reason">
       <button
-        v-if="supportsPopover"
         ref="warning"
         type="button"
         :aria-label="reason"
         class="ml-1 inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded text-orange-600 dark:text-orange-400">
         <WarningIcon aria-hidden="true" class="size-4 stroke-[1.5]" />
       </button>
-      <span v-else class="ml-1.5 max-w-52 font-sans text-xs whitespace-normal text-amber-700 dark:text-orange-300">
-        {{ reason }}
-      </span>
       <VTooltip v-if="warning" :target="warning" :text="reason" />
     </template>
     <VoteDetailsButton v-if="details?.json" v-bind="details" />
@@ -36,7 +32,7 @@ import { t } from '@/i18n'
 import type { GovActionVoteRow } from '@/utils/gov-actions'
 import type { VoteDetailsSource } from '@/utils/votes'
 
-import VTooltip, { supportsPopover } from '@/components/VTooltip.vue'
+import VTooltip from '@/components/VTooltip.vue'
 import VoteDetailsButton from '@/components/VoteDetailsButton.vue'
 
 type Vote = GovActionVoteRow['vote']

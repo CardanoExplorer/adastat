@@ -1,15 +1,14 @@
 <template>
-  <Teleport v-if="open" :to="trigger.parentElement!">
+  <Teleport v-if="open" :to="table ?? page ?? 'body'">
     <div
       ref="panel"
-      popover="auto"
       :role="copy ? 'dialog' : 'tooltip'"
       :aria-label="copy ? text : undefined"
-      class="fixed inset-auto m-0 w-max max-w-full [justify-self:anchor-center] overflow-visible bg-transparent py-1 text-slate-950 dark:text-slate-100"
-      @beforetoggle="onBeforeToggle"
+      :class="table ? 'z-4' : page ? 'z-50' : 'z-80'"
+      class="fixed inset-auto w-max max-w-full [justify-self:anchor-center] py-1 text-slate-950 [position-anchor:--tooltip] dark:text-slate-100"
       @pointerleave="onPointerLeave"
       @focusout="onFocusOut"
-      @keydown.esc.stop.prevent="dismiss">
+      @keydown.tab="leavePanel">
       <div
         class="flex max-w-72 items-center gap-1 rounded-md bg-sky-200 px-2.5 py-1.5 font-sans text-xs font-normal shadow-sm dark:bg-sky-800">
         <span class="min-w-0 wrap-anywhere whitespace-normal">
@@ -26,8 +25,8 @@
 </template>
 
 <script lang="ts">
-export const supportsPopover = 'showPopover' in HTMLElement.prototype
 const supportsAnchorPosition = CSS.supports('position-area: top')
+let closeActive: (() => void) | undefined
 </script>
 
 <script setup lang="ts">
@@ -43,6 +42,8 @@ const { target, text, copy } = defineProps<{
 const emit = defineEmits<{ toggle: [open: boolean] }>()
 const panel = useTemplateRef('panel')
 const trigger = computed(() => target.closest<HTMLElement>('a[href], button') ?? target)
+const table = computed(() => target.closest('[data-table-list]'))
+const page = computed(() => target.closest('#page'))
 const open = ref(false)
 let hoverTimer: number | undefined
 let hovering = false
@@ -50,16 +51,21 @@ let hovering = false
 const hide = () => {
   clearTimeout(hoverTimer)
   open.value = false
+  if (closeActive === hide) {
+    closeActive = undefined
+  }
 }
 
 const show = () => {
   clearTimeout(hoverTimer)
+  if (closeActive !== hide) {
+    closeActive?.()
+    closeActive = hide
+  }
   open.value = true
 }
 
 const onClick = (event: PointerEvent) => {
-  // Keep the native popover toggle from closing a hovered tooltip.
-  event.preventDefault()
   if (event.pointerType !== 'mouse') {
     show()
   }
@@ -102,31 +108,42 @@ const onFocusOut = (event: FocusEvent) => {
     hide()
   }
 }
-const dismiss = () => {
-  trigger.value.focus({ preventScroll: true })
-  hide()
-}
-
-const onBeforeToggle = (event: ToggleEvent) => {
-  if (event.newState === 'closed') {
+const onOutsideClick = (event: MouseEvent) => {
+  if (!inside(trigger.value, event.target)) {
     hide()
   }
 }
 
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') {
+    if (panel.value?.contains(document.activeElement)) {
+      trigger.value.focus({ preventScroll: true })
+    }
+    hide()
+    event.preventDefault()
+  } else if (event.key === 'Tab' && !event.shiftKey && event.target === trigger.value && copy) {
+    event.preventDefault()
+    panel.value?.querySelector('button')?.focus({ preventScroll: true })
+  }
+}
+
+// Resume the page's tab order at the trigger after visiting the teleported copy button.
+const leavePanel = (event: KeyboardEvent) => {
+  if (event.shiftKey) {
+    event.preventDefault()
+  }
+  trigger.value.focus({ preventScroll: true })
+}
+
 const showAt = (popup: HTMLElement, anchor: HTMLElement) => {
-  // Browsers that ignore the source option cannot use the implicit CSS anchor.
-  let acceptsSource = false
-  popup.showPopover({
-    get source() {
-      acceptsSource = true
-      return anchor
-    },
-  })
   const initial = anchor.getBoundingClientRect()
-  const above = initial.top >= popup.offsetHeight
-  if (supportsAnchorPosition && acceptsSource) {
+  const header = table.value?.querySelector('[data-table-header]') ?? page.value?.querySelector('header')
+  const headerBottom = header?.getBoundingClientRect().bottom ?? 0
+  const above = initial.top - headerBottom >= popup.offsetHeight
+  if (supportsAnchorPosition) {
+    anchor.style.anchorName = '--tooltip'
     popup.style.positionArea = above ? 'top' : 'bottom'
-    return
+    return () => anchor.style.removeProperty('anchor-name')
   }
 
   const centered = initial.left + (initial.width - popup.offsetWidth) / 2
@@ -150,17 +167,14 @@ watch(
       return
     }
 
-    const button = target instanceof HTMLButtonElement ? target : undefined
-    if (button) {
-      button.popoverTargetElement = popup
-    }
     const stopPositioning = showAt(popup, target)
+    document.addEventListener('click', onOutsideClick, true)
+    document.addEventListener('keydown', onKeydown, true)
     emit('toggle', true)
     onCleanup(() => {
-      stopPositioning?.()
-      if (button) {
-        button.popoverTargetElement = null
-      }
+      stopPositioning()
+      document.removeEventListener('click', onOutsideClick, true)
+      document.removeEventListener('keydown', onKeydown, true)
       emit('toggle', false)
     })
   },
@@ -168,9 +182,6 @@ watch(
 )
 
 watchPostEffect((onCleanup) => {
-  if (!supportsPopover) {
-    return
-  }
   const controller = new AbortController()
   const options = { signal: controller.signal }
   target.addEventListener('pointerenter', onHover, options)

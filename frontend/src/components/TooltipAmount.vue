@@ -1,5 +1,5 @@
 <template>
-  <template v-if="supportsPopover && value !== null">
+  <template v-if="value !== null">
     <button
       ref="trigger"
       type="button"
@@ -23,7 +23,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import type { Currency } from '@/i18n/currency'
 import { formatAmountParts, formatFiatTooltipParts, formatShortAmount } from '@/utils/formatter'
 
-import VTooltip, { supportsPopover } from '@/components/VTooltip.vue'
+import VTooltip from '@/components/VTooltip.vue'
 
 const {
   value,
