@@ -2,8 +2,8 @@
   <PageLink
     v-if="bech32"
     :to="{ name: 'drep', params: { id: bech32 } }"
-    class="flex w-max max-w-52 items-center gap-2.5 font-sans md:max-w-60">
-    <VImg :src="getDRepImage(bech32)" alt="" class="size-10 rounded-md [&>svg]:size-full" />
+    class="flex w-max max-w-52 items-start gap-2.5 font-sans md:max-w-60">
+    <VImg :src="getDRepImage(bech32)" alt="" class="my-0.5 size-10 rounded-md [&>svg]:size-full" />
     <TextTruncate
       :text="label"
       :tail-length="label === bech32 ? 6 : 0"
