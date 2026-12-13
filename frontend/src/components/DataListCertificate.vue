@@ -1,15 +1,18 @@
 <template>
-  <div class="flex w-max gap-2">
+  <div class="flex w-max gap-2.5">
     <component
-      :is="icons[type].icon"
-      v-if="!hideIcon"
+      :is="type === 'registration' ? LockedIcon : UnlockedIcon"
+      v-if="detailsOnly"
       aria-hidden="true"
       class="size-10 shrink-0 stroke-[0.5] p-0.5"
-      :class="icons[type].color" />
+      :class="type === 'registration' ? 'text-up-600 dark:text-up-400' : 'text-down-600 dark:text-down-400'" />
     <div class="text-sm leading-5">
-      <div>{{ t(type) }}</div>
-      <div v-if="type !== 'update'" class="flex items-baseline gap-1.5 whitespace-nowrap">
-        <span class="text-xs opacity-70">{{ t(type === 'registration' ? 'deposit' : 'refund') }}</span>
+      <div>{{ t(detailsOnly ? amountLabel : type) }}</div>
+      <div
+        v-if="type !== 'update'"
+        class="flex items-baseline gap-1.5 whitespace-nowrap"
+        :class="{ 'mt-1': detailsOnly }">
+        <span v-if="!detailsOnly" class="text-xs opacity-70">{{ t(amountLabel) }}</span>
         <div class="font-alt text-lime-700 dark:text-lime-400">
           <TooltipAmount :value="displayAmount" />
         </div>
@@ -22,22 +25,21 @@
 import { computed } from 'vue'
 
 import LockedIcon from '@/assets/icons/locked.svg?component'
-import SettingsIcon from '@/assets/icons/settings.svg?component'
 import UnlockedIcon from '@/assets/icons/unlocked.svg?component'
 
 import { t } from '@/i18n'
 
 import TooltipAmount from '@/components/TooltipAmount.vue'
 
-const icons = {
-  registration: { icon: LockedIcon, color: 'text-up-600 dark:text-up-400' },
-  deregistration: { icon: UnlockedIcon, color: 'text-down-600 dark:text-down-400' },
-  update: { icon: SettingsIcon, color: 'text-yellow-600 dark:text-yellow-400' },
-}
-const { type, amount = null } = defineProps<{
+const {
+  type,
+  amount = null,
+  detailsOnly,
+} = defineProps<{
   type: 'registration' | 'deregistration' | 'update'
   amount?: string | null
-  hideIcon?: boolean
+  detailsOnly?: boolean
 }>()
+const amountLabel = computed(() => (type === 'registration' ? 'deposit' : 'refund'))
 const displayAmount = computed(() => (type === 'deregistration' && amount?.startsWith('-') ? amount.slice(1) : amount))
 </script>

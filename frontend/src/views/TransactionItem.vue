@@ -297,18 +297,21 @@
               ><DataListHolder :bech32="row.stake_bech32" :base16="row.stake_base16"
             /></template>
             <template #certificate="{ row }">
+              {{ t(stakeKeyCertificates[row.kind]) }}
+              <div v-if="row.kind === 'pool'" class="mt-1 text-lime-700 dark:text-lime-400">
+                <TooltipAmount :value="row.amount" />
+              </div>
+            </template>
+            <template #details="{ row }">
               <DataListDelegation
                 v-if="row.kind === 'pool'"
-                :delegation="{
-                  type: 'pool',
-                  amount: row.amount,
-                  to: {
+                :to="{
                     hash: row.to_pool_hash,
                     bech32: row.to_pool_bech32,
                     name: row.to_pool_name,
                     ticker: row.to_pool_ticker,
-                  },
-                  from:
+                }"
+                :from="
                     row.from_pool_hash && row.from_pool_bech32
                       ? {
                           hash: row.from_pool_hash,
@@ -316,15 +319,14 @@
                           name: row.from_pool_name,
                           ticker: row.from_pool_ticker,
                         }
-                      : null,
-                }" />
-              <DataListDelegation
-                v-else-if="row.kind === 'drep'"
-                :delegation="{ type: 'drep', to: { bech32: row.bech32, name: row.given_name } }" />
+                    : null
+                " />
+              <DataListDRep v-else-if="row.kind === 'drep'" :bech32="row.bech32" :name="row.given_name" />
               <DataListCertificate
                 v-else
                 :type="row.kind === 'reg' ? 'registration' : 'deregistration'"
-                :amount="row.deposit_amount" />
+                :amount="row.deposit_amount"
+                details-only />
             </template>
             <template #effective_date="{ row }">
               <DataListTime
@@ -351,8 +353,7 @@
             <template #certificate="{ row }">
               <DataListCertificate
                 :type="'retiring_time' in row ? 'deregistration' : depositType(row.deposit_amount)"
-                :amount="row.deposit_amount"
-                hide-icon />
+                :amount="row.deposit_amount" />
             </template>
             <template #effective_date="{ row }">
               <DataListTime
@@ -614,6 +615,12 @@ const data = computed(() => state.data)
 const summary = computed(() => data.value && getTransactionSummary(data.value))
 const directions = ['previous', 'next'] as const
 const tokenFields = ['policy', 'fingerprint'] as const
+const stakeKeyCertificates = {
+  pool: 'pool.delegation',
+  drep: 'drep.delegation',
+  reg: 'registration',
+  dereg: 'deregistration',
+} as const
 const assuranceColors = {
   high: 'bg-up-500/50 dark:bg-up-700',
   medium: 'bg-yellow-500/50 dark:bg-yellow-700',
@@ -639,7 +646,7 @@ const columnIds = {
   withdrawals: ['index', 'account', 'amount'],
   outputs: ['index', 'address', 'account', 'amount', 'tokens', 'datum'],
   tokens: ['token', 'quantity', 'policy', 'fingerprint'],
-  stake_keys: ['index', 'account', 'certificate', 'effective_date'],
+  stake_keys: ['index', 'account', 'certificate', 'details', 'effective_date'],
   pools: ['index', 'pool', 'certificate', 'effective_date', 'fees', 'reward_address', 'pledge', 'relays', 'meta'],
   dreps: ['index', 'drep', 'certificate', 'meta'],
   committee: ['index', 'member', 'certificate', 'key', 'meta'],
@@ -655,7 +662,7 @@ const table = <T extends TableTab>(id: T) => ({
   rows: rowsFor(id),
   cols: columnIds[id].map((field) => ({
     id: field,
-    name: `table_cols.transaction.${id}.${field}` as I18nKey,
+    name: field === 'details' ? 'details' : (`table_cols.transaction.${id}.${field}` as I18nKey),
     sort: Object.hasOwn(transactionTabSortKeys[id], field),
   })),
   uniqueKey: (row: TransactionRows[T][number]) =>

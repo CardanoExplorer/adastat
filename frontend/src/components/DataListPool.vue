@@ -2,8 +2,13 @@
   <PageLink
     v-if="pool"
     :to="{ name: 'pool', params: { id: pool.hash } }"
+    :class="{ 'max-sm:w-full max-sm:gap-1.5 max-sm:text-s': compact }"
     class="flex w-max max-w-52 gap-2.5 font-sans md:max-w-60">
-    <VImg :src="`/images/pools/${pool.bech32}.webp`" alt="" class="my-0.5 size-10 rounded-md" />
+    <VImg
+      :src="`/images/pools/${pool.bech32}.webp`"
+      alt=""
+      :class="{ 'max-sm:size-6': compact }"
+      class="my-0.5 size-10 rounded-md" />
     <div class="min-w-0 font-medium">
       <TextTruncate
         :text="pool.name"
@@ -31,11 +36,12 @@ import IOGLogoIcon from '@/assets/images/iog.svg?component'
 import TextTruncate from '@/components/TextTruncate.vue'
 import VImg from '@/components/VImg.vue'
 
-const { hash, bech32, name, ticker } = defineProps<{
+const { hash, bech32, name, ticker, compact } = defineProps<{
   hash: string | null
   bech32: string | null
   name: string | null
   ticker: string | null
+  compact?: boolean
 }>()
 const pool = computed(() =>
   hash && bech32 ? { hash, bech32, name: name?.trim() || bech32, ticker: ticker?.trim() } : null
