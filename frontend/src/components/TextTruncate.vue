@@ -1,12 +1,10 @@
 <template>
-  <component
-    :is="isButton ? 'button' : 'span'"
-    ref="viewport"
-    :type="isButton ? 'button' : undefined"
-    :aria-haspopup="isButton && copy ? 'dialog' : undefined"
-    :aria-expanded="isButton && copy ? tooltipOpen : undefined"
+  <VTooltip
+    :as="isButton ? 'button' : 'span'"
+    :text="tooltip"
+    :title="tooltip"
+    :copy="copy"
     :class="{ 'text-start select-text': isButton }"
-    :title="truncated && !tooltipOpen ? text : undefined"
     class="inline-grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] justify-end overflow-x-clip align-top whitespace-nowrap">
     <span
       ref="measure"
@@ -32,13 +30,7 @@
       :data-tail="tail"
       :class="highlight"
       class="col-start-2 row-start-1 before:content-[attr(data-tail)]" />
-    <VTooltip
-      v-if="truncated && viewport"
-      :target="viewport"
-      :text="text"
-      :copy="copy"
-      @toggle="tooltipOpen = $event" />
-  </component>
+  </VTooltip>
 </template>
 
 <script setup lang="ts">
@@ -57,11 +49,11 @@ const {
   copy?: string
   highlight?: string
 }>()
-const viewport = useTemplateRef<HTMLElement>('viewport'),
-  measure = useTemplateRef('measure')
+const measure = useTemplateRef('measure')
+const insideControl = ref(false)
 const truncated = ref(false)
-const tooltipOpen = ref(false)
-const isButton = computed(() => truncated.value && !viewport.value?.parentElement?.closest('a[href], button'))
+const tooltip = computed(() => (truncated.value ? text : undefined))
+const isButton = computed(() => truncated.value && !insideControl.value)
 // Measure the same styled runs that are displayed, including any change in font weight.
 const parts = computed(() => {
   if (!highlight || tailLength <= 0) {
@@ -81,7 +73,9 @@ const tail = computed(() =>
 )
 
 watchPostEffect((onCleanup) => {
-  const container = viewport.value!
+  const content = measure.value!
+  const container = content.parentElement!
+  insideControl.value = !!container.parentElement?.closest('a[href], button')
   let availableWidth = 0,
     textWidth = 0
   const observer = new ResizeObserver((entries) => {
@@ -95,7 +89,7 @@ watchPostEffect((onCleanup) => {
     truncated.value = textWidth > availableWidth
   })
   observer.observe(container)
-  observer.observe(measure.value!)
+  observer.observe(content)
   onCleanup(() => observer.disconnect())
 })
 </script>

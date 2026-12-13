@@ -1,27 +1,36 @@
 <template>
-  <Teleport v-if="open" :to="table ?? page ?? 'body'">
-    <div
-      ref="panel"
-      :role="copy ? 'dialog' : 'tooltip'"
-      :aria-label="copy ? text : undefined"
-      :class="table ? 'z-4' : page ? 'z-50' : 'z-80'"
-      class="fixed inset-auto w-max max-w-full [justify-self:anchor-center] py-1 text-slate-950 [position-anchor:--tooltip] dark:text-slate-100"
-      @pointerleave="onPointerLeave"
-      @focusout="onFocusOut"
-      @keydown.tab="leavePanel">
+  <component
+    :is="as"
+    ref="target"
+    :type="as === 'button' ? 'button' : undefined"
+    :title="open ? undefined : title"
+    :aria-haspopup="hasDialog ? 'dialog' : undefined"
+    :aria-expanded="hasDialog ? open : undefined">
+    <slot />
+    <Teleport v-if="open" :to="table ?? page ?? 'body'">
       <div
-        class="flex max-w-72 items-center gap-1 rounded-md bg-sky-200 px-2.5 py-1.5 font-sans text-xs font-normal shadow-sm dark:bg-sky-800">
-        <span class="min-w-0 wrap-anywhere whitespace-normal">
-          <slot>{{ text }}</slot>
-        </span>
-        <CopyToClipboard
-          v-if="copy"
-          :text="copy"
-          :aria-description="copy"
-          class="size-6 p-1 text-blue-600 dark:text-cyan-300" />
+        ref="panel"
+        :role="copy ? 'dialog' : 'tooltip'"
+        :aria-label="copy && text ? text : undefined"
+        :class="table ? 'z-4' : page ? 'z-50' : 'z-80'"
+        class="fixed inset-auto w-max max-w-full [justify-self:anchor-center] py-1 text-slate-950 [position-anchor:--tooltip] dark:text-slate-100"
+        @pointerleave="onPointerLeave"
+        @focusout="onFocusOut"
+        @keydown.tab="leavePanel">
+        <div
+          class="flex max-w-72 items-center gap-1 rounded-md bg-sky-200 px-2.5 py-1.5 font-sans text-xs font-normal shadow-sm dark:bg-sky-800">
+          <span class="min-w-0 wrap-anywhere whitespace-normal">
+            <slot name="content">{{ text }}</slot>
+          </span>
+          <CopyToClipboard
+            v-if="copy"
+            :text="copy"
+            :aria-description="copy"
+            class="size-6 p-1 text-blue-600 dark:text-cyan-300" />
+        </div>
       </div>
-    </div>
-  </Teleport>
+    </Teleport>
+  </component>
 </template>
 
 <script lang="ts">
@@ -30,20 +39,24 @@ let closeActive: (() => void) | undefined
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch, watchPostEffect } from 'vue'
+import { computed, ref, useSlots, useTemplateRef, watch, watchPostEffect } from 'vue'
 
 import CopyToClipboard from '@/components/CopyToClipboard.vue'
 
-const { target, text, copy } = defineProps<{
-  target: HTMLElement
-  text: string
-  copy?: string
+const { as, text, copy, title } = defineProps<{
+  as: keyof HTMLElementTagNameMap
+  text?: string | null
+  copy?: string | null
+  title?: string
 }>()
-const emit = defineEmits<{ toggle: [open: boolean] }>()
+const slots = useSlots()
+const enabled = computed(() => !!text || !!slots.content)
+const hasDialog = computed(() => as === 'button' && !!copy)
+const target = useTemplateRef<HTMLElement>('target')
 const panel = useTemplateRef('panel')
-const trigger = computed(() => target.closest<HTMLElement>('a[href], button') ?? target)
-const table = computed(() => target.closest('[data-table-list]'))
-const page = computed(() => target.closest('#page'))
+const trigger = computed(() => target.value!.closest<HTMLElement>('a[href], button') ?? target.value!)
+const table = computed(() => target.value!.closest('[data-table-list]'))
+const page = computed(() => target.value!.closest('#page'))
 const open = ref(false)
 let hoverTimer: number | undefined
 let hovering = false
@@ -85,7 +98,7 @@ const onPointerLeave = (event: PointerEvent) => {
   clearTimeout(hoverTimer)
   if (
     event.pointerType !== 'touch' &&
-    !inside(target, event.relatedTarget) &&
+    !inside(target.value!, event.relatedTarget) &&
     !trigger.value.matches(':focus-visible') &&
     !panel.value?.querySelector(':focus-visible')
   ) {
@@ -104,7 +117,7 @@ const onFocus = () => {
   }
 }
 const onFocusOut = (event: FocusEvent) => {
-  if (!inside(trigger.value, event.relatedTarget)) {
+  if (target.value && !inside(trigger.value, event.relatedTarget)) {
     hide()
   }
 }
@@ -167,26 +180,28 @@ watch(
       return
     }
 
-    const stopPositioning = showAt(popup, target)
+    const stopPositioning = showAt(popup, target.value!)
     document.addEventListener('click', onOutsideClick, true)
     document.addEventListener('keydown', onKeydown, true)
-    emit('toggle', true)
     onCleanup(() => {
       stopPositioning()
       document.removeEventListener('click', onOutsideClick, true)
       document.removeEventListener('keydown', onKeydown, true)
-      emit('toggle', false)
     })
   },
   { flush: 'post' }
 )
 
 watchPostEffect((onCleanup) => {
+  if (!enabled.value) {
+    return
+  }
+  const element = target.value!
   const controller = new AbortController()
   const options = { signal: controller.signal }
-  target.addEventListener('pointerenter', onHover, options)
-  target.addEventListener('pointermove', onHover, options)
-  target.addEventListener('pointerleave', onPointerLeave, options)
+  element.addEventListener('pointerenter', onHover, options)
+  element.addEventListener('pointermove', onHover, options)
+  element.addEventListener('pointerleave', onPointerLeave, options)
   if (trigger.value instanceof HTMLAnchorElement) {
     trigger.value.addEventListener('pointerdown', onPointerDown, options)
     trigger.value.addEventListener('click', hide, options)

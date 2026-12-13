@@ -9,22 +9,20 @@
       ]">
       <slot>{{ t(choice) }}</slot>
     </span>
-    <template v-if="reason">
-      <button
-        ref="warning"
-        type="button"
-        :aria-label="reason"
-        class="ml-1 inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded text-orange-600 dark:text-orange-400">
-        <WarningIcon aria-hidden="true" class="size-4 stroke-[1.5]" />
-      </button>
-      <VTooltip v-if="warning" :target="warning" :text="reason" />
-    </template>
+    <VTooltip
+      v-if="reason"
+      as="button"
+      :text="reason"
+      :aria-label="reason"
+      class="ml-1 inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded text-orange-600 dark:text-orange-400">
+      <WarningIcon aria-hidden="true" class="size-4 stroke-[1.5]" />
+    </VTooltip>
     <VoteDetailsButton v-if="details?.json" v-bind="details" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 
 import WarningIcon from '@/assets/icons/warning.svg?component'
 
@@ -58,5 +56,4 @@ const reason = computed(() => {
   }
   return invalidation ? t(`vote.invalid.${invalidation.reason}`) : undefined
 })
-const warning = useTemplateRef('warning')
 </script>

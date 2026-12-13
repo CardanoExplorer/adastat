@@ -7,8 +7,7 @@
     </I18nT>
     <div class="text-xs leading-5">
       <PageLink v-if="to !== undefined" :to="to" class="font-medium text-sky-500 underline dark:text-cyan-400">
-        <time ref="linkedDate" :datetime="date.iso">{{ date.text }}</time>
-        <VTooltip v-if="copy && linkedDate" :target="linkedDate" :text="copy" :copy="copy" />
+        <VTooltip as="time" :datetime="date.iso" :text="copy" :copy="copy">{{ date.text }}</VTooltip>
       </PageLink>
       <time v-else :datetime="date.iso" :class="{ 'font-normal text-amber-700 dark:text-orange-300': !variant }">{{
         date.text
@@ -19,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 
 import type { PageLocation } from '@/router/navigation'
 import { formatDateTime, formatDuration } from '@/utils/formatter'
@@ -34,7 +33,6 @@ const { time, to, copy, variant } = defineProps<{
   copy?: string | null
   variant?: 'first' | 'last'
 }>()
-const linkedDate = useTemplateRef('linkedDate')
 const date = computed(() =>
   time != null ? { iso: new Date(time * 1000).toISOString(), text: formatDateTime(time) } : undefined
 )

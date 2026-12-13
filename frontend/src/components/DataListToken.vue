@@ -10,14 +10,14 @@
         class="size-full rounded [&>svg]:size-full"
         :class="{ 'opacity-50': token.genuine === false }" />
       <div v-if="scamDescription" class="absolute inset-0 flex items-center justify-center">
-        <small
-          ref="warning"
+        <VTooltip
+          as="small"
+          :text="scamDescription"
           aria-hidden="true"
           class="-rotate-4 rounded-xs bg-red-600 px-0.5 text-3xs/2.5 font-medium text-white">
           SCAM
-        </small>
+        </VTooltip>
         <span class="sr-only">{{ t('scam.likely') }}</span>
-        <VTooltip v-if="warning" :target="warning" :text="scamDescription" />
       </div>
     </div>
     <div class="min-w-0">
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 
 import { t } from '@/i18n'
 import type { TokenInfo } from '@/utils/tokens'
@@ -44,5 +44,4 @@ import VTooltip from '@/components/VTooltip.vue'
 const { token } = defineProps<{ token: TokenInfo }>()
 const name = computed(() => token.name?.trim() || token.asset_name?.trim())
 const scamDescription = computed(() => (token.genuine === false ? t('scam.desc') : undefined))
-const warning = useTemplateRef('warning')
 </script>

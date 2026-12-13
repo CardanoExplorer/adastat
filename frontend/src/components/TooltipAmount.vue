@@ -1,24 +1,22 @@
 <template>
-  <template v-if="value !== null">
-    <button
-      ref="trigger"
-      type="button"
-      :aria-haspopup="copy ? 'dialog' : undefined"
-      :aria-expanded="copy ? expanded : undefined"
-      :aria-description="copy ? undefined : tooltip.text"
-      class="underline decoration-current/20 decoration-dotted underline-offset-4 dark:decoration-current/30">
-      {{ formatShortAmount(value, fractionDigits, currency) }}
-    </button>
-    <VTooltip v-if="trigger" :target="trigger" :text="tooltip.text" :copy="copy" @toggle="expanded = $event">
+  <VTooltip
+    v-if="value !== null"
+    as="button"
+    :text="tooltip.text"
+    :copy="copy"
+    :aria-description="copy ? undefined : tooltip.text"
+    class="underline decoration-current/20 decoration-dotted underline-offset-4 dark:decoration-current/30">
+    {{ formatShortAmount(value, fractionDigits, currency) }}
+    <template #content>
       {{ tooltip.beforeFraction }}<small v-if="tooltip.fraction" class="font-light">{{ tooltip.fraction }}</small
       >{{ tooltip.suffix }}
-    </VTooltip>
-  </template>
+    </template>
+  </VTooltip>
   <template v-else>{{ amount.text }}</template>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 
 import type { Currency } from '@/i18n/currency'
 import { formatAmountParts, formatFiatTooltipParts, formatShortAmount } from '@/utils/formatter'
@@ -45,6 +43,4 @@ const copy = computed(() => {
   }
   return undefined
 })
-const trigger = useTemplateRef('trigger')
-const expanded = ref(false)
 </script>
