@@ -297,10 +297,17 @@
               ><DataListHolder :bech32="row.stake_bech32" :base16="row.stake_base16"
             /></template>
             <template #certificate="{ row }">
-              {{ t(stakeKeyCertificates[row.kind]) }}
-              <div v-if="row.kind === 'pool'" class="mt-1 text-lime-700 dark:text-lime-400">
+              <template v-if="row.kind === 'pool'">
+                {{ t('pool.delegation') }}
+                <div class="mt-1 text-lime-700 dark:text-lime-400">
                 <TooltipAmount :value="row.amount" />
               </div>
+              </template>
+              <template v-else-if="row.kind === 'drep'">{{ t('drep.delegation') }}</template>
+              <DataListCertificate
+                v-else
+                :type="row.kind === 'reg' ? 'registration' : 'deregistration'"
+                :amount="row.deposit_amount" />
             </template>
             <template #details="{ row }">
               <DataListDelegation
@@ -322,11 +329,6 @@
                     : null
                 " />
               <DataListDRep v-else-if="row.kind === 'drep'" :bech32="row.bech32" :name="row.given_name" />
-              <DataListCertificate
-                v-else
-                :type="row.kind === 'reg' ? 'registration' : 'deregistration'"
-                :amount="row.deposit_amount"
-                details-only />
             </template>
             <template #effective_date="{ row }">
               <DataListTime
@@ -615,12 +617,6 @@ const data = computed(() => state.data)
 const summary = computed(() => data.value && getTransactionSummary(data.value))
 const directions = ['previous', 'next'] as const
 const tokenFields = ['policy', 'fingerprint'] as const
-const stakeKeyCertificates = {
-  pool: 'pool.delegation',
-  drep: 'drep.delegation',
-  reg: 'registration',
-  dereg: 'deregistration',
-} as const
 const assuranceColors = {
   high: 'bg-up-500/50 dark:bg-up-700',
   medium: 'bg-yellow-500/50 dark:bg-yellow-700',
