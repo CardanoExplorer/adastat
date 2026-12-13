@@ -10,7 +10,9 @@
       :class="{ 'text-sky-500 underline dark:text-cyan-400': href }">
       {{ url }}
     </component>
-    <div v-if="hash" class="w-40 max-w-[30vw] truncate text-xs font-light" :title="hash">{{ hash }}</div>
+    <div v-if="hash" class="w-40 max-w-[30vw] text-xs font-light">
+      <TextTruncate :text="hash" :copy="hash" />
+    </div>
   </template>
   <template v-else>–</template>
 </template>
@@ -19,6 +21,8 @@
 import { computed } from 'vue'
 
 import { resolveMetadataUrl } from '@/utils/url'
+
+import TextTruncate from '@/components/TextTruncate.vue'
 
 const { url, hash } = defineProps<{ url: string | null; hash: string | null }>()
 const href = computed(() => resolveMetadataUrl(url))
