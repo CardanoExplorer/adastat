@@ -1,6 +1,7 @@
 <template>
   <PageLink
     :to="{ name: 'token', params: { id: token.fingerprint } }"
+    :aria-description="scamDescription"
     class="flex w-max max-w-52 gap-2.5 font-sans md:max-w-60">
     <div class="relative mt-0.5 size-10 shrink-0">
       <VImg
@@ -8,14 +9,15 @@
         alt=""
         class="size-full rounded [&>svg]:size-full"
         :class="{ 'opacity-50': token.genuine === false }" />
-      <div
-        v-if="token.genuine === false"
-        :title="t('scam.desc')"
-        class="absolute inset-0 flex items-center justify-center">
+      <div v-if="scamDescription" class="absolute inset-0 flex items-center justify-center">
         <small
-          class="-rotate-4 rounded-xs bg-red-600 px-0.5 text-center text-[0.625rem]/2.5 font-medium wrap-anywhere text-white"
-          >{{ t('scam.likely') }}</small
-        >
+          ref="warning"
+          aria-hidden="true"
+          class="-rotate-4 rounded-xs bg-red-600 px-0.5 text-3xs/2.5 font-medium text-white">
+          SCAM
+        </small>
+        <span class="sr-only">{{ t('scam.likely') }}</span>
+        <VTooltip v-if="warning" :target="warning" :text="scamDescription" />
       </div>
     </div>
     <div class="min-w-0">
@@ -30,14 +32,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
 import { t } from '@/i18n'
 import type { TokenInfo } from '@/utils/tokens'
 
 import TextTruncate from '@/components/TextTruncate.vue'
 import VImg from '@/components/VImg.vue'
+import VTooltip from '@/components/VTooltip.vue'
 
 const { token } = defineProps<{ token: TokenInfo }>()
 const name = computed(() => token.name?.trim() || token.asset_name?.trim())
+const scamDescription = computed(() => (token.genuine === false ? t('scam.desc') : undefined))
+const warning = useTemplateRef('warning')
 </script>
