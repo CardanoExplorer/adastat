@@ -34,7 +34,11 @@
             :y="(i - (figure.lines.length - 1) / 2) * (figure.lines.length === 3 ? 14 : 17)"
             dy="0.35em"
             class="fill-current"
-            :class="[line.color, line.small ? 'text-[0.625rem]' : 'text-s']">
+            :class="[
+              line.color,
+              line.label || line.recipients ? 'text-3xs' : 'text-s',
+              { 'text-slate-950 dark:text-gray-100': line.label },
+            ]">
             <tspan>{{ line.recipients ? '🐚 ' : '' }}{{ line.text }}</tspan>
             <tspan v-if="line.second" dx="4" :class="line.second.color" class="fill-current">
               {{ line.second.text }}
@@ -57,7 +61,7 @@ import { getTransactionSummary, type TransactionItemData } from '@/utils/transac
 type Line = {
   text: string
   color?: string
-  small?: boolean
+  label?: boolean
   recipients?: boolean
   second?: { text: string; color: string }
 }
@@ -74,7 +78,6 @@ const diagram = useTemplateRef('diagram')
 const gradient = useId()
 const up = 'text-up-600 dark:text-up-400'
 const down = 'text-down-600 dark:text-down-400'
-const neutral = 'text-slate-950 dark:text-gray-100'
 
 const figures = computed(() => {
   const { summary, metadataSize, datums, withdrawalSum, minted, burned, deposits, refunds } =
@@ -84,17 +87,14 @@ const figures = computed(() => {
     items.push({
       kind: 'fee',
       color: 'text-orange-600 dark:text-orange-400',
-      lines: [{ text: formatShortAmount(data.fee) }, { text: t('fee'), small: true }],
+      lines: [{ text: formatShortAmount(data.fee) }, { text: t('fee'), label: true }],
     })
   }
   if (data.certificate) {
     items.push({
       kind: 'certificates',
       color: 'text-lime-700 dark:text-lime-400',
-      lines: [
-        { text: formatNumber(data.certificate), color: neutral },
-        { text: t('certificates'), small: true },
-      ],
+      lines: [{ text: formatNumber(data.certificate) }, { text: t('certificates'), label: true }],
     })
   }
   if (data.metadata.rows.length) {
@@ -102,7 +102,7 @@ const figures = computed(() => {
       kind: 'metadata',
       color: 'text-slate-600 dark:text-gray-400',
       dashes: '2 2',
-      lines: [{ text: formatBytes(metadataSize) }, { text: t('metadata'), small: true }],
+      lines: [{ text: formatBytes(metadataSize) }, { text: t('metadata'), label: true }],
     })
   }
   if (datums) {
@@ -110,39 +110,39 @@ const figures = computed(() => {
       kind: 'datum',
       color: 'text-violet-600 dark:text-violet-400',
       dashes: '2 2',
-      lines: [{ text: t('datum'), small: true }, { text: formatNumber(datums) }],
+      lines: [{ text: t('datum'), label: true }, { text: formatNumber(datums) }],
     })
   }
   if (data.withdrawals.rows.length) {
     items.push({
       kind: 'rewards',
       color: down,
-      lines: [{ text: formatShortAmount(-withdrawalSum) }, { text: t('rewards'), small: true }],
+      lines: [{ text: formatShortAmount(-withdrawalSum) }, { text: t('rewards'), label: true }],
     })
   }
   if (minted || burned) {
     const lines: Line[] = []
     if (minted) {
-      lines.push({ text: t('summary.mint'), color: up, small: true })
+      lines.push({ text: t('summary.mint'), label: true })
     }
     const burn = { text: formatNumber(-burned), color: down }
     lines.push(minted ? { text: '+' + formatNumber(minted), color: up, second: burned ? burn : undefined } : burn)
     if (burned) {
-      lines.push({ text: t('summary.burn'), color: down, small: true })
+      lines.push({ text: t('summary.burn'), label: true })
     }
     items.push({ kind: 'mint', color: minted ? up : down, lines, mixed: !!minted && !!burned })
   }
   if (deposits || refunds) {
     const lines: Line[] = []
     if (deposits) {
-      lines.push({ text: t('deposit'), color: down, small: true })
+      lines.push({ text: t('deposit'), label: true })
     }
     const refund = { text: '+' + formatShortAmount(refunds), color: up }
     lines.push(
       deposits ? { text: formatShortAmount(-deposits), color: down, second: refunds ? refund : undefined } : refund
     )
     if (refunds) {
-      lines.push({ text: t('refund'), color: up, small: true })
+      lines.push({ text: t('refund'), label: true })
     }
     items.push({ kind: 'deposit', color: deposits ? down : up, lines, mixed: !!deposits && !!refunds })
   }
@@ -152,9 +152,9 @@ const figures = computed(() => {
     .filter(({ amount, tokens }) => amount > 0n || tokens.length)
   const addRecipient = (amount: bigint, tokens: number, adaCount?: number, tokenCount?: number) => {
     if (amount > 0n) {
-      const lines: Line[] = [{ text: formatShortAmount(amount), color: neutral }]
+      const lines: Line[] = [{ text: formatShortAmount(amount) }]
       if (adaCount) {
-        lines.unshift({ text: formatNumber(adaCount), small: true, recipients: true })
+        lines.unshift({ text: formatNumber(adaCount), recipients: true })
       }
       items.push({
         kind: adaCount ? 'groupedAda' : 'ada',
@@ -165,11 +165,11 @@ const figures = computed(() => {
     }
     if (tokens) {
       const lines: Line[] = [
-        { text: formatNumber(tokens), color: neutral },
-        { text: t(tokens === 1 ? 'token' : 'tokens'), small: true },
+        { text: formatNumber(tokens) },
+        { text: t(tokens === 1 ? 'token' : 'tokens'), label: true },
       ]
       if (tokenCount) {
-        lines.unshift({ text: formatNumber(tokenCount), small: true, recipients: true })
+        lines.unshift({ text: formatNumber(tokenCount), recipients: true })
       }
       items.push({
         kind: tokenCount ? 'groupedTokens' : 'tokens',

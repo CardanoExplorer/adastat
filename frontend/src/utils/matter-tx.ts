@@ -39,10 +39,8 @@ const createBody = ({ kind }: TxFigure, label: SVGGElement) => {
   switch (kind) {
     case 'fee':
       return Bodies.circle(0, 0, Math.max(width + 12, height + 10) / 2, options)
-    case 'certificates': {
-      const side = Math.max(width + 16, height + 4)
-      return Bodies.rectangle(0, 0, side, side, options)
-    }
+    case 'certificates':
+      return Bodies.rectangle(0, 0, width + 16, 44, options)
     case 'metadata':
       return Bodies.trapezoid(0, 0, width + 20, 47, 20 / (width + 20), options)
     case 'datum':
