@@ -15,7 +15,9 @@
     <template #amount="{ row }">
       <div :class="{ 'font-light italic opacity-70': isPending(row) }">
         {{ formatAda(row.amount) }}
-        <div v-if="isPending(row)" class="mt-1 text-xs leading-5">{{ t('pending') }}</div>
+        <div v-if="isPending(row)" class="mt-1">
+          <span class="text-xs">{{ t('pending') }}</span>
+        </div>
       </div>
     </template>
     <template #apr="{ row }">
@@ -28,14 +30,14 @@
           :alt="poolName(row)"
           class="my-0.5 size-10 shrink-0 rounded-md" />
         <div class="min-w-0">
-          <div class="mb-1 flex items-center gap-1">
+          <div class="mb-1 flex h-lh items-center gap-1">
             <span class="truncate font-medium" :title="poolName(row)">{{ poolName(row) }}</span>
             <CopyToClipboard
               :text="row.pool_bech32 ?? row.pool_hash"
               class="size-6 p-1 text-blue-500 dark:text-sky-400" />
           </div>
-          <div v-if="row.pool_ticker?.trim()" class="truncate text-xs uppercase" :title="row.pool_ticker.trim()">
-            {{ row.pool_ticker.trim() }}
+          <div v-if="row.pool_ticker?.trim()" class="truncate uppercase" :title="row.pool_ticker.trim()">
+            <span class="text-xs">{{ row.pool_ticker.trim() }}</span>
           </div>
         </div>
       </div>

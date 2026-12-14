@@ -387,10 +387,12 @@
                 <div v-if="row.owners.length" class="mt-1">
                   <button
                     type="button"
-                    class="text-xs underline decoration-dashed underline-offset-2"
+                    class="block underline decoration-dashed underline-offset-2"
                     :aria-expanded="expanded('owners' + row.index)"
                     @click="toggleExpandedRow(state, 'owners' + row.index)">
-                    {{ expanded('owners' + row.index) ? t('show.less') : t('n.owner', row.owners.length) }}
+                    <span class="text-xs">
+                      {{ expanded('owners' + row.index) ? t('show.less') : t('n.owner', row.owners.length) }}
+                    </span>
                   </button>
                   <template v-if="expanded('owners' + row.index)">
                     <DataListHolder
@@ -410,16 +412,19 @@
                   v-for="relay of expanded('relays' + row.index) || row.relays.length <= 2
                     ? row.relays
                     : row.relays.slice(0, 1)"
-                  :key="relay.relay + ':' + relay.port">
+                  :key="relay.relay + ':' + relay.port"
+                  class="not-first:mt-1">
                   {{ relay.relay }}<span v-if="relay.port !== null">:{{ relay.port }}</span>
                 </div>
                 <button
                   v-if="row.relays.length > 2"
                   type="button"
-                  class="mt-1 text-xs underline decoration-dashed underline-offset-2"
+                  class="mt-1 block underline decoration-dashed underline-offset-2"
                   :aria-expanded="expanded('relays' + row.index)"
                   @click="toggleExpandedRow(state, 'relays' + row.index)">
-                  {{ expanded('relays' + row.index) ? t('show.less') : t('more.n', { n: row.relays.length - 1 }) }}
+                  <span class="text-xs">
+                    {{ expanded('relays' + row.index) ? t('show.less') : t('more.n', { n: row.relays.length - 1 }) }}
+                  </span>
                 </button>
               </template>
               <template v-else>–</template>

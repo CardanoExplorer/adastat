@@ -5,7 +5,7 @@
         <span :class="relativeTime.color">{{ relativeTime.text }}</span>
       </template>
     </I18nT>
-    <div class="text-xs leading-5">
+    <div class="*:text-xs">
       <PageLink v-if="to !== undefined" :to="to" class="font-medium text-sky-500 underline dark:text-cyan-400">
         <VTooltip as="time" :datetime="date.iso" :text="copy" :copy="copy">{{ date.text }}</VTooltip>
       </PageLink>

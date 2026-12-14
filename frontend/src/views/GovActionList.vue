@@ -54,7 +54,7 @@
       </template>
       <template #type="{ row }">
         {{ t(`gov_action.type.${row.type}`) }}
-        <div v-if="row.withdrawal_amount" class="mt-1 text-s text-amber-700 dark:text-orange-300">
+        <div v-if="row.withdrawal_amount" class="mt-1 text-amber-700 dark:text-orange-300">
           <TooltipAmount :value="row.withdrawal_amount" />
         </div>
       </template>

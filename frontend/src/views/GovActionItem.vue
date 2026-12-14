@@ -45,32 +45,36 @@
             </div>
             <div
               v-if="row.name?.trim()"
-              class="mt-1 w-52 max-w-[30vw] truncate text-xs text-slate-500 dark:text-gray-400"
+              class="mt-1 w-52 max-w-[30vw] truncate text-slate-500 dark:text-gray-400"
               :title="row.bech32">
-              {{ row.bech32 }}
+              <span class="text-xs">{{ row.bech32 }}</span>
             </div>
-            <div v-if="row.ticker" class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ row.ticker }}</div>
+            <div v-if="row.ticker" class="mt-1 text-slate-500 dark:text-gray-400">
+              <span class="text-xs">{{ row.ticker }}</span>
+            </div>
           </template>
           <template #role="{ row }">{{
             t(row.role === 'spo' ? 'pool' : row.role === 'drep' ? 'drep' : 'cc_member')
           }}</template>
           <template #vote="{ row }">
-            <span
-              :class="[
-                row.vote === 'yes'
-                  ? 'text-up-600 dark:text-up-400'
-                  : row.vote === 'no'
-                    ? 'text-down-600 dark:text-down-400'
-                    : 'text-slate-500 dark:text-gray-400',
-                { 'line-through': row.invalidation },
-              ]">
-              {{ t(row.vote ?? 'not_voted') }}
-            </span>
-            <VoteDetailsButton :tx-hash="row.tx_hash" :tx-index="row.tx_index" :json="row.json" />
+            <div class="flex h-lh items-center">
+              <span
+                :class="[
+                  row.vote === 'yes'
+                    ? 'text-up-600 dark:text-up-400'
+                    : row.vote === 'no'
+                      ? 'text-down-600 dark:text-down-400'
+                      : 'text-slate-500 dark:text-gray-400',
+                  { 'line-through': row.invalidation },
+                ]">
+                {{ t(row.vote ?? 'not_voted') }}
+              </span>
+              <VoteDetailsButton :tx-hash="row.tx_hash" :tx-index="row.tx_index" :json="row.json" />
+            </div>
             <div
               v-if="row.invalidation"
-              class="mt-1 max-w-52 font-sans text-xs whitespace-normal text-amber-700 dark:text-orange-300">
-              {{ invalidationText(row.invalidation) }}
+              class="mt-1 max-w-52 font-sans whitespace-normal text-amber-700 dark:text-orange-300">
+              <span class="text-xs">{{ invalidationText(row.invalidation) }}</span>
             </div>
           </template>
           <template #voting_power="{ row }">{{
@@ -98,12 +102,13 @@
           :rows="state.data.withdrawal_recipients ?? []"
           :unique-key="(row) => row.base16">
           <template #recipient="{ row }">
-            <div class="grid w-48 max-w-[45vw] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 font-sans">
-              <PageLink
-                :to="{ name: 'account', params: { id: row.bech32 } }"
-                class="row-span-2 flex min-w-0 flex-col gap-1">
+            <div
+              class="grid w-48 max-w-[45vw] auto-rows-[1lh] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 font-sans">
+              <PageLink :to="{ name: 'account', params: { id: row.bech32 } }" class="row-span-2 min-w-0">
                 <TextTruncate :text="row.bech32" class="font-medium text-sky-500 underline dark:text-cyan-400" />
-                <TextTruncate :text="row.base16" class="text-xs text-slate-500 dark:text-gray-400" />
+                <div class="mt-1 text-slate-500 *:align-baseline *:text-xs dark:text-gray-400">
+                  <TextTruncate :text="row.base16" />
+                </div>
               </PageLink>
               <CopyToClipboard :text="row.bech32" class="size-6 p-1 text-blue-500 dark:text-sky-400" />
               <CopyToClipboard :text="row.base16" class="size-6 p-1 text-blue-500 dark:text-sky-400" />

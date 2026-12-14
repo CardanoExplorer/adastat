@@ -11,7 +11,7 @@
         class="absolute inset-y-0 right-full my-auto mr-2.5 size-9 motion-safe:transition-transform motion-safe:group-hover:scale-115" />
       <TextTruncate :text="bech32" :copy="bech32" class="font-medium text-sky-500 *:underline dark:text-cyan-400" />
     </PageLink>
-    <PageLink v-if="base16" :to="to" class="max-w-full text-xs font-light">
+    <PageLink v-if="base16" :to="to" class="max-w-full font-light *:align-baseline *:text-xs">
       <TextTruncate :text="base16" :copy="base16" />
     </PageLink>
   </div>

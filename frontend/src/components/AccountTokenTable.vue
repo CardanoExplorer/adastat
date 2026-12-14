@@ -14,20 +14,22 @@
           class="mt-0.5 size-10 shrink-0 rounded"
           :class="{ 'opacity-50': row.genuine === false }" />
         <div class="min-w-0">
-          <div class="mb-1 flex items-center gap-1">
+          <div class="mb-1 flex h-lh items-center gap-1">
             <span class="truncate font-medium" :title="tokenName(row)">{{ tokenName(row) }}</span>
             <CopyToClipboard :text="row.fingerprint" class="size-6 p-1 text-blue-500 dark:text-sky-400" />
           </div>
-          <div v-if="row.ticker" class="truncate text-xs" :title="row.ticker">{{ row.ticker }}</div>
-          <div v-if="row.genuine === false" class="mt-1 text-xs text-red-600 dark:text-red-400" :title="t('scam.desc')">
-            {{ t('scam.likely') }}
+          <div v-if="row.ticker" class="truncate" :title="row.ticker">
+            <span class="text-xs">{{ row.ticker }}</span>
+          </div>
+          <div v-if="row.genuine === false" class="mt-1 text-red-600 dark:text-red-400" :title="t('scam.desc')">
+            <span class="text-xs">{{ t('scam.likely') }}</span>
           </div>
         </div>
       </div>
     </template>
     <template #balance="{ row }">{{ formatAssetAmountParts(row.quantity, row.decimals, '').text }}</template>
     <template v-for="field of identifierFields" :key="field" #[field]="{ row }">
-      <div class="flex items-center gap-1">
+      <div class="flex h-lh items-center gap-1">
         <span class="w-40 max-w-[30vw] truncate" :title="row[field]">{{ row[field] }}</span>
         <CopyToClipboard :text="row[field]" class="size-6 p-1 text-blue-500 dark:text-sky-400" />
       </div>

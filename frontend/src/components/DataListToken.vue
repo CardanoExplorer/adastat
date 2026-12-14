@@ -26,7 +26,9 @@
         :tail-length="name ? 0 : 6"
         :copy="token.fingerprint"
         class="font-medium text-sky-500 *:underline dark:text-cyan-400" />
-      <div v-if="token.ticker" :title="token.ticker" class="mt-1.5 truncate text-xs">{{ token.ticker }}</div>
+      <div v-if="token.ticker" :title="token.ticker" class="mt-1 truncate">
+        <span class="text-xs">{{ token.ticker }}</span>
+      </div>
     </div>
   </PageLink>
 </template>

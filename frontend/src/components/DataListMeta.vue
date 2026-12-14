@@ -10,8 +10,9 @@
       :class="{ 'text-sky-500 underline dark:text-cyan-400': href }">
       {{ url }}
     </component>
-    <div v-if="hash" class="w-40 max-w-[30vw] text-xs font-light">
-      <TextTruncate :text="hash" :copy="hash" />
+    <div v-if="hash" class="relative w-40 max-w-[30vw] font-light *:align-baseline *:text-xs">
+      <!-- Keep the whole line tappable when the hash is truncated. -->
+      <TextTruncate :text="hash" :copy="hash" class="before:absolute before:inset-0" />
     </div>
   </template>
   <template v-else>–</template>

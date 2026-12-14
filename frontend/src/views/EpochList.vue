@@ -50,8 +50,8 @@
       @sort="changeSort(state, $event)">
       <template #no="{ row }">
         <PageLink :to="{ name: 'epoch', params: { id: row.no } }" class="block">
-          <div class="mb-1.5 font-medium text-sky-500 underline dark:text-cyan-400">{{ formatNumber(row.no) }}</div>
-          <div class="text-xs font-light">{{ t(`epoch.phase.${getEpochName(row.no)}`) }}</div>
+          <div class="mb-1 font-medium text-sky-500 underline dark:text-cyan-400">{{ formatNumber(row.no) }}</div>
+          <span class="text-xs font-light">{{ t(`epoch.phase.${getEpochName(row.no)}`) }}</span>
         </PageLink>
       </template>
       <template v-for="field of countFields" :key="field" #[field]="{ row }">
