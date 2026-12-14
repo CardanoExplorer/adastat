@@ -1,13 +1,17 @@
 <template>
-  <div v-if="tokens.length" class="text-3xs flex max-w-md flex-wrap items-baseline gap-1 leading-4">
+  <div
+    v-if="tokens.length"
+    class="flex max-w-md flex-wrap items-baseline gap-1 text-3xs leading-4"
+    :class="{ 'in-[td]:w-60 in-[td]:max-w-[60vw]': tokens.length > 3 }">
     <PageLink
       v-for="token of expanded || tokens.length <= 3 ? tokens : tokens.slice(0, 2)"
       :key="token.fingerprint"
       :to="{ name: 'token', params: { id: token.fingerprint } }"
-      class="max-w-full rounded-xs px-1 wrap-anywhere whitespace-normal"
+      :title="`${formatAssetAmountParts(BigInt(token.quantity), token.decimals, '', signed).text} ${tokenName(token)}`"
+      class="w-max max-w-28 truncate rounded-xs px-1"
       :class="signed ? (BigInt(token.quantity) < 0n ? 'bg-down-400/40' : 'bg-up-400/40') : 'bg-teal-400/40'">
       <FormattedAmount :value="BigInt(token.quantity)" :fraction-digits="token.decimals" symbol="" :sign="signed" />
-      {{ token.name || token.asset_name || token.fingerprint }}
+      {{ tokenName(token) }}
     </PageLink>
     <button
       v-if="tokens.length > 3"
@@ -22,6 +26,7 @@
 </template>
 <script setup lang="ts">
 import { t } from '@/i18n'
+import { formatAssetAmountParts } from '@/utils/formatter'
 import type { TokenInfo } from '@/utils/tokens'
 import FormattedAmount from '@/components/FormattedAmount.vue'
 
@@ -31,4 +36,5 @@ defineProps<{
   signed?: boolean
 }>()
 const emit = defineEmits<{ toggle: [] }>()
+const tokenName = (token: TokenInfo) => token.name || token.asset_name || token.fingerprint
 </script>

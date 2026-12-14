@@ -7,7 +7,7 @@
           {{ t('transaction') }}
           <span class="whitespace-nowrap">
             <span :class="getRatioColor(data.utilization ?? 1)">{{ blockNumber(data) }}</span>
-            <span class="mx-1.5 font-light opacity-50">#</span>{{ formatNumber(data.block_index) }}
+            <span class="mx-1 font-light opacity-50">#</span>{{ formatNumber(data.block_index) }}
           </span>
         </h1>
         <div class="grid min-h-60 pt-2 pb-px">
@@ -24,7 +24,7 @@
           </DataGridSectionRow>
           <DataGridSectionRow title="assurance_level">
             <span
-              class="text-3xs rounded-xs px-1 font-sans leading-5 tracking-wider"
+              class="rounded-xs px-1 font-sans text-3xs leading-5 tracking-wider"
               :class="assuranceColors[summary.assurance]">
               {{ t(summary.assurance) }}
             </span>
@@ -73,10 +73,8 @@
           /></DataGridSectionRow>
           <DataGridSectionRow title="deposit"><FormattedAmount :value="summary.deposits" /></DataGridSectionRow>
           <DataGridSectionRow title="refund"><FormattedAmount :value="summary.refunds" /></DataGridSectionRow>
-          <DataGridSectionRow>
-            <template #title>{{ t('minting') }} / {{ t('burning') }}</template>
-            {{ formatNumber(summary.minted) }} / {{ formatNumber(summary.burned) }}
-          </DataGridSectionRow>
+          <DataGridSectionRow title="minting">{{ formatNumber(summary.minted) }}</DataGridSectionRow>
+          <DataGridSectionRow title="burning">{{ formatNumber(summary.burned) }}</DataGridSectionRow>
         </DataGridSection>
       </VCard>
       <VCard class="order-3 min-w-0" dark>
@@ -100,11 +98,12 @@
           <span aria-hidden="true" class="mr-1.5 text-sm leading-3.5 opacity-50">#</span>
           {{ t('transaction.hash') }}
         </DataGridSectionHeader>
-        <div class="group/hash flex w-fit max-w-full items-center gap-1 font-alt text-sm">
-          <TextTruncate :text="data.hash" :copy="data.hash" class="text-slate-600 dark:text-gray-300" />
-          <CopyToClipboard
+        <div class="flex w-fit max-w-full items-center gap-1 font-alt text-sm">
+          <TextTruncate
             :text="data.hash"
-            class="size-6 p-1 text-blue-500 dark:text-sky-400 pointer-fine:opacity-0 pointer-fine:group-focus-within/hash:opacity-100 pointer-fine:group-hover/hash:opacity-100" />
+            class="text-slate-600 dark:text-gray-300"
+            highlight="font-medium text-amber-700 dark:text-amber-400" />
+          <CopyToClipboard :text="data.hash" class="size-5 p-1" />
         </div>
         <TransactionProof v-if="data.poe" :key="data.hash" :proof="data.poe" :transaction-hash="data.hash" />
       </div>
@@ -125,14 +124,12 @@
             :key="row.id"
             :data-first-record="index === 0 ? '' : undefined"
             class="mt-5 text-sm">
-            <div class="group/holder flex w-fit max-w-full items-center gap-1 p-2 sm:px-4">
+            <div class="flex w-fit max-w-full items-center gap-1 p-2 sm:px-4">
               <span class="shrink-0 font-light opacity-70">{{ t(row.stake ? 'account.stake' : 'address') }}</span>
               <PageLink :to="{ name: row.stake ? 'account' : 'address', params: { id: row.id } }" class="min-w-0">
-                <TextTruncate :text="row.id" :copy="row.id" class="text-sky-500 *:underline dark:text-cyan-400" />
+                <TextTruncate :text="row.id" class="text-sky-500 *:underline dark:text-cyan-400" />
               </PageLink>
-              <CopyToClipboard
-                :text="row.id"
-                class="size-6 p-1 text-blue-500 dark:text-sky-400 pointer-fine:opacity-0 pointer-fine:group-focus-within/holder:opacity-100 pointer-fine:group-hover/holder:opacity-100" />
+              <CopyToClipboard :text="row.id" class="size-5 p-1" />
             </div>
             <div
               class="flex gap-2 rounded-lg bg-white/60 p-2 hover:bg-fuchsia-100/30 sm:gap-4 sm:p-4 dark:bg-gray-800/30 dark:hover:bg-gray-700/20">
@@ -185,7 +182,7 @@
                     :copy="row.utxo_hash"
                     class="text-sky-500 *:underline dark:text-cyan-400" />
                 </PageLink>
-                <span class="ml-1 opacity-60">#</span>{{ row.utxo_index }}
+                <span class="mx-0.5 font-light opacity-50">#</span>{{ row.utxo_index }}
               </div>
             </template>
           </DataList>
@@ -208,11 +205,9 @@
                 @toggle="toggleExpandedRow(state, 'outputs:' + row.index)" />
             </template>
             <template #datum="{ row }">
-              <TextTruncate
-                v-if="row.data_hash"
-                :text="row.data_hash"
-                :copy="row.data_hash"
-                class="w-40 max-w-[30vw]" />
+              <div v-if="row.data_hash" class="w-40 max-w-[30vw]">
+                <TextTruncate :text="row.data_hash" :copy="row.data_hash" />
+              </div>
               <template v-else>–</template>
             </template>
           </DataList>
@@ -278,8 +273,10 @@
                   :checked="expanded('metadata' + row.key)"
                   @change="toggleExpandedRow(state, 'metadata' + row.key)" />{{ t('pretty_print') }}</label
               >
-              <DownloadButton :text="metadataText(row)" :filename="`label.${row.key}.json`" class="ml-auto" />
-              <CopyToClipboard :text="metadataText(row)" class="size-6 p-1" />
+              <div class="ml-auto flex items-center gap-2">
+                <DownloadButton :text="metadataText(row)" :filename="`label.${row.key}.json`" />
+                <CopyToClipboard :text="metadataText(row)" class="size-5 p-1" />
+              </div>
             </div>
             <pre
               class="max-w-full overflow-x-auto rounded-lg bg-sky-100/50 p-3 font-mono text-xs dark:bg-gray-800/50"
@@ -300,8 +297,8 @@
               <template v-if="row.kind === 'pool'">
                 {{ t('pool.delegation') }}
                 <div class="mt-1 text-lime-700 dark:text-lime-400">
-                <TooltipAmount :value="row.amount" />
-              </div>
+                  <TooltipAmount :value="row.amount" />
+                </div>
               </template>
               <template v-else-if="row.kind === 'drep'">{{ t('drep.delegation') }}</template>
               <DataListCertificate
@@ -313,28 +310,25 @@
               <DataListDelegation
                 v-if="row.kind === 'pool'"
                 :to="{
-                    hash: row.to_pool_hash,
-                    bech32: row.to_pool_bech32,
-                    name: row.to_pool_name,
-                    ticker: row.to_pool_ticker,
+                  hash: row.to_pool_hash,
+                  bech32: row.to_pool_bech32,
+                  name: row.to_pool_name,
+                  ticker: row.to_pool_ticker,
                 }"
                 :from="
-                    row.from_pool_hash && row.from_pool_bech32
-                      ? {
-                          hash: row.from_pool_hash,
-                          bech32: row.from_pool_bech32,
-                          name: row.from_pool_name,
-                          ticker: row.from_pool_ticker,
-                        }
+                  row.from_pool_hash && row.from_pool_bech32
+                    ? {
+                        hash: row.from_pool_hash,
+                        bech32: row.from_pool_bech32,
+                        name: row.from_pool_name,
+                        ticker: row.from_pool_ticker,
+                      }
                     : null
                 " />
               <DataListDRep v-else-if="row.kind === 'drep'" :bech32="row.bech32" :name="row.given_name" />
             </template>
             <template #effective_date="{ row }">
-              <DataListTime
-                v-if="row.kind === 'pool'"
-                :time="row.active_time"
-                :to="{ name: 'epoch', params: { id: row.active_epoch_no } }" />
+              <DataListTime v-if="row.kind === 'pool'" :time="row.active_time" variant="last" />
               <template v-else>{{ t('immediately') }}</template>
             </template>
           </DataList>
@@ -358,12 +352,7 @@
                 :amount="row.deposit_amount" />
             </template>
             <template #effective_date="{ row }">
-              <DataListTime
-                :time="'active_time' in row ? row.active_time : row.retiring_time"
-                :to="{
-                  name: 'epoch',
-                  params: { id: 'active_epoch_no' in row ? row.active_epoch_no : row.retiring_epoch_no },
-                }" />
+              <DataListTime :time="'active_time' in row ? row.active_time : row.retiring_time" variant="last" />
             </template>
             <template #fees="{ row }">
               <template v-if="'fixed_cost' in row">
@@ -444,7 +433,7 @@
             <template #index="{ row }">{{ formatNumber(row.index) }}</template>
             <template #drep="{ row }"><DataListDRep :bech32="row.bech32" :name="row.given_name" /></template>
             <template #certificate="{ row }"
-              ><DataListCertificate :type="depositType(row.deposit_amount)" :amount="row.deposit_amount" hide-icon
+              ><DataListCertificate :type="depositType(row.deposit_amount)" :amount="row.deposit_amount"
             /></template>
             <template #meta="{ row }"><DataListMeta :url="row.meta_url" :hash="row.meta_hash" /></template>
           </DataList>
@@ -456,7 +445,7 @@
           <DataList v-bind="table('committee')" @sort="sort">
             <template #index="{ row }">{{ formatNumber(row.index) }}</template>
             <template #member="{ row }">
-              <div class="flex max-w-60 items-center gap-2 font-sans">
+              <div class="flex w-max max-w-52 items-center gap-2.5 font-sans md:max-w-60">
                 <VImg :src="row.member?.image" alt="" class="size-10 rounded-md [&>svg]:size-full" />
                 <TextTruncate
                   :text="row.member?.name?.trim() || row.cold_bech32"
@@ -466,10 +455,10 @@
             </template>
             <template #certificate="{ row }">{{ t(row.hot_hash ? 'registration' : 'deregistration') }}</template>
             <template #key="{ row }">
-              <template v-if="row.hot_hash && row.hot_bech32">
-                <TextTruncate :text="row.hot_bech32" :copy="row.hot_bech32" class="mb-1 w-40 max-w-[30vw]" />
-                <TextTruncate :text="row.hot_hash" :copy="row.hot_hash" class="w-40 max-w-[30vw] opacity-70" />
-              </template>
+              <div v-if="row.hot_hash && row.hot_bech32" class="flex w-40 max-w-[30vw] flex-col gap-1">
+                <TextTruncate :text="row.hot_bech32" :copy="row.hot_bech32" />
+                <TextTruncate :text="row.hot_hash" :copy="row.hot_hash" class="opacity-70" />
+              </div>
               <template v-else>–</template>
             </template>
             <template #meta="{ row }"><DataListMeta :url="row.meta_url" :hash="row.meta_hash" /></template>
@@ -491,7 +480,11 @@
               </PageLink>
             </template>
             <template #type="{ row }">{{ t(`gov_action.type.${row.type}`) }}</template>
-            <template #expiration="{ row }"><DataListTime :time="row.expiration_time" /></template>
+            <template #expiration="{ row }">
+              <DataListTime
+                :time="row.expiration_epoch !== null ? getEpochEndTime(row.expiration_epoch - 1) : null"
+                variant="last" />
+            </template>
             <template #deposit="{ row }"><TooltipAmount :value="row.deposit_amount" /></template>
             <template #reward_address="{ row }"
               ><DataListHolder :bech32="row.deposit_address_bech32" :base16="row.deposit_address_base16"
@@ -528,7 +521,7 @@
                 :name="row.pool_name ?? null"
                 :ticker="row.pool_ticker ?? null" />
               <DataListDRep v-else-if="row.voter_role === 'drep'" :bech32="row.bech32" :name="row.given_name" />
-              <div v-else class="flex max-w-60 items-center gap-2 font-sans">
+              <div v-else class="flex w-max max-w-52 items-center gap-2.5 font-sans md:max-w-60">
                 <VImg :src="row.image" alt="" class="size-10 rounded-md [&>svg]:size-full" />
                 <TextTruncate
                   :text="row.given_name?.trim() || row.bech32"
@@ -542,20 +535,27 @@
       </template>
     </VTabs>
 
-    <nav
-      v-if="data.previous || data.next"
-      :aria-label="t('transactions')"
-      class="mt-12 flex justify-between gap-4 border-t border-sky-100 pt-5 text-sm dark:border-gray-800">
-      <template v-for="dir of directions" :key="dir">
-        <PageLink
-          v-if="data[dir]"
-          :to="{ name: 'transaction', params: { id: data[dir].hash } }"
-          class="text-sky-500 underline dark:text-cyan-400"
-          :class="{ 'ml-auto': dir === 'next' }">
-          {{ t(dir) }} · {{ blockNumber(data[dir]) }} #{{ formatNumber(data[dir].block_index) }}
-        </PageLink>
-      </template>
-    </nav>
+    <template v-if="data.previous || data.next">
+      <hr class="mt-14 mb-12 h-px border-none bg-linear-to-r from-10% via-gray-500 via-50% to-90%" />
+      <nav :aria-label="t('transactions')" class="flex items-center justify-between gap-4 text-sm">
+        <template v-for="dir of directions" :key="dir">
+          <PageLink
+            v-if="data[dir]"
+            :to="{ name: 'transaction', params: { id: data[dir].hash } }"
+            class="flex min-w-0 items-center opacity-90 hover:opacity-100"
+            :class="{ 'ml-auto flex-row-reverse text-right': dir === 'next' }">
+            <span aria-hidden="true" class="w-5 shrink-0 text-xl opacity-60">{{ dir === 'previous' ? '⟨' : '⟩' }}</span>
+            <div class="grid w-40 min-w-0">
+              {{ t(dir) }}
+              <TextTruncate
+                :text="data[dir].hash"
+                :copy="data[dir].hash"
+                class="font-medium text-sky-500 *:underline dark:text-cyan-400" />
+            </div>
+          </PageLink>
+        </template>
+      </nav>
+    </template>
   </template>
 </template>
 
@@ -576,6 +576,7 @@ import WalletRewardIcon from '@/assets/icons/wallet_reward.svg?component'
 
 import { t, type I18nKey } from '@/i18n'
 import { useNavigation } from '@/router/navigation'
+import { getEpochEndTime } from '@/utils/epochs'
 import { formatBytes, formatDateTime, formatNumber, formatUnit } from '@/utils/formatter'
 import { type PageState, toggleExpandedRow } from '@/utils/page'
 import {

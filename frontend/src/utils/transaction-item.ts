@@ -17,7 +17,6 @@ type StakeCertificate = { index: number; stake_bech32: string; stake_base16: str
 type Registration = StakeCertificate & Deposit
 type PoolDelegation = StakeCertificate & {
   active_time: number
-  active_epoch_no: number
   amount: string | null
   to_pool_hash: string
   to_pool_bech32: string
@@ -47,7 +46,6 @@ type PoolCertificate = Deposit & {
 }
 type PoolUpdate = PoolCertificate &
   Anchor & {
-    active_epoch_no: number
     active_time: number
     margin: string
     fixed_cost: string
@@ -57,7 +55,7 @@ type PoolUpdate = PoolCertificate &
     owners: { bech32: string; base16: string }[]
     relays: { relay: string; port: number | null }[]
   }
-type PoolRetirement = PoolCertificate & { retiring_epoch_no: number; retiring_time: number }
+type PoolRetirement = PoolCertificate & { retiring_time: number }
 type TransactionVote = Pick<
   GovActionVoteRow,
   'voter_role' | 'vote' | 'bech32' | 'given_name' | 'pool_name' | 'pool_ticker' | 'json' | 'meta_url' | 'meta_hash'
@@ -74,7 +72,7 @@ type TransactionAction = Anchor &
     index: number
     type: GovActionType
     title: string | null
-    expiration_time: number
+    expiration_epoch: number | null
     deposit_address_base16: string
     deposit_address_bech32: string
   }
