@@ -241,7 +241,7 @@ export const getSearch = async (queryStr: string) => {
         drepHash
           ? query(
               `
-        SELECT id, (22 + has_script::int) || encode(raw, 'hex') AS base16, view AS bech32_legacy, has_script
+        SELECT id, (22 + has_script::int) || encode(raw, 'hex') AS base16, CASE WHEN has_script THEN cardano.bech32_encode('drep_script', raw) ELSE view END AS bech32_legacy, has_script
         FROM drep_hash
         WHERE raw = $1 ${drepHash.length === 2 ? 'AND has_script = $2' : ''}
       `,

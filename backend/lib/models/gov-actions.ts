@@ -606,7 +606,7 @@ export const getItemRows = async (
           if (row.role === 'spo') {
             delete row.has_script
           } else {
-            row.bech32_legacy = row.ticker
+            row.bech32_legacy = row.has_script ? toBech32('drep_script', row.voter) : row.ticker
             delete row.ticker
           }
 
