@@ -1446,7 +1446,7 @@ export const getItemRows = async ({
         limit,
         (row) => {
           if (row.type === 'drep_delegation') {
-            const drep = dreps.get(row.to_name)
+            const drep = dreps.get(BigInt(row.to_name))
             if (drep) {
               row.drep_bech32 = drep.bech32
               row.drep_base16 = drep.base16
