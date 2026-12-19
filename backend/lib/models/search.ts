@@ -39,7 +39,7 @@ export const getSearch = async (queryStr: string) => {
       /^[0-9A-Fa-f]+$/.test(queryLower.slice(0, 56)),
     isTxHashIdx = queryLower.length > 65 && queryLower[64] === '#' && /^[0-9A-Fa-f]+$/.test(queryLower.slice(0, 64))
 
-  if (queryLower.slice(0, 4) === 'drep') {
+  if (queryLower.startsWith('drep1') || queryLower.startsWith('drep_script1')) {
     try {
       const hash = Buffer.from(bech32.fromWords(bech32.decode(queryLower, 128).words)).toString('hex')
       if (hash.length === 56) {
@@ -690,7 +690,7 @@ export const getSearch = async (queryStr: string) => {
       const given_name = drep.given_name?.trim().toLowerCase() ?? '',
         pos = given_name.indexOf(queryLower)
 
-      if (adahandleDrep === drep.bech32 || given_name === queryLower) {
+      if (drep.bech32 === queryLower || adahandleDrep === drep.bech32 || given_name === queryLower) {
         score = 1024
       } else if (pos >= 0) {
         if (pos === 0 || given_name.slice(pos - 1, pos) === ' ') {
