@@ -502,7 +502,7 @@ export const getItem = async (itemId: string) => {
     ),
     query(
       `
-      SELECT dv.cert_index AS index, ovdd.given_name, (22 + dh.has_script::int) || encode(dh.raw, 'hex') AS base16, cardano.bech32_encode('drep', ('\\x2' || 2 + dh.has_script::int)::bytea || dh.raw) AS bech32, CASE WHEN dh.has_script THEN cardano.bech32_encode('drep_script', dh.raw) ELSE dh.view END AS bech32_legacy, dh.has_script, ovdd.image_url AS image, encode(sa.hash_raw::bytea, 'hex') AS stake_base16, sa.view AS stake_bech32
+      SELECT dv.cert_index AS index, ovdd.given_name, (22 + dh.has_script::int) || encode(dh.raw, 'hex') AS base16, CASE WHEN dh.raw IS NULL THEN dh.view ELSE cardano.bech32_encode('drep', ('\\x2' || 2 + dh.has_script::int)::bytea || dh.raw) END AS bech32, CASE WHEN dh.has_script THEN cardano.bech32_encode('drep_script', dh.raw) ELSE dh.view END AS bech32_legacy, dh.has_script, ovdd.image_url AS image, encode(sa.hash_raw::bytea, 'hex') AS stake_base16, sa.view AS stake_bech32
       FROM delegation_vote AS dv
       LEFT JOIN stake_address AS sa ON sa.id = dv.addr_id
       LEFT JOIN drep_hash AS dh ON dh.id = dv.drep_hash_id
