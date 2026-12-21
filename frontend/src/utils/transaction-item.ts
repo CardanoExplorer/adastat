@@ -33,9 +33,21 @@ type Asset = TokenInfo & { policy: string; decimals: number }
 type UtXO = StakeAddress & {
   index: number
   address: string
+  address_has_script: boolean
   amount: string
   tokens: Rows<Asset & { quantity: number | string }>
 }
+
+export const getUtxoParticipant = (
+  row: Pick<UtXO, 'address' | 'address_has_script' | 'stake_bech32'>
+): { id: string; kind: 'account' | 'address' | 'script' } => {
+  // A payment script can share its stake credential with a wallet or another script.
+  if (row.address_has_script) {
+    return { id: row.address, kind: 'script' }
+  }
+  return row.stake_bech32 ? { id: row.stake_bech32, kind: 'account' } : { id: row.address, kind: 'address' }
+}
+
 type Withdrawal = { index: number; stake_bech32: string; stake_base16: string; amount: string }
 type PoolCertificate = Deposit & {
   index: number
@@ -143,7 +155,8 @@ const summarize = (data: TransactionItemData) => {
     }
   }
   const addUtxo = (row: UtXO, sign: bigint) => {
-    const entry = holder(row.stake_bech32 ?? row.address, row.stake_bech32 !== null)
+    const { id, kind } = getUtxoParticipant(row)
+    const entry = holder(id, kind === 'account')
     entry.amount += sign * BigInt(row.amount)
     for (const token of row.tokens.rows) {
       const quantity = sign * BigInt(token.quantity)
